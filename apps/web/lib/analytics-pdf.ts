@@ -405,3 +405,371 @@ export function generateRepairAnalyticsPDF(options: RepairAnalyticsPdfOptions): 
   return finalizePdf(doc, fileName);
 }
 
+
+export interface SalesBreakdownPdfOptions {
+  title: string;
+  branchLabel: string;
+  periodLabel: string;
+  totalRevenue: number;
+  totalUnitsSold: number;
+  totalTransactions: number;
+  cashCount?: number;
+  gcashCount?: number;
+  inStoreCount?: number;
+  onlineCount?: number;
+  productsSold: Array<{
+    rank?: number;
+    name: string;
+    variant?: string;
+    quantitySold: number;
+    avgUnitPrice: number;
+    totalRevenue: number;
+    percentageShare?: number;
+    branches?: Array<{ branch: string; quantity: number }>;
+  }>;
+  monthlyAnalytics?: Array<{
+    monthLabel: string;
+    revenue: number;
+    unitsSold: number;
+    transactions: number;
+  }>;
+}
+
+export interface RepairBreakdownPdfOptions {
+  title: string;
+  branchLabel: string;
+  periodLabel: string;
+  totalRevenue: number;
+  completedCount: number;
+  totalRequests: number;
+  devicesRepaired: Array<{
+    rank?: number;
+    deviceName: string;
+    jobCount: number;
+    completedCount: number;
+    avgCost: number;
+    totalRevenue: number;
+    percentageShare?: number;
+    branches?: Array<{ branch: string; jobs: number }>;
+  }>;
+  monthlyAnalytics?: Array<{
+    monthLabel: string;
+    revenue: number;
+    completed: number;
+    requests: number;
+  }>;
+}
+
+export function generateSalesBreakdownPDF(options: SalesBreakdownPdfOptions): GeneratedPdfResult {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+
+  addHeaderBanner(
+    doc,
+    `${options.title} — Detailed Sales Breakdown`,
+    options.branchLabel,
+    options.periodLabel
+  );
+
+  let y = 44;
+
+  // Section 1: Summary KPIs
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(31, 41, 55);
+  doc.text('1. Detailed Sales Summary', 14, y);
+  y += 5;
+
+  const cards = [
+    { label: 'TOTAL SALES', value: fmtPhp(options.totalRevenue) },
+    { label: 'TOTAL QUANTITIES SOLD', value: `${options.totalUnitsSold} units` },
+    {
+      label: 'TRANSACTIONS',
+      value: `${options.totalTransactions} records`,
+      sub:
+        options.cashCount !== undefined || options.gcashCount !== undefined
+          ? `Cash: ${options.cashCount || 0} | GCash: ${options.gcashCount || 0}`
+          : undefined,
+    },
+    {
+      label: 'BRANCH / CHANNEL',
+      value: options.branchLabel.replace(/\s*Branch$/i, ''),
+      sub:
+        options.inStoreCount !== undefined || options.onlineCount !== undefined
+          ? `In-Store: ${options.inStoreCount || 0} | Online: ${options.onlineCount || 0}`
+          : undefined,
+    },
+  ];
+
+  const cardW = (pageWidth - 28 - 9) / 4;
+  cards.forEach((c, idx) => {
+    const x = 14 + idx * (cardW + 3);
+    doc.setFillColor(250, 245, 255);
+    doc.setDrawColor(233, 213, 255);
+    doc.roundedRect(x, y, cardW, 22, 2.5, 2.5, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.5);
+    doc.setTextColor(107, 114, 128);
+    doc.text(c.label.slice(0, 24), x + 2.5, y + 6);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.8);
+    doc.setTextColor(92, 0, 153);
+    doc.text(String(c.value).slice(0, 20), x + 2.5, y + 13);
+
+    if (c.sub) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(6.5);
+      doc.setTextColor(107, 114, 128);
+      doc.text(c.sub.slice(0, 26), x + 2.5, y + 18.5);
+    }
+  });
+
+  y += 30;
+
+  // Section 2: Products Sold Table
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(31, 41, 55);
+  doc.text(`2. Products Sold (${options.productsSold.length} items)`, 14, y);
+  y += 5;
+
+  const drawProductsHeader = () => {
+    doc.setFillColor(92, 0, 153);
+    doc.rect(14, y, pageWidth - 28, 7.5, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(255, 255, 255);
+    doc.text('#', 16.5, y + 5);
+    doc.text('PRODUCT & VARIANT', 24, y + 5);
+    doc.text('BRANCH', 96, y + 5);
+    doc.text('QTY', 128, y + 5, { align: 'right' });
+    doc.text('AVG PRICE', 154, y + 5, { align: 'right' });
+    doc.text('TOTAL SALES', 182, y + 5, { align: 'right' });
+    doc.text('SHARE', pageWidth - 15.5, y + 5, { align: 'right' });
+    y += 7.5;
+  };
+
+  drawProductsHeader();
+
+  const rows = options.productsSold;
+  if (rows.length === 0) {
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(8.5);
+    doc.setTextColor(107, 114, 128);
+    doc.text('No products sold in this period.', 18, y + 6);
+    y += 12;
+  } else {
+    rows.forEach((p, idx) => {
+      if (y > 268) {
+        doc.addPage();
+        y = 20;
+        drawProductsHeader();
+      }
+      if (idx % 2 === 0) {
+        doc.setFillColor(249, 250, 251);
+        doc.rect(14, y, pageWidth - 28, 8, 'F');
+      }
+      doc.setDrawColor(229, 231, 235);
+      doc.line(14, y + 8, pageWidth - 14, y + 8);
+
+      const prodLabel = `${p.name || 'Product'}${p.variant ? ` (${p.variant})` : ''}`;
+      const branchSummary = (p.branches || []).map((b) => `${b.branch}:${b.quantity}`).join(', ') || options.branchLabel;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.8);
+      doc.setTextColor(107, 114, 128);
+      doc.text(String(p.rank ?? idx + 1), 16.5, y + 5.2);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(31, 41, 55);
+      doc.text(prodLabel.slice(0, 38), 24, y + 5.2);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(75, 85, 99);
+      doc.text(branchSummary.slice(0, 18), 96, y + 5.2);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(31, 41, 55);
+      doc.text(String(p.quantitySold || 0), 128, y + 5.2, { align: 'right' });
+      doc.setFont('helvetica', 'normal');
+      doc.text(fmtPhp(p.avgUnitPrice || 0), 154, y + 5.2, { align: 'right' });
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(92, 0, 153);
+      doc.text(fmtPhp(p.totalRevenue || 0), 182, y + 5.2, { align: 'right' });
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(75, 85, 99);
+      doc.text(`${p.percentageShare ?? 0}%`, pageWidth - 15.5, y + 5.2, { align: 'right' });
+      y += 8;
+    });
+  }
+
+  // Section 3: Monthly Analytics (if available)
+  if (options.monthlyAnalytics && options.monthlyAnalytics.length > 0) {
+    y += 8;
+    if (y > 240) {
+      doc.addPage();
+      y = 20;
+    }
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(31, 41, 55);
+    doc.text('3. Monthly Sales Summary', 14, y);
+    y += 5;
+
+    doc.setFillColor(92, 0, 153);
+    doc.rect(14, y, pageWidth - 28, 7.5, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(255, 255, 255);
+    doc.text('MONTH', 18, y + 5);
+    doc.text('UNITS SOLD', 105, y + 5, { align: 'right' });
+    doc.text('TRANSACTIONS', 142, y + 5, { align: 'right' });
+    doc.text('REVENUE (PHP)', pageWidth - 18, y + 5, { align: 'right' });
+    y += 7.5;
+
+    options.monthlyAnalytics.forEach((m, idx) => {
+      if (y > 268) {
+        doc.addPage();
+        y = 20;
+      }
+      if (idx % 2 === 0) {
+        doc.setFillColor(249, 250, 251);
+        doc.rect(14, y, pageWidth - 28, 7, 'F');
+      }
+      doc.setDrawColor(229, 231, 235);
+      doc.line(14, y + 7, pageWidth - 14, y + 7);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.2);
+      doc.setTextColor(31, 41, 55);
+      doc.text(String(m.monthLabel), 18, y + 4.8);
+      doc.text(String(m.unitsSold || 0), 105, y + 4.8, { align: 'right' });
+      doc.text(String(m.transactions || 0), 142, y + 4.8, { align: 'right' });
+      doc.setFont('helvetica', 'bold');
+      doc.text(fmtPhp(m.revenue || 0), pageWidth - 18, y + 4.8, { align: 'right' });
+      y += 7;
+    });
+  }
+
+  const safeTitle = options.title.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+  const safeBranch = options.branchLabel.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+  const fileName = `Graphix_${safeTitle}_Breakdown_${safeBranch}.pdf`;
+  return finalizePdf(doc, fileName);
+}
+
+export function generateRepairBreakdownPDF(options: RepairBreakdownPdfOptions): GeneratedPdfResult {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+
+  addHeaderBanner(
+    doc,
+    `${options.title} — Detailed Repair Breakdown`,
+    options.branchLabel,
+    options.periodLabel
+  );
+
+  let y = 44;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(31, 41, 55);
+  doc.text('1. Detailed Repair Summary', 14, y);
+  y += 5;
+
+  const rate = options.totalRequests > 0 ? Math.round((options.completedCount / options.totalRequests) * 100) : 0;
+  const cards = [
+    { label: 'TOTAL REPAIR REVENUE', value: fmtPhp(options.totalRevenue) },
+    { label: 'COMPLETED JOBS', value: `${options.completedCount} (${rate}%)` },
+    { label: 'TOTAL REQUESTS', value: `${options.totalRequests} records` },
+    { label: 'BRANCH SCOPE', value: options.branchLabel.replace(/\s*Branch$/i, '') },
+  ];
+
+  const cardW = (pageWidth - 28 - 9) / 4;
+  cards.forEach((c, idx) => {
+    const x = 14 + idx * (cardW + 3);
+    doc.setFillColor(250, 245, 255);
+    doc.setDrawColor(233, 213, 255);
+    doc.roundedRect(x, y, cardW, 20, 2.5, 2.5, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.5);
+    doc.setTextColor(107, 114, 128);
+    doc.text(c.label.slice(0, 24), x + 2.5, y + 6);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.8);
+    doc.setTextColor(92, 0, 153);
+    doc.text(String(c.value).slice(0, 20), x + 2.5, y + 14);
+  });
+
+  y += 28;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(31, 41, 55);
+  doc.text(`2. Repaired Devices & Services (${options.devicesRepaired.length} items)`, 14, y);
+  y += 5;
+
+  const drawDevicesHeader = () => {
+    doc.setFillColor(92, 0, 153);
+    doc.rect(14, y, pageWidth - 28, 7.5, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(255, 255, 255);
+    doc.text('#', 16.5, y + 5);
+    doc.text('DEVICE / SERVICE', 24, y + 5);
+    doc.text('JOBS', 112, y + 5, { align: 'right' });
+    doc.text('COMPLETED', 136, y + 5, { align: 'right' });
+    doc.text('AVG COST', 162, y + 5, { align: 'right' });
+    doc.text('REVENUE', pageWidth - 16, y + 5, { align: 'right' });
+    y += 7.5;
+  };
+
+  drawDevicesHeader();
+
+  if (options.devicesRepaired.length === 0) {
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(8.5);
+    doc.setTextColor(107, 114, 128);
+    doc.text('No repair records in this period.', 18, y + 6);
+    y += 12;
+  } else {
+    options.devicesRepaired.forEach((d, idx) => {
+      if (y > 268) {
+        doc.addPage();
+        y = 20;
+        drawDevicesHeader();
+      }
+      if (idx % 2 === 0) {
+        doc.setFillColor(249, 250, 251);
+        doc.rect(14, y, pageWidth - 28, 7.5, 'F');
+      }
+      doc.setDrawColor(229, 231, 235);
+      doc.line(14, y + 7.5, pageWidth - 14, y + 7.5);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(107, 114, 128);
+      doc.text(String(d.rank ?? idx + 1), 16.5, y + 5);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(31, 41, 55);
+      doc.text((d.deviceName || 'Device').slice(0, 44), 24, y + 5);
+
+      doc.setFont('helvetica', 'normal');
+      doc.text(String(d.jobCount || 0), 112, y + 5, { align: 'right' });
+      doc.text(String(d.completedCount || 0), 136, y + 5, { align: 'right' });
+      doc.text(fmtPhp(d.avgCost || 0), 162, y + 5, { align: 'right' });
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(92, 0, 153);
+      doc.text(fmtPhp(d.totalRevenue || 0), pageWidth - 16, y + 5, { align: 'right' });
+      y += 7.5;
+    });
+  }
+
+  const safeTitle = options.title.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+  const safeBranch = options.branchLabel.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+  const fileName = `Graphix_Repair_${safeTitle}_Breakdown_${safeBranch}.pdf`;
+  return finalizePdf(doc, fileName);
+}
