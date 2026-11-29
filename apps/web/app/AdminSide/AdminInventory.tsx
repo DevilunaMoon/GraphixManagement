@@ -2660,7 +2660,7 @@ export default function AdminInventory() {
                                                           </span>
                                                         </h5>
                                                         <p className="text-[11px] text-gray-500">
-                                                          View Unique IDs and assign hardware IMEIs for {isSuperAdmin ? 'all branches' : `${userBranch} Branch`}.
+                                                          View registered Unique IDs and hardware IMEIs for {isSuperAdmin ? 'all branches' : `${userBranch} Branch`}.
                                                         </p>
                                                       </div>
                                                     </div>
@@ -2694,16 +2694,12 @@ export default function AdminInventory() {
                                                             <th className="py-2 px-2 text-center whitespace-nowrap">Status</th>
                                                             <th className="py-2 px-2.5 whitespace-nowrap">Branch</th>
                                                             <th className="py-2 px-2.5 whitespace-nowrap">Hardware IMEI (14-16 Digits)</th>
-                                                            <th className="py-2 px-2.5 text-center w-24 whitespace-nowrap">Action</th>
                                                           </tr>
                                                         </thead>
                                                         <tbody className="divide-y divide-gray-100">
                                                           {units.map((u: any, uIdx: number) => {
-                                                            const inputVal = variantUnitsImeiInput[u.id] ?? '';
-                                                            const status = savingUnitStatus[u.id] || 'idle';
-                                                            const errMsg = unitErrorMessage[u.id] || '';
-                                                            const isSold = u.status === 'Sold';
-                                                            const isSavedReal = u.hasRealImei;
+                                                            const displayImei = (variantUnitsImeiInput[u.id] ?? (u.hasRealImei ? u.imei : '')).trim();
+                                                            const isSavedReal = u.hasRealImei || /^\d{14,16}$/.test(displayImei);
 
                                                             return (
                                                               <tr key={u.id || uIdx} className="hover:bg-purple-50/20 transition-colors">
@@ -2727,80 +2723,15 @@ export default function AdminInventory() {
                                                                 <td className="py-2.5 px-3 font-semibold text-gray-700 whitespace-nowrap">
                                                                   {u.branch}
                                                                 </td>
-                                                                <td className="py-2.5 px-3">
-                                                                  <div className="flex flex-col gap-1 max-w-xs">
-                                                                    <div className="relative">
-                                                                      <input
-                                                                        id={`imei-input-${v.id}-${uIdx}`}
-                                                                        type="text"
-                                                                        disabled={isSold || status === 'saving'}
-                                                                        placeholder="Enter 14-16 digit IMEI..."
-                                                                        value={inputVal}
-                                                                        onChange={(e) => {
-                                                                          const val = e.target.value.replace(/\s+/g, '');
-                                                                          setVariantUnitsImeiInput(prev => ({ ...prev, [u.id]: val }));
-                                                                          if (unitErrorMessage[u.id]) {
-                                                                            setUnitErrorMessage(prev => ({ ...prev, [u.id]: '' }));
-                                                                          }
-                                                                        }}
-                                                                        onKeyDown={(e) => {
-                                                                          if (e.key === 'Enter') {
-                                                                            e.preventDefault();
-                                                                            handleSaveSingleUnitImei(u, varKey);
-                                                                            const nextEl = document.getElementById(`imei-input-${v.id}-${uIdx + 1}`);
-                                                                            if (nextEl) nextEl.focus();
-                                                                          }
-                                                                        }}
-                                                                        className={`w-full font-mono text-xs px-2.5 py-1.5 rounded-lg border outline-none transition-all ${
-                                                                          errMsg
-                                                                            ? 'border-rose-400 bg-rose-50/50 focus:ring-1 focus:ring-rose-400'
-                                                                            : isSavedReal && !errMsg
-                                                                            ? 'border-emerald-300 bg-emerald-50/20 text-gray-900 focus:border-[#5c0099] focus:ring-1 focus:ring-[#5c0099]'
-                                                                            : 'border-gray-300 bg-white text-gray-900 focus:border-[#5c0099] focus:ring-1 focus:ring-[#5c0099]'
-                                                                        } ${isSold ? 'opacity-60 cursor-not-allowed bg-gray-50' : ''}`}
-                                                                      />
-                                                                      {isSavedReal && !errMsg && (
-                                                                        <span className="absolute right-2 top-1/2 -translate-y-1/2 text-emerald-600 text-[10px] font-bold flex items-center gap-0.5 pointer-events-none">
-                                                                          <CheckCircle2 size={12} />
-                                                                        </span>
-                                                                      )}
+                                                                <td className="py-2.5 px-3 whitespace-nowrap">
+                                                                  {isSavedReal && displayImei ? (
+                                                                    <div className="inline-flex items-center gap-2 font-mono text-xs px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50/30 text-gray-900 select-all">
+                                                                      <span>{displayImei}</span>
+                                                                      <CheckCircle2 size={12} className="text-emerald-600 shrink-0" />
                                                                     </div>
-                                                                    {errMsg && (
-                                                                      <span className="text-[10px] text-rose-600 font-semibold flex items-center gap-1">
-                                                                        <AlertCircle size={10} /> {errMsg}
-                                                                      </span>
-                                                                    )}
-                                                                  </div>
-                                                                </td>
-                                                                <td className="py-2.5 px-3 text-center">
-                                                                  <button
-                                                                    type="button"
-                                                                    disabled={isSold || status === 'saving'}
-                                                                    onClick={() => handleSaveSingleUnitImei(u, varKey)}
-                                                                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 w-full cursor-pointer ${
-                                                                      status === 'saved'
-                                                                        ? 'bg-emerald-600 text-white'
-                                                                        : status === 'saving'
-                                                                        ? 'bg-purple-300 text-white cursor-wait'
-                                                                        : isSold
-                                                                        ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                                                                        : 'bg-[#5c0099] hover:bg-[#470077] text-white shadow-2xs'
-                                                                    }`}
-                                                                  >
-                                                                    {status === 'saving' ? (
-                                                                      <>
-                                                                        <RefreshCw size={12} className="animate-spin" />
-                                                                        Saving...
-                                                                      </>
-                                                                    ) : status === 'saved' ? (
-                                                                      <>
-                                                                        <CheckCircle2 size={12} />
-                                                                        Saved!
-                                                                      </>
-                                                                    ) : (
-                                                                      'Save'
-                                                                    )}
-                                                                  </button>
+                                                                  ) : (
+                                                                    <span className="text-xs text-gray-400 italic">Not assigned</span>
+                                                                  )}
                                                                 </td>
                                                               </tr>
                                                             );
@@ -3193,11 +3124,8 @@ export default function AdminInventory() {
                                 ) : units.length > 0 ? (
                                   <div className="flex flex-col gap-2">
                                     {units.map((u: any, uIdx: number) => {
-                                      const inputVal = variantUnitsImeiInput[u.id] ?? '';
-                                      const status = savingUnitStatus[u.id] || 'idle';
-                                      const errMsg = unitErrorMessage[u.id] || '';
-                                      const isSold = u.status === 'Sold';
-                                      const isSavedReal = u.hasRealImei;
+                                      const displayImei = (variantUnitsImeiInput[u.id] ?? (u.hasRealImei ? u.imei : '')).trim();
+                                      const isSavedReal = u.hasRealImei || /^\d{14,16}$/.test(displayImei);
 
                                       return (
                                         <div key={u.id || uIdx} className="p-2 rounded-lg bg-purple-50/30 border border-purple-100 flex flex-col gap-1.5">
@@ -3209,33 +3137,17 @@ export default function AdminInventory() {
                                               {u.status || 'Available'}
                                             </span>
                                           </div>
-                                          <div className="flex items-center gap-1.5">
-                                            <input
-                                              type="text"
-                                              disabled={isSold || status === 'saving'}
-                                              placeholder="Enter IMEI..."
-                                              value={inputVal}
-                                              onChange={(e) => {
-                                                const val = e.target.value.replace(/\s+/g, '');
-                                                setVariantUnitsImeiInput(prev => ({ ...prev, [u.id]: val }));
-                                                if (unitErrorMessage[u.id]) {
-                                                  setUnitErrorMessage(prev => ({ ...prev, [u.id]: '' }));
-                                                }
-                                              }}
-                                              className="flex-1 font-mono text-[11px] px-2 py-1 rounded border border-gray-300 bg-white outline-none focus:border-[#5c0099]"
-                                            />
-                                            <button
-                                              type="button"
-                                              disabled={isSold || status === 'saving'}
-                                              onClick={() => handleSaveSingleUnitImei(u, varKey)}
-                                              className="bg-[#5c0099] text-white px-2.5 py-1 rounded font-bold text-[10px] disabled:opacity-50"
-                                            >
-                                              {status === 'saving' ? '...' : status === 'saved' ? 'Saved' : 'Save'}
-                                            </button>
+                                          <div className="flex items-center justify-between gap-2 text-[11px]">
+                                            <span className="font-semibold text-gray-500">IMEI:</span>
+                                            {isSavedReal && displayImei ? (
+                                              <span className="inline-flex items-center gap-1 font-mono text-[11px] px-2 py-0.5 rounded border border-emerald-200 bg-emerald-50/40 text-gray-900 select-all">
+                                                <span>{displayImei}</span>
+                                                <CheckCircle2 size={11} className="text-emerald-600 shrink-0" />
+                                              </span>
+                                            ) : (
+                                              <span className="text-[11px] text-gray-400 italic">Not assigned</span>
+                                            )}
                                           </div>
-                                          {errMsg && (
-                                            <span className="text-[10px] text-rose-600 font-semibold">{errMsg}</span>
-                                          )}
                                         </div>
                                       );
                                     })}
