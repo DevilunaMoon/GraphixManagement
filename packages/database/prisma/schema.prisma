@@ -516,3 +516,26 @@ model InstallmentApplication {
   @@index([customerId])
   @@index([deviceId])
 }
+
+model BranchReport {
+  id            String    @id @default(cuid())
+  title         String
+  fileName      String
+  reportType    String    // "PRODUCT_ANALYTICS" | "REPAIR_ANALYTICS"
+  branch        String    // "Tagoloan" | "Villanueva" | "Jasaan" | ...
+  periodLabel   String    // e.g. "This Year", "Nov 1 - Nov 30, 2026"
+  notes         String?
+  pdfBase64     String
+  fileSize      Int       @default(0)
+  status        String    @default("Pending") // "Pending" | "Reviewed"
+  submittedById String?
+  submittedBy   String
+  reviewedBy    String?
+  reviewedAt    DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([branch])
+  @@index([reportType])
+  @@index([status])
+  @@index([createdAt])
+}

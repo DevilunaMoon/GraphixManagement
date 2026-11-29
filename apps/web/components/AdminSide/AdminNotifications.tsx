@@ -230,6 +230,7 @@ export default function AdminNotifications() {
               const isRestock = notification.type === 'RESTOCK';
               const isNewProduct = notification.type === 'NEW_PRODUCT';
               const isSparePartUsed = notification.type === 'SPARE_PART_USED';
+              const isReportSubmitted = notification.type === 'REPORT_SUBMITTED';
               const isRepairAccepted = notification.type === 'REPAIR_ACCEPTED' || 
                 notification.title.toLowerCase().includes('accepted') || 
                 notification.message.toLowerCase().includes('has been accepted');
@@ -243,6 +244,7 @@ export default function AdminNotifications() {
               let iconBg = !notification.isRead ? 'bg-[#5c0099]' : 'bg-gray-300';
               if (isInstallment) iconBg = !notification.isRead ? 'bg-gradient-to-tr from-[#7a00b3] to-[#bd00ff]' : 'bg-gray-400';
               else if (isSparePartUsed) iconBg = !notification.isRead ? 'bg-gradient-to-tr from-[#5c0099] to-[#bd00ff]' : 'bg-gray-400';
+              else if (isReportSubmitted) iconBg = !notification.isRead ? 'bg-gradient-to-tr from-[#5c0099] to-[#9b1fe8]' : 'bg-gray-400';
               else if (isNewProduct) iconBg = !notification.isRead ? 'bg-indigo-600' : 'bg-gray-400';
               else if (isRestock) iconBg = !notification.isRead ? 'bg-emerald-600' : 'bg-gray-400';
               else if (isRepairAccepted) iconBg = 'bg-emerald-600';
@@ -260,9 +262,14 @@ export default function AdminNotifications() {
                       router.push('/admin/monitoring');
                       return;
                     }
+                    if (isReportSubmitted) {
+                      if (!notification.isRead) handleAction(notification.id, 'READ', false);
+                      router.push('/admin/reports');
+                      return;
+                    }
                     if (isRepairRequest) openRepairRequest(notification);
                   }}
-                  className={`p-6 flex flex-col sm:flex-row sm:items-center gap-4 transition-colors ${(isRepairRequest || isSparePartUsed) ? 'cursor-pointer' : ''} ${
+                  className={`p-6 flex flex-col sm:flex-row sm:items-center gap-4 transition-colors ${(isRepairRequest || isSparePartUsed || isReportSubmitted) ? 'cursor-pointer' : ''} ${
                     isRepairAccepted
                       ? 'bg-emerald-50/40 hover:bg-emerald-50/60 border-l-4 border-l-emerald-500'
                       : isRepairRejected
@@ -379,6 +386,17 @@ export default function AdminNotifications() {
                         className="shrink-0 px-3.5 py-2 bg-gradient-to-r from-[#7a00b3] to-[#bd00ff] hover:from-[#5c0099] hover:to-[#a900e6] text-white font-bold text-xs rounded-xl transition-all shadow-xs hover:shadow-md flex items-center gap-1.5 no-underline cursor-pointer"
                       >
                         <Wrench size={14} /> View Device Monitoring
+                      </Link>
+                    )}
+                    {isReportSubmitted && (
+                      <Link
+                        href="/admin/reports"
+                        onClick={() => {
+                          if (!notification.isRead) handleAction(notification.id, 'READ', false);
+                        }}
+                        className="shrink-0 px-3.5 py-2 bg-gradient-to-r from-[#5c0099] to-[#9b1fe8] hover:from-[#4a007a] hover:to-[#7e22ce] text-white font-bold text-xs rounded-xl transition-all shadow-xs hover:shadow-md flex items-center gap-1.5 no-underline cursor-pointer"
+                      >
+                        <FileText size={14} /> View Branch Reports
                       </Link>
                     )}
                     {isInstallment && (

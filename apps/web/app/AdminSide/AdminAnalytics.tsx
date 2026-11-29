@@ -19,13 +19,18 @@ import {
   Clock,
   RefreshCw,
   ChevronDown,
-  ExternalLink
+  ExternalLink,
+  FileDown,
+  Send,
+  CheckCircle2,
+  AlertTriangle
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { useBranch } from '../../context/BranchContext';
 import YearlyBestSellersSection from '../../components/AdminSide/YearlyBestSellersSection';
 import RepairAnalyticsView from '../../components/AdminSide/RepairAnalyticsView';
 import SalesBreakdownModal from '../../components/AdminSide/SalesBreakdownModal';
+import { generateProductAnalyticsPDF, GeneratedPdfResult } from '../../lib/analytics-pdf';
 
 const formatCurrency = (val: number) => {
   return '₱' + (val || 0).toLocaleString('en-PH', {
@@ -66,6 +71,18 @@ export default function AdminAnalytics() {
   const [selectedYearData, setSelectedYearData] = useState<{ year: string, users: string, trend: string, trendUp: boolean } | null>(null);
   const [selectedSalesScope, setSelectedSalesScope] = useState<{ scope: 'current' | 'previous' | 'all_time'; title: string } | null>(null);
   const repairExportRef = useRef<(() => void) | null>(null);
+  const repairPdfRef = useRef<(() => GeneratedPdfResult | null) | null>(null);
+
+  // Send PDF to Super Admin modal state
+  const [sendModalOpen, setSendModalOpen] = useState(false);
+  const [sendNotes, setSendNotes] = useState('');
+  const [isSendingReport, setIsSendingReport] = useState(false);
+  const [reportToast, setReportToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
+  const showReportToast = (type: 'success' | 'error', message: string) => {
+    setReportToast({ type, message });
+    setTimeout(() => setReportToast(null), 4500);
+  };
 
   const { styles } = useTheme();
 
@@ -168,6 +185,130 @@ export default function AdminAnalytics() {
     ? (selectedBranch === 'all' ? 'All Branches' : `${selectedBranch} Branch`)
     : `${userBranch || 'Tagoloan'} Branch`;
 
+  const currentPeriodLabel =
+    dateFilter === 'custom' && customStartDate && customEndDate
+      ? `${customStartDate} to ${customEndDate}`
+      : filterOptions.find((f) => f.id === dateFilter)?.label || 'This Year';
+
+  const buildCurrentAnalyticsPdf = (): GeneratedPdfResult | null => {
+    if (analyticsView === 'repair') {
+      return repairPdfRef.current?.() || null;
+    }
+
+    const sales = analyticsData?.sales || {};
+    const currentYearNum = new Date().getFullYear();
+    const chartRows: Array<{ label: string; value: number }> =
+      dateFilter === 'year'
+        ? [
+            (currentYearNum - 4).toString(),
+            (currentYearNum - 3).toString(),
+            (currentYearNum - 2).toString(),
+            (currentYearNum - 1).toString(),
+            currentYearNum.toString(),
+          ].map((y) => ({ label: y, value: sales?.yearlySales?.[y] ?? 0 }))
+        : (sales?.chartData || []).map((b: any) => ({
+            label: String(b.label || ''),
+            value: Number(b.value || 0),
+          }));
+
+    const periodSalesVal =
+      dateFilter === 'year'
+        ? Number(sales?.thisYear ?? sales?.periodSales ?? 0)
+        : Number(sales?.periodSales ?? sales?.thisYear ?? 0);
+    const previousSalesVal =
+      dateFilter === 'year'
+        ? Number(sales?.lastYear ?? sales?.previousPeriodSales ?? 0)
+        : Number(sales?.previousPeriodSales ?? sales?.lastYear ?? 0);
+
+    const periodCardLabel =
+      dateFilter === 'today' ? "TODAY'S SALES" :
+      dateFilter === 'week' ? "THIS WEEK'S SALES" :
+      dateFilter === 'month' ? "THIS MONTH'S SALES" :
+      dateFilter === 'custom' ? 'CUSTOM PERIOD SALES' :
+      "THIS YEAR'S SALES";
+    const previousCardLabel =
+      dateFilter === 'today' ? "YESTERDAY'S SALES" :
+      dateFilter === 'week' ? "LAST WEEK'S SALES" :
+      dateFilter === 'month' ? "LAST MONTH'S SALES" :
+      dateFilter === 'custom' ? 'PREVIOUS PERIOD' :
+      "LAST YEAR'S SALES";
+
+    return generateProductAnalyticsPDF({
+      branchLabel: effectiveBranchLabel,
+      periodLabel: currentPeriodLabel,
+      thisPeriodSales: periodSalesVal,
+      lastPeriodSales: previousSalesVal,
+      allTimeSales: Number(sales?.allTime ?? 0),
+      totalUsers: userCount,
+      periodCardLabel,
+      previousCardLabel,
+      chartRows,
+      paymentBreakdown: analyticsData?.paymentMethods
+        ? {
+            cashAmount: analyticsData.paymentMethods?.cash?.totalAmount || 0,
+            gcashAmount: analyticsData.paymentMethods?.gcash?.totalAmount || 0,
+            cashCount: analyticsData.paymentMethods?.cash?.transactionCount || 0,
+            gcashCount: analyticsData.paymentMethods?.gcash?.transactionCount || 0,
+          }
+        : undefined,
+    });
+  };
+
+  const handleDownloadPdf = () => {
+    const result = buildCurrentAnalyticsPdf();
+    if (!result) {
+      showReportToast('error', 'Analytics data is still loading. Please try again.');
+      return;
+    }
+    result.doc.save(result.fileName);
+  };
+
+  const handleSendToSuperAdmin = async () => {
+    const result = buildCurrentAnalyticsPdf();
+    if (!result) {
+      showReportToast('error', 'Analytics data is still loading. Please try again.');
+      return;
+    }
+
+    setIsSendingReport(true);
+    try {
+      const reportType = analyticsView === 'repair' ? 'REPAIR_ANALYTICS' : 'PRODUCT_ANALYTICS';
+      const title =
+        analyticsView === 'repair'
+          ? `${effectiveBranchLabel} Repair Analytics (${currentPeriodLabel})`
+          : `${effectiveBranchLabel} Product Analytics (${currentPeriodLabel})`;
+
+      const res = await fetch('/api/analytics/reports', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title,
+          fileName: result.fileName,
+          reportType,
+          branch: userBranch || selectedBranch || 'Tagoloan',
+          periodLabel: currentPeriodLabel,
+          notes: sendNotes.trim() || null,
+          pdfBase64: result.base64,
+          fileSize: result.fileSize,
+        }),
+      });
+
+      const json = await res.json();
+      if (!res.ok) {
+        showReportToast('error', json.error || 'Failed to send report to Super Admin.');
+      } else {
+        setSendModalOpen(false);
+        setSendNotes('');
+        showReportToast('success', 'PDF report sent to Super Admin! It is now available in Branch Reports.');
+      }
+    } catch (err) {
+      console.error('Error sending analytics PDF report:', err);
+      showReportToast('error', 'Network error while sending PDF report.');
+    } finally {
+      setIsSendingReport(false);
+    }
+  };
+
   return (
     <>
       <div className="flex flex-col gap-8 font-['Inter']">
@@ -223,20 +364,40 @@ export default function AdminAnalytics() {
             {analyticsView === 'product' && (
               <button 
                 onClick={handleDownload}
-                className={`flex items-center gap-2 bg-gradient-to-r ${styles.gradient} text-white px-4 py-2.5 rounded-xl font-bold text-xs transition-all shadow-md hover:opacity-95 cursor-pointer border-none`}
+                className="flex items-center gap-2 bg-white hover:bg-purple-50 text-[#5c0099] border border-purple-200 px-3.5 py-2.5 rounded-xl font-bold text-xs transition-all shadow-xs cursor-pointer"
               >
-                <FileSpreadsheet size={16} />
-                <span>Export CSV Report</span>
+                <FileSpreadsheet size={15} />
+                <span>Export CSV</span>
               </button>
             )}
 
             {analyticsView === 'repair' && (
               <button 
                 onClick={() => repairExportRef.current?.()}
-                className={`flex items-center gap-2 bg-gradient-to-r ${styles.gradient} text-white px-4 py-2.5 rounded-xl font-bold text-xs transition-all shadow-md hover:opacity-95 cursor-pointer border-none`}
+                className="flex items-center gap-2 bg-white hover:bg-purple-50 text-[#5c0099] border border-purple-200 px-3.5 py-2.5 rounded-xl font-bold text-xs transition-all shadow-xs cursor-pointer"
               >
-                <FileSpreadsheet size={16} />
-                <span>Export Repair CSV</span>
+                <FileSpreadsheet size={15} />
+                <span>Export CSV</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleDownloadPdf}
+              className={`flex items-center gap-2 bg-gradient-to-r ${styles.gradient} text-white px-4 py-2.5 rounded-xl font-bold text-xs transition-all shadow-md hover:opacity-95 cursor-pointer border-none`}
+            >
+              <FileDown size={15} />
+              <span>Download PDF</span>
+            </button>
+
+            {!isSuperAdmin && (
+              <button
+                type="button"
+                onClick={() => setSendModalOpen(true)}
+                className="flex items-center gap-2 bg-gray-900 hover:bg-gray-800 text-white px-4 py-2.5 rounded-xl font-bold text-xs transition-all shadow-md cursor-pointer border-none"
+              >
+                <Send size={14} />
+                <span>Send to Super Admin</span>
               </button>
             )}
           </div>
@@ -612,6 +773,7 @@ export default function AdminAnalytics() {
             customEndDate={customEndDate}
             setCustomEndDate={setCustomEndDate}
             exportTriggerRef={repairExportRef}
+            pdfGeneratorRef={repairPdfRef}
           />
         )}
       </div>
@@ -662,6 +824,103 @@ export default function AdminAnalytics() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+      {/* Send PDF Report to Super Admin Modal */}
+      {sendModalOpen && (
+        <div
+          className="fixed inset-0 z-[120] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => !isSendingReport && setSendModalOpen(false)}
+        >
+          <div
+            className="bg-white rounded-3xl w-full max-w-md shadow-2xl border border-purple-100 overflow-hidden animate-in fade-in zoom-in-95"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 bg-gradient-to-r from-[#5c0099] via-[#7b1fa2] to-[#9b1fe8] text-white flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Send size={18} />
+                <div>
+                  <h3 className="text-sm font-black m-0">Send PDF Report to Super Admin</h3>
+                  <p className="text-[11px] text-purple-100 m-0">
+                    {analyticsView === 'repair' ? 'Repair Analytics' : 'Product Analytics'} • {effectiveBranchLabel}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => !isSendingReport && setSendModalOpen(false)}
+                className="text-white/80 hover:text-white p-1 rounded-lg hover:bg-white/15 cursor-pointer border-none bg-transparent"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <div className="rounded-xl bg-purple-50/70 border border-purple-200/70 p-3 text-xs space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-gray-500 font-semibold">Report Type:</span>
+                  <span className="font-bold text-[#5c0099]">
+                    {analyticsView === 'repair' ? 'Repair Analytics PDF' : 'Product Analytics PDF'}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500 font-semibold">Branch:</span>
+                  <span className="font-bold text-gray-900">{effectiveBranchLabel}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500 font-semibold">Period:</span>
+                  <span className="font-bold text-gray-900">{currentPeriodLabel}</span>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                  Remarks / Notes (Optional)
+                </label>
+                <textarea
+                  rows={3}
+                  value={sendNotes}
+                  onChange={(e) => setSendNotes(e.target.value)}
+                  placeholder="e.g., Monthly branch performance summary for Super Admin review..."
+                  className="w-full px-3 py-2 rounded-xl border border-gray-300 focus:border-[#5c0099] focus:ring-2 focus:ring-purple-200/50 text-xs text-gray-900 outline-none resize-none"
+                />
+              </div>
+            </div>
+
+            <div className="px-5 py-3.5 bg-gray-50 border-t border-gray-100 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={isSendingReport}
+                onClick={() => setSendModalOpen(false)}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-gray-600 hover:bg-gray-200 cursor-pointer border-none bg-transparent"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isSendingReport}
+                onClick={handleSendToSuperAdmin}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-[#5c0099] hover:bg-[#4a007a] text-white cursor-pointer border-none inline-flex items-center gap-1.5 disabled:opacity-60"
+              >
+                <Send size={13} />
+                <span>{isSendingReport ? 'Sending PDF...' : 'Send Report'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Toast Feedback */}
+      {reportToast && (
+        <div
+          className={`fixed bottom-5 right-5 z-[130] px-4 py-3 rounded-xl shadow-xl border text-xs sm:text-sm font-bold flex items-center gap-2.5 animate-in fade-in slide-in-from-bottom-3 ${
+            reportToast.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-red-50 border-red-200 text-red-800'
+          }`}
+        >
+          {reportToast.type === 'success' ? <CheckCircle2 size={17} /> : <AlertTriangle size={17} />}
+          <span>{reportToast.message}</span>
         </div>
       )}
     </>

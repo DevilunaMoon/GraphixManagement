@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import RepairBreakdownModal, { RepairBreakdownScope } from './RepairBreakdownModal';
+import { generateRepairAnalyticsPDF, GeneratedPdfResult } from '../../lib/analytics-pdf';
 
 const formatCurrency = (val: number) => {
   return '₱' + (val || 0).toLocaleString('en-PH', {
@@ -51,6 +52,7 @@ interface RepairAnalyticsViewProps {
   customEndDate: string;
   setCustomEndDate: (d: string) => void;
   exportTriggerRef?: React.MutableRefObject<(() => void) | null>;
+  pdfGeneratorRef?: React.MutableRefObject<(() => GeneratedPdfResult | null) | null>;
 }
 
 export default function RepairAnalyticsView({
@@ -64,6 +66,7 @@ export default function RepairAnalyticsView({
   customEndDate,
   setCustomEndDate,
   exportTriggerRef,
+  pdfGeneratorRef,
 }: RepairAnalyticsViewProps) {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -157,9 +160,29 @@ export default function RepairAnalyticsView({
     document.body.removeChild(link);
   };
 
+  const buildRepairPdf = (): GeneratedPdfResult | null => {
+    const periodLabel =
+      dateFilter === 'custom' && customStartDate && customEndDate
+        ? `${customStartDate} to ${customEndDate}`
+        : filterOptions.find((f) => f.id === dateFilter)?.label || 'This Year';
+
+    return generateRepairAnalyticsPDF({
+      branchLabel: effectiveBranchLabel,
+      periodLabel,
+      summary,
+      revenue,
+      paymentMethods,
+      monthlyActivity,
+      monthlyRevenue,
+    });
+  };
+
   useEffect(() => {
     if (exportTriggerRef) {
       exportTriggerRef.current = handleDownloadCsv;
+    }
+    if (pdfGeneratorRef) {
+      pdfGeneratorRef.current = buildRepairPdf;
     }
   });
 
