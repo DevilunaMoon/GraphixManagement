@@ -1645,8 +1645,9 @@ export default function AdminInventory() {
 
         return {
           id: v.id,
-          type: v.color && v.storage ? 'Unit' : (v.color ? 'Color' : 'Storage'),
+          type: v.type || 'Storage',
           name: resolvedName,
+          color: (v.color || '').trim(),
           productId: autoProdId,
           uniqueIds: resolvedUniqueIds,
           uniqueId: resolvedUniqueIds[0] || generateUniqueDeviceId(editDeviceName || productToEdit.name || 'MODEL', targetBranch, startIdx),
@@ -1659,6 +1660,7 @@ export default function AdminInventory() {
         };
       });
 
+      formData.append('branch', targetBranch);
       formData.append('variations', JSON.stringify(processed));
       formData.append('deviceStocks', totalStock.toString());
     }
