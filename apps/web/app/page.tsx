@@ -10,7 +10,7 @@ import {
   Camera, ChevronLeft, ChevronRight,
   ShieldCheck, Smartphone, CheckCircle2, Clock
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 
 interface FacebookBranch {
   id: string;
@@ -46,6 +46,53 @@ const INITIAL_BRANCHES: FacebookBranch[] = [
 
 export default function HomePage() {
   const router = useRouter();
+  const prefersReducedMotion = useReducedMotion();
+
+  const heroContainerVariants = {
+    hidden: {},
+    visible: {
+      transition: {
+        staggerChildren: prefersReducedMotion ? 0 : 0.16,
+        delayChildren: prefersReducedMotion ? 0 : 0.1,
+      },
+    },
+  };
+
+  const heroItemVariants = {
+    hidden: prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 24 },
+    visible: {
+      opacity: 1,
+      y: 0,
+      transition: {
+        duration: prefersReducedMotion ? 0 : 0.8,
+        ease: [0.22, 1, 0.36, 1] as const,
+      },
+    },
+  };
+
+  const heroHighlightsContainerVariants = {
+    hidden: prefersReducedMotion ? { opacity: 1 } : { opacity: 0 },
+    visible: {
+      opacity: 1,
+      transition: {
+        duration: prefersReducedMotion ? 0 : 0.6,
+        staggerChildren: prefersReducedMotion ? 0 : 0.09,
+        delayChildren: prefersReducedMotion ? 0 : 0.05,
+      },
+    },
+  };
+
+  const heroHighlightItemVariants = {
+    hidden: prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 },
+    visible: {
+      opacity: 1,
+      y: 0,
+      transition: {
+        duration: prefersReducedMotion ? 0 : 0.6,
+        ease: [0.22, 1, 0.36, 1] as const,
+      },
+    },
+  };
   const [isScrolled, setIsScrolled] = useState(false);
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -458,26 +505,43 @@ export default function HomePage() {
         <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-[#8b00cc] rounded-full mix-blend-screen opacity-25 blur-3xl pointer-events-none z-0 animate-pulse" />
         <div className="absolute top-1/3 right-1/4 w-96 h-96 bg-[#bd00ff] rounded-full mix-blend-screen opacity-20 blur-3xl pointer-events-none z-0" />
 
-        <div className="max-w-5xl mx-auto flex flex-col items-center text-center gap-6 relative z-10">
+        <motion.div
+          variants={heroContainerVariants}
+          initial="hidden"
+          animate="visible"
+          className="max-w-5xl mx-auto flex flex-col items-center text-center gap-6 relative z-10"
+        >
           {/* Top Pill Badge */}
-          <div className="inline-flex items-center gap-2.5 px-4 py-2 bg-white/10 backdrop-blur-md rounded-full font-bold text-xs sm:text-sm border border-white/20 text-[#e9c4ff] shadow-lg">
+          <motion.div
+            variants={heroItemVariants}
+            className="inline-flex items-center gap-2.5 px-4 py-2 bg-white/10 backdrop-blur-md rounded-full font-bold text-xs sm:text-sm border border-white/20 text-[#e9c4ff] shadow-lg"
+          >
             <span className="w-2 h-2 rounded-full bg-[#bd00ff] animate-ping" />
             <Sparkles size={15} className="text-[#bd00ff]" />
             <span>Next-Gen Electronics & Service Portal</span>
-          </div>
+          </motion.div>
 
           {/* Hero Main Heading */}
-          <h1 className="text-4xl sm:text-6xl md:text-7xl font-black text-white leading-[1.1] tracking-tight max-w-4xl drop-shadow-[0_4px_16px_rgba(0,0,0,0.6)]">
+          <motion.h1
+            variants={heroItemVariants}
+            className="text-4xl sm:text-6xl md:text-7xl font-black text-white leading-[1.1] tracking-tight max-w-4xl drop-shadow-[0_4px_16px_rgba(0,0,0,0.6)]"
+          >
             Control your tech with <span className="bg-gradient-to-r from-[#bd00ff] via-[#e0aaff] to-white bg-clip-text text-transparent">clarity & precision.</span>
-          </h1>
+          </motion.h1>
 
           {/* Hero Supporting Paragraph */}
-          <p className="text-base sm:text-xl text-purple-100/90 max-w-2xl font-normal leading-relaxed drop-shadow-sm">
+          <motion.p
+            variants={heroItemVariants}
+            className="text-base sm:text-xl text-purple-100/90 max-w-2xl font-normal leading-relaxed drop-shadow-sm"
+          >
             Graphix provides a seamless, transparent platform to track repairs in real-time, explore premium smartphones, and manage device services across Tagoloan, Villanueva, and Jasaan.
-          </p>
+          </motion.p>
 
           {/* Hero Action Buttons */}
-          <div className="flex flex-col sm:flex-row items-center gap-3.5 mt-4 w-full sm:w-auto">
+          <motion.div
+            variants={heroItemVariants}
+            className="flex flex-col sm:flex-row items-center gap-3.5 mt-4 w-full sm:w-auto"
+          >
             <button
               onClick={() => router.push('/login')}
               className="bg-gradient-to-r from-[#8b00cc] to-[#bd00ff] hover:from-[#7a00b3] hover:to-[#a900e6] text-white px-9 py-4 rounded-2xl font-bold text-base sm:text-lg hover:shadow-[0_10px_25px_rgba(139,0,204,0.45)] hover:-translate-y-0.5 active:translate-y-0 transition-all flex items-center justify-center gap-3 shadow-lg shadow-purple-500/25 w-full sm:w-auto cursor-pointer border-none"
@@ -493,23 +557,30 @@ export default function HomePage() {
               <ShoppingBag size={18} className="text-[#e0aaff]" />
               <span>Explore Products</span>
             </a>
-          </div>
+          </motion.div>
 
           {/* Feature highlights bar */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-8 pt-8 border-t border-white/10 w-full max-w-3xl">
+          <motion.div
+            variants={heroHighlightsContainerVariants}
+            className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-8 pt-8 border-t border-white/10 w-full max-w-3xl"
+          >
             {[
               { icon: ShieldCheck, label: "Official Warranty" },
               { icon: Smartphone, label: "Top Brand Devices" },
               { icon: Clock, label: "Live Repair Status" },
               { icon: CheckCircle2, label: "3 Store Locations" }
             ].map((item, i) => (
-              <div key={i} className="flex items-center justify-center gap-2 text-xs font-semibold text-purple-200/90">
+              <motion.div
+                key={i}
+                variants={heroHighlightItemVariants}
+                className="flex items-center justify-center gap-2 text-xs font-semibold text-purple-200/90"
+              >
                 <item.icon size={16} className="text-[#bd00ff] shrink-0" />
                 <span>{item.label}</span>
-              </div>
+              </motion.div>
             ))}
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       </section>
 
       {/* Storefront / Best Sellers Section */}
