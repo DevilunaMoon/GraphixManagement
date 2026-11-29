@@ -6,7 +6,7 @@ import {
   X, Plus, Pencil, Upload, AlertCircle, AlertTriangle, Trash, CheckCircle2, FileText, 
   ArrowRightLeft, ArrowRight, RefreshCw, History, Smartphone, Building2, Package, Layers, ShieldCheck, MoreVertical,
   Image as ImageIcon, Sparkles, Percent, Clock, Tag, Flame, QrCode, ExternalLink, Eye, Phone, User, Loader2,
-  Laptop, Tablet, Tv, Speaker, Headphones, Box
+  Laptop, Tablet, Tv, Speaker, Headphones, Box, MapPin
 } from 'lucide-react';
 import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdown';
 import { useTheme } from '../../context/ThemeContext';
@@ -3468,28 +3468,77 @@ export default function AdminInventory() {
       {/* 3. STOCK MOVEMENTS & AUDIT HISTORY MODAL                  */}
       {/* ========================================================== */}
       {historyModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl border border-purple-100 animate-in zoom-in-95 overflow-hidden">
-            <div className="p-4 sm:p-5 bg-gradient-to-r from-purple-900 to-indigo-900 text-white flex justify-between items-center shrink-0">
-              <div className="flex items-center gap-2.5">
-                <History size={22} className="shrink-0 text-purple-200" />
-                <div>
-                  <h3 className="font-bold text-base sm:text-lg leading-tight">Inventory History & Stock Movements</h3>
-                  <p className="text-xs text-purple-200 mt-0.5">Complete audit log of transfers, restocks, sales, and manual adjustments.</p>
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in"
+          onClick={() => setHistoryModalOpen(false)}
+        >
+          <div
+            className="bg-white rounded-3xl w-full max-w-5xl max-h-[90vh] flex flex-col shadow-2xl border border-purple-100 animate-in zoom-in-95 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Unified Brand Header */}
+            <div className="px-5 py-4 sm:px-6 sm:py-5 bg-gradient-to-r from-[#5c0099] via-[#7b1fa2] to-[#9b1fe8] text-white flex justify-between items-center gap-3 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-2xl bg-white/15 backdrop-blur-xs border border-white/25 flex items-center justify-center shrink-0 shadow-xs">
+                  <History size={20} className="text-white" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="font-black text-base sm:text-lg leading-tight tracking-tight m-0">
+                      Inventory History &amp; Stock Movements
+                    </h3>
+                    <span className="px-2.5 py-0.5 rounded-full bg-white/20 border border-white/25 text-[10px] font-extrabold uppercase tracking-wider text-white">
+                      {historyTotalCount} {historyTotalCount === 1 ? 'Log' : 'Logs'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-purple-100/90 mt-0.5 m-0 truncate">
+                    Complete audit log of transfers, restocks, sales, and manual adjustments.
+                  </p>
                 </div>
               </div>
-              <button 
-                onClick={() => setHistoryModalOpen(false)} 
-                className="text-white/80 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors"
+              <button
+                type="button"
+                onClick={() => setHistoryModalOpen(false)}
+                className="text-white/80 hover:text-white p-2 rounded-xl hover:bg-white/15 transition-colors cursor-pointer border-none bg-transparent shrink-0"
                 aria-label="Close modal"
               >
                 <X size={20} />
               </button>
             </div>
 
-            {/* Filter controls */}
-            <div className="p-3 sm:p-4 bg-gray-50/90 border-b border-gray-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0">
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            {/* Filter & Quick Chips Toolbar */}
+            <div className="px-4 py-3 sm:px-6 bg-gray-50/90 border-b border-gray-200/80 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { value: 'ALL', label: 'All' },
+                  { value: 'NEW_PRODUCT', label: 'New Product' },
+                  { value: 'RESTOCK', label: 'Restock' },
+                  { value: 'TRANSFER', label: 'Transfer' },
+                  { value: 'SALE', label: 'Sale' },
+                  { value: 'ADJUSTMENT', label: 'Adjustment' },
+                ].map((chip) => {
+                  const active = historyTypeFilter === chip.value;
+                  return (
+                    <button
+                      key={chip.value}
+                      type="button"
+                      onClick={() => {
+                        setHistoryTypeFilter(chip.value);
+                        setHistoryPage(1);
+                      }}
+                      className={`px-3 py-1.5 rounded-full text-[11px] font-bold transition-all cursor-pointer border ${
+                        active
+                          ? 'bg-[#5c0099] text-white border-[#5c0099] shadow-xs'
+                          : 'bg-white text-gray-600 border-gray-200 hover:border-purple-300 hover:text-[#5c0099]'
+                      }`}
+                    >
+                      {chip.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 shrink-0">
                 {isSuperAdmin && (
                   <select
                     value={historyBranchFilter}
@@ -3497,7 +3546,7 @@ export default function AdminInventory() {
                       setHistoryBranchFilter(e.target.value);
                       setHistoryPage(1);
                     }}
-                    className="border border-gray-300 rounded-xl px-3 py-1.5 text-xs font-semibold text-gray-700 bg-white shadow-sm outline-none cursor-pointer flex-1 sm:flex-none hover:border-purple-300 transition-colors"
+                    className="border border-purple-200 rounded-xl px-3 py-1.5 text-xs font-bold text-[#5c0099] bg-purple-50/70 shadow-2xs outline-none cursor-pointer hover:border-purple-300 transition-colors"
                   >
                     <option value="all">All Branches</option>
                     <option value="Tagoloan">Tagoloan</option>
@@ -3505,245 +3554,278 @@ export default function AdminInventory() {
                     <option value="Jasaan">Jasaan</option>
                   </select>
                 )}
-                <select
-                  value={historyTypeFilter}
-                  onChange={(e) => {
-                    setHistoryTypeFilter(e.target.value);
-                    setHistoryPage(1);
-                  }}
-                  className="border border-gray-300 rounded-xl px-3 py-1.5 text-xs font-semibold text-gray-700 bg-white shadow-sm outline-none cursor-pointer flex-1 sm:flex-none hover:border-purple-300 transition-colors"
+                <button
+                  type="button"
+                  onClick={() => fetchHistory(historyPage)}
+                  disabled={isHistoryLoading}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white hover:bg-purple-50 text-[#5c0099] font-bold text-xs border border-purple-200 shadow-2xs transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
+                  title="Refresh stock movement log"
                 >
-                  <option value="ALL">All Movement Types</option>
-                  <option value="NEW_PRODUCT">New Products</option>
-                  <option value="TRANSFER">Transfers</option>
-                  <option value="RESTOCK">Restocks</option>
-                  <option value="SALE">Sales (POS/Online)</option>
-                  <option value="ADJUSTMENT">Adjustments</option>
-                </select>
+                  <RefreshCw
+                    size={13}
+                    className={`text-[#5c0099] transition-transform ${isHistoryLoading ? 'animate-spin' : ''}`}
+                  />
+                  <span>Refresh Log</span>
+                </button>
               </div>
-              <button
-                onClick={() => fetchHistory(historyPage)}
-                disabled={isHistoryLoading}
-                className="inline-flex items-center justify-center gap-2 px-3 py-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold text-xs border border-purple-200 shadow-sm transition-all active:scale-95 disabled:opacity-50 cursor-pointer self-end sm:self-auto"
-                title="Refresh stock movement log"
-              >
-                <RefreshCw 
-                  size={14} 
-                  className={`text-purple-600 transition-transform ${isHistoryLoading ? 'animate-spin' : 'hover:rotate-180 duration-500'}`} 
-                />
-                <span>Refresh Log</span>
-              </button>
             </div>
 
             {/* Movements Content */}
-            <div className="flex-1 overflow-y-auto p-3 sm:p-4">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 bg-[#faf9fc]">
               {isHistoryLoading ? (
-                <div className="py-16 text-center text-gray-500 font-semibold flex flex-col items-center justify-center gap-2">
-                  <RefreshCw size={24} className="animate-spin text-purple-600" />
-                  <span>Loading movements log...</span>
+                <div className="py-16 text-center text-gray-500 font-semibold flex flex-col items-center justify-center gap-2.5">
+                  <div className="w-10 h-10 border-3 border-purple-200 border-t-[#5c0099] rounded-full animate-spin" />
+                  <span className="text-xs font-bold tracking-wider uppercase text-gray-400">Loading movements log...</span>
                 </div>
               ) : movements.length > 0 ? (
                 <>
-                  {/* MOBILE VIEW: Responsive Cards (No Horizontal Side-Scrolling) */}
+                  {/* MOBILE VIEW: Responsive Cards */}
                   <div className="block md:hidden space-y-3">
-                    {movements.map((m) => (
-                      <div 
-                        key={m.id} 
-                        className="bg-white border border-gray-200/90 rounded-xl p-3.5 shadow-sm space-y-2.5 hover:border-purple-300 transition-all"
-                      >
-                        {/* Header: Action Badge, Quantity & Date */}
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5">
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide ${
-                              m.type === 'NEW_PRODUCT' ? 'bg-indigo-100 text-indigo-800 border border-indigo-200' :
-                              m.type === 'TRANSFER' ? 'bg-indigo-100 text-indigo-800' : 
-                              m.type === 'SALE' ? 'bg-emerald-100 text-emerald-800' : 
-                              m.type === 'RESTOCK' ? 'bg-purple-100 text-purple-800' : 
-                              'bg-amber-100 text-amber-800'
+                    {movements.map((m) => {
+                      const delta = (m.newStock ?? 0) - (m.previousStock ?? 0);
+                      return (
+                        <div
+                          key={m.id}
+                          className="bg-white border border-purple-100 rounded-2xl p-4 shadow-2xs space-y-2.5 hover:border-purple-300 transition-all"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider whitespace-nowrap border ${
+                              m.type === 'NEW_PRODUCT' ? 'bg-indigo-50 text-indigo-700 border-indigo-200' :
+                              m.type === 'TRANSFER' ? 'bg-sky-50 text-sky-700 border-sky-200' :
+                              m.type === 'SALE' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
+                              m.type === 'RESTOCK' ? 'bg-purple-50 text-purple-700 border-purple-200' :
+                              'bg-amber-50 text-amber-800 border-amber-200'
                             }`}>
-                              {m.type === 'NEW_PRODUCT' ? 'NEW PRODUCT' : m.type}
+                              <span className={`w-1.5 h-1.5 rounded-full ${
+                                m.type === 'NEW_PRODUCT' ? 'bg-indigo-500' :
+                                m.type === 'TRANSFER' ? 'bg-sky-500' :
+                                m.type === 'SALE' ? 'bg-emerald-500' :
+                                m.type === 'RESTOCK' ? 'bg-purple-500' :
+                                'bg-amber-500'
+                              }`} />
+                              {m.type === 'NEW_PRODUCT' ? 'New Product' : m.type}
                             </span>
-                            <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-gray-100 text-gray-800">
-                              Qty: {m.quantity}
+                            <span className="text-[11px] text-gray-400 font-semibold whitespace-nowrap">
+                              {new Date(m.createdAt).toLocaleDateString()} • {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                             </span>
                           </div>
-                          <span className="text-[11px] text-gray-500 font-medium whitespace-nowrap">
-                            {new Date(m.createdAt).toLocaleDateString()} {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                          </span>
-                        </div>
 
-                        {/* Product Info */}
-                        <div className="flex flex-col">
-                          <span className="font-bold text-gray-900 text-xs sm:text-sm leading-snug">{m.productName}</span>
-                          {m.productId && (
-                            <span className="font-mono text-[10px] text-purple-700 font-medium mt-0.5 break-all">
-                              {m.productId}
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Movement Details / Stock Flow */}
-                        <div className="bg-purple-50/40 rounded-lg p-2.5 flex flex-col gap-1.5 text-xs border border-purple-100/60">
-                          <div className="flex items-center justify-between text-[11px]">
-                            <span className="text-gray-500 font-medium">Branch:</span>
-                            {m.type === 'TRANSFER' ? (
-                              <span className="font-bold text-gray-800 flex items-center gap-1">
-                                {m.fromBranch} <ArrowRight size={11} className="text-purple-600 inline" /> <strong className="text-purple-700">{m.toBranch}</strong>
+                          <div className="flex flex-col gap-1">
+                            <span className="font-extrabold text-gray-900 text-sm leading-snug">{m.productName}</span>
+                            {m.productId && (
+                              <span className="font-mono text-[10px] bg-purple-50 text-[#5c0099] border border-purple-200/70 px-2 py-0.5 rounded-md w-fit font-bold">
+                                {m.productId}
                               </span>
-                            ) : (
-                              <span className="font-bold text-gray-800">{m.branch}</span>
                             )}
                           </div>
 
-                          <div className="flex items-center justify-between text-[11px]">
-                            <span className="text-gray-500 font-medium">Stock Change:</span>
-                            <span className="text-gray-600 font-semibold flex items-center gap-1.5">
-                              <span>{m.previousStock ?? '—'}</span>
-                              <ArrowRight size={11} className="text-gray-400 inline" />
-                              <strong className="text-gray-900 font-black">{m.newStock ?? '—'}</strong>
+                          <div className="bg-purple-50/40 rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs border border-purple-100/70">
+                            <span className="inline-flex items-center gap-1 font-bold text-gray-800">
+                              <MapPin size={12} className="text-[#5c0099] shrink-0" />
+                              {m.type === 'TRANSFER' ? (
+                                <span className="flex items-center gap-1">
+                                  {m.fromBranch} <ArrowRight size={11} className="text-[#5c0099]" /> <strong className="text-[#5c0099]">{m.toBranch}</strong>
+                                </span>
+                              ) : m.branch}
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold bg-white px-2 py-0.5 rounded-lg border border-gray-200">
+                              <span className="text-gray-400">{m.previousStock ?? '—'}</span>
+                              <ArrowRight size={10} className="text-gray-400" />
+                              <span className={delta > 0 ? 'text-emerald-700' : delta < 0 ? 'text-rose-600' : 'text-gray-800'}>
+                                {m.newStock ?? '—'}
+                              </span>
+                            </span>
+                          </div>
+
+                          <div className="pt-2 border-t border-gray-100 flex flex-col gap-0.5 text-[11px]">
+                            {m.notes && <p className="text-gray-700 font-medium m-0 break-words">{m.notes}</p>}
+                            <span className="text-[10px] text-gray-400 font-semibold">
+                              By <strong className="text-gray-600">{m.performedBy || 'System'}</strong> • {m.userRole || 'User'}
                             </span>
                           </div>
                         </div>
-
-                        {/* Notes and Performed By */}
-                        <div className="pt-1.5 border-t border-gray-100 flex flex-col gap-0.5 text-[11px]">
-                          {m.notes && (
-                            <p className="text-gray-700 italic break-words">
-                              "{m.notes}"
-                            </p>
-                          )}
-                          <span className="text-[10px] text-gray-400 font-medium">
-                            By: <strong className="text-gray-600 font-semibold">{m.performedBy || 'System'}</strong> ({m.userRole || 'User'})
-                          </span>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
-                  {/* DESKTOP VIEW: High-Density Table */}
-                  <div className="hidden md:block overflow-x-auto">
-                    <table className="w-full text-xs text-left">
+                  {/* DESKTOP VIEW: Spacious Structured Table */}
+                  <div className="hidden md:block overflow-x-auto rounded-2xl border border-purple-100/90 bg-white shadow-2xs">
+                    <table className="w-full text-xs text-left border-collapse">
                       <thead>
-                        <tr className="bg-purple-50/70 text-gray-700 font-bold uppercase tracking-wider border-b border-purple-100">
-                          <th className="py-3 px-3">Date & Time</th>
-                          <th className="py-3 px-3">Action</th>
-                          <th className="py-3 px-3">Product Name / ID</th>
-                          <th className="py-3 px-3">Branch Details</th>
-                          <th className="py-3 px-3 text-center">Qty</th>
-                          <th className="py-3 px-3 text-center">Stock Change</th>
-                          <th className="py-3 px-3">Notes & Performed By</th>
+                        <tr className="bg-purple-50/70 text-purple-950 font-extrabold text-[10.5px] uppercase tracking-wider border-b border-purple-100">
+                          <th className="py-3.5 px-4 whitespace-nowrap">Date &amp; Time</th>
+                          <th className="py-3.5 px-3 whitespace-nowrap">Action</th>
+                          <th className="py-3.5 px-4 whitespace-nowrap">Product &amp; ID</th>
+                          <th className="py-3.5 px-3 whitespace-nowrap">Branch</th>
+                          <th className="py-3.5 px-3 text-center whitespace-nowrap">Qty</th>
+                          <th className="py-3.5 px-3 text-center whitespace-nowrap">Stock Change</th>
+                          <th className="py-3.5 px-4 whitespace-nowrap">Notes &amp; Performed By</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-100">
-                        {movements.map((m) => (
-                          <tr key={m.id} className="hover:bg-gray-50/70">
-                            <td className="py-3 px-3 text-gray-500 whitespace-nowrap">
-                              {new Date(m.createdAt).toLocaleString()}
-                            </td>
-                            <td className="py-3 px-3">
-                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
-                                m.type === 'NEW_PRODUCT' ? 'bg-indigo-100 text-indigo-800 border border-indigo-200' :
-                                m.type === 'TRANSFER' ? 'bg-indigo-100 text-indigo-800' : 
-                                m.type === 'SALE' ? 'bg-emerald-100 text-emerald-800' : 
-                                m.type === 'RESTOCK' ? 'bg-purple-100 text-purple-800' : 
-                                'bg-amber-100 text-amber-800'
-                              }`}>
-                                {m.type === 'NEW_PRODUCT' ? 'NEW PRODUCT' : m.type}
-                              </span>
-                            </td>
-                            <td className="py-3 px-3">
-                              <div className="flex flex-col">
-                                <span className="font-bold text-gray-900">{m.productName}</span>
-                                <span className="font-mono text-[11px] text-purple-700">{m.productId}</span>
-                              </div>
-                            </td>
-                            <td className="py-3 px-3">
-                              {m.type === 'TRANSFER' ? (
-                                <span className="font-bold text-gray-800">
-                                  {m.fromBranch} &rarr; <strong className="text-purple-700">{m.toBranch}</strong>
+                        {movements.map((m) => {
+                          const delta = (m.newStock ?? 0) - (m.previousStock ?? 0);
+                          return (
+                            <tr key={m.id} className="hover:bg-purple-50/25 transition-colors">
+                              <td className="py-3.5 px-4 whitespace-nowrap">
+                                <div className="flex flex-col">
+                                  <span className="font-bold text-gray-800">
+                                    {new Date(m.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                                  </span>
+                                  <span className="text-[10.5px] text-gray-400 font-medium">
+                                    {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                  </span>
+                                </div>
+                              </td>
+                              <td className="py-3.5 px-3 whitespace-nowrap">
+                                <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider whitespace-nowrap border ${
+                                  m.type === 'NEW_PRODUCT' ? 'bg-indigo-50 text-indigo-700 border-indigo-200' :
+                                  m.type === 'TRANSFER' ? 'bg-sky-50 text-sky-700 border-sky-200' :
+                                  m.type === 'SALE' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
+                                  m.type === 'RESTOCK' ? 'bg-purple-50 text-purple-700 border-purple-200' :
+                                  'bg-amber-50 text-amber-800 border-amber-200'
+                                }`}>
+                                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                    m.type === 'NEW_PRODUCT' ? 'bg-indigo-500' :
+                                    m.type === 'TRANSFER' ? 'bg-sky-500' :
+                                    m.type === 'SALE' ? 'bg-emerald-500' :
+                                    m.type === 'RESTOCK' ? 'bg-purple-500' :
+                                    'bg-amber-500'
+                                  }`} />
+                                  {m.type === 'NEW_PRODUCT' ? 'New Product' : m.type}
                                 </span>
-                              ) : (
-                                <span className="font-bold text-gray-800">{m.branch}</span>
-                              )}
-                            </td>
-                            <td className="py-3 px-3 text-center font-bold text-gray-900">
-                              {m.quantity}
-                            </td>
-                            <td className="py-3 px-3 text-center">
-                              <span className="text-gray-500 font-medium">
-                                {m.previousStock} &rarr; <strong className="text-gray-900">{m.newStock}</strong>
-                              </span>
-                            </td>
-                            <td className="py-3 px-3">
-                              <div className="flex flex-col">
-                                <span className="text-gray-700 font-medium">{m.notes || '—'}</span>
-                                <span className="text-[10px] text-gray-400">By: {m.performedBy || 'System'} ({m.userRole || 'User'})</span>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
+                              </td>
+                              <td className="py-3.5 px-4 min-w-[180px]">
+                                <div className="flex flex-col gap-1">
+                                  <span className="font-extrabold text-gray-900 leading-snug">{m.productName}</span>
+                                  {m.productId && (
+                                    <span className="font-mono text-[10px] font-bold bg-purple-50 text-[#5c0099] border border-purple-200/70 px-2 py-0.5 rounded-md w-fit">
+                                      {m.productId}
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="py-3.5 px-3 whitespace-nowrap">
+                                {m.type === 'TRANSFER' ? (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 border border-sky-200/80 text-gray-800 font-bold text-[11px]">
+                                    <span>{m.fromBranch}</span>
+                                    <ArrowRight size={11} className="text-sky-600 shrink-0" />
+                                    <span className="text-[#5c0099]">{m.toBranch}</span>
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-50/70 border border-purple-200/70 text-purple-900 font-bold text-[11px]">
+                                    <MapPin size={11} className="text-[#5c0099] shrink-0" />
+                                    <span>{m.branch}</span>
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-3.5 px-3 text-center whitespace-nowrap">
+                                <span className={`inline-flex items-center justify-center min-w-[2rem] px-2 py-0.5 rounded-lg font-mono font-black text-xs border ${
+                                  delta > 0
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    : delta < 0
+                                      ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                      : 'bg-gray-50 text-gray-600 border-gray-200'
+                                }`}>
+                                  {delta > 0 ? `+${m.quantity}` : delta < 0 ? `-${m.quantity}` : m.quantity}
+                                </span>
+                              </td>
+                              <td className="py-3.5 px-3 text-center whitespace-nowrap">
+                                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold bg-gray-50 px-2.5 py-1 rounded-lg border border-gray-200/80">
+                                  <span className="text-gray-400">{m.previousStock}</span>
+                                  <ArrowRight size={11} className="text-gray-400 shrink-0" />
+                                  <span className={delta > 0 ? 'text-emerald-700 font-black' : delta < 0 ? 'text-rose-600 font-black' : 'text-gray-900 font-black'}>
+                                    {m.newStock}
+                                  </span>
+                                </span>
+                              </td>
+                              <td className="py-3.5 px-4 min-w-[200px]">
+                                <div className="flex flex-col gap-1">
+                                  <span className="text-gray-800 font-semibold leading-snug">{m.notes || '—'}</span>
+                                  <span className="inline-flex items-center gap-1 text-[10px] text-gray-500 font-semibold">
+                                    <User size={10} className="text-purple-500 shrink-0" />
+                                    <span>{m.performedBy || 'System'}</span>
+                                    <span className="px-1.5 py-0.2 rounded bg-gray-100 text-gray-500 font-bold text-[9px] uppercase">
+                                      {m.userRole || 'User'}
+                                    </span>
+                                  </span>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
                 </>
               ) : (
-                <div className="py-12 text-center text-gray-500 font-semibold">
-                  No stock movements recorded yet.
+                <div className="py-16 text-center flex flex-col items-center justify-center gap-2.5 bg-white rounded-2xl border border-dashed border-purple-200">
+                  <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-400 flex items-center justify-center">
+                    <History size={24} />
+                  </div>
+                  <p className="text-sm font-bold text-gray-800 m-0">No stock movements recorded yet</p>
+                  <p className="text-xs text-gray-500 m-0">Stock adjustments, transfers, and sales will appear here automatically.</p>
                 </div>
               )}
             </div>
 
-            {/* Pagination Controls */}
-            {!isHistoryLoading && historyTotalPages > 1 && (
-              <div className="p-4 bg-gray-50 border-t border-gray-200 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
-                <span className="text-xs font-semibold text-gray-500">
-                  Showing {movements.length === 0 ? 0 : (historyPage - 1) * HISTORY_ITEMS_PER_PAGE + 1} to {Math.min(historyPage * HISTORY_ITEMS_PER_PAGE, historyTotalCount)} of {historyTotalCount} movements
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    onClick={() => setHistoryPage(p => Math.max(1, p - 1))}
-                    disabled={historyPage === 1}
-                    className="px-3 py-1.5 rounded-lg bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed font-bold text-xs cursor-pointer shadow-sm"
-                  >
-                    Previous
-                  </button>
-                  
-                  {(() => {
-                    const range = [];
-                    const maxVisible = 5;
-                    let start = Math.max(1, historyPage - 2);
-                    let end = Math.min(historyTotalPages, start + maxVisible - 1);
-                    if (end - start < maxVisible - 1) {
-                      start = Math.max(1, end - maxVisible + 1);
-                    }
-                    for (let i = start; i <= end; i++) {
-                      range.push(i);
-                    }
-                    return range.map(pageNum => (
-                      <button
-                        key={pageNum}
-                        onClick={() => setHistoryPage(pageNum)}
-                        className={`w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs transition-all border shadow-sm cursor-pointer ${
-                          historyPage === pageNum
-                            ? 'bg-gradient-to-r from-purple-700 to-indigo-700 text-white border-transparent'
-                            : 'bg-white border-gray-200 text-gray-700 hover:border-purple-500 hover:text-purple-700'
-                        }`}
-                      >
-                        {pageNum}
-                      </button>
-                    ));
-                  })()}
+            {/* Pagination Footer */}
+            <div className="px-5 py-3.5 bg-white border-t border-gray-200/80 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
+              <span className="text-xs font-semibold text-gray-500">
+                Showing <strong className="text-gray-900">{movements.length === 0 ? 0 : (historyPage - 1) * HISTORY_ITEMS_PER_PAGE + 1}</strong> to <strong className="text-gray-900">{Math.min(historyPage * HISTORY_ITEMS_PER_PAGE, historyTotalCount)}</strong> of <strong className="text-gray-900">{historyTotalCount}</strong> movements
+              </span>
 
-                  <button
-                    onClick={() => setHistoryPage(p => Math.min(historyTotalPages, p + 1))}
-                    disabled={historyPage === historyTotalPages}
-                    className="px-3 py-1.5 rounded-lg bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed font-bold text-xs cursor-pointer shadow-sm"
-                  >
-                    Next
-                  </button>
-                </div>
+              <div className="flex items-center gap-1.5">
+                {!isHistoryLoading && historyTotalPages > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setHistoryPage(p => Math.max(1, p - 1))}
+                      disabled={historyPage === 1}
+                      className="px-3 py-1.5 rounded-xl bg-white border border-gray-200 text-gray-700 hover:bg-purple-50 hover:text-[#5c0099] hover:border-purple-200 disabled:opacity-40 disabled:cursor-not-allowed font-bold text-xs cursor-pointer transition-all"
+                    >
+                      Previous
+                    </button>
+
+                    {(() => {
+                      const range = [];
+                      const maxVisible = 5;
+                      let start = Math.max(1, historyPage - 2);
+                      let end = Math.min(historyTotalPages, start + maxVisible - 1);
+                      if (end - start < maxVisible - 1) {
+                        start = Math.max(1, end - maxVisible + 1);
+                      }
+                      for (let i = start; i <= end; i++) {
+                        range.push(i);
+                      }
+                      return range.map(pageNum => (
+                        <button
+                          key={pageNum}
+                          type="button"
+                          onClick={() => setHistoryPage(pageNum)}
+                          className={`w-8 h-8 rounded-xl flex items-center justify-center font-bold text-xs transition-all border cursor-pointer ${
+                            historyPage === pageNum
+                              ? 'bg-gradient-to-r from-[#5c0099] to-[#9b1fe8] text-white border-transparent shadow-xs'
+                              : 'bg-white border-gray-200 text-gray-700 hover:border-purple-300 hover:text-[#5c0099]'
+                          }`}
+                        >
+                          {pageNum}
+                        </button>
+                      ));
+                    })()}
+
+                    <button
+                      type="button"
+                      onClick={() => setHistoryPage(p => Math.min(historyTotalPages, p + 1))}
+                      disabled={historyPage === historyTotalPages}
+                      className="px-3 py-1.5 rounded-xl bg-white border border-gray-200 text-gray-700 hover:bg-purple-50 hover:text-[#5c0099] hover:border-purple-200 disabled:opacity-40 disabled:cursor-not-allowed font-bold text-xs cursor-pointer transition-all"
+                    >
+                      Next
+                    </button>
+                  </>
+                )}
               </div>
-            )}
+            </div>
           </div>
         </div>
       )}
@@ -6326,42 +6408,45 @@ export default function AdminInventory() {
       {/* 10. INSTALLMENT APPLICATIONS MODAL (SKYRO & HOME CREDIT)   */}
       {/* ========================================================== */}
       {installmentModalOpen && (
-        <div 
-          className="fixed inset-0 z-[150] flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+        <div
+          className="fixed inset-0 z-[150] flex items-center justify-center p-2.5 sm:p-5 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
           onClick={() => setInstallmentModalOpen(false)}
         >
-          <div 
-            className="bg-white rounded-3xl shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col border border-purple-100 animate-in zoom-in-95 duration-200 overflow-hidden"
+          <div
+            className="bg-white rounded-3xl shadow-2xl w-full max-w-6xl max-h-[92vh] flex flex-col border border-purple-100 animate-in zoom-in-95 duration-200 overflow-hidden"
             onClick={e => e.stopPropagation()}
           >
-            {/* Modal Header */}
-            <div className="p-5 sm:p-6 border-b border-gray-100 flex items-center justify-between gap-4 bg-gradient-to-r from-purple-50/60 to-white">
-              <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-purple-100 text-[#5c0099] flex items-center justify-center shrink-0 border border-purple-200 shadow-2xs">
-                  <FileText size={22} />
+            {/* Unified Brand Header */}
+            <div className="px-5 py-4 sm:px-6 sm:py-5 bg-gradient-to-r from-[#5c0099] via-[#7b1fa2] to-[#9b1fe8] text-white flex items-center justify-between gap-4 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-11 h-11 rounded-2xl bg-white/15 backdrop-blur-xs border border-white/25 text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <FileText size={21} />
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-lg sm:text-xl font-black text-gray-950 m-0 tracking-tight">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-base sm:text-xl font-black text-white m-0 tracking-tight">
                       Installment Applications
                     </h3>
-                    <span className="bg-purple-100 text-[#5c0099] border border-purple-200 text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
-                      Skyro & Home Credit
+                    <span className="bg-white/20 text-white border border-white/25 text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+                      Skyro &amp; Home Credit
+                    </span>
+                    <span className="bg-black/20 text-purple-100 text-[10px] font-bold px-2.5 py-0.5 rounded-full">
+                      {installmentTotalCount} Total
                     </span>
                   </div>
-                  <p className="text-xs text-gray-500 m-0 mt-0.5 font-medium">
-                    {isSuperAdmin 
-                      ? 'Global installment requirements monitoring across Tagoloan, Villanueva, and Jasaan branches.' 
+                  <p className="text-xs text-purple-100/90 m-0 mt-0.5 font-medium truncate">
+                    {isSuperAdmin
+                      ? 'Global installment requirements monitoring across all branches.'
                       : `Customer installment requirements submitted for ${userBranch} Branch.`}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => fetchInstallmentApplications(installmentCurrentPage)}
-                  className="p-2 text-gray-500 hover:text-[#5c0099] hover:bg-purple-50 rounded-xl transition-colors cursor-pointer border-none bg-transparent"
+                  className="p-2 text-white/85 hover:text-white hover:bg-white/15 rounded-xl transition-colors cursor-pointer border-none bg-transparent"
                   title="Refresh list"
                 >
                   <RefreshCw size={18} className={isInstallmentLoading ? "animate-spin" : ""} />
@@ -6369,7 +6454,7 @@ export default function AdminInventory() {
                 <button
                   type="button"
                   onClick={() => setInstallmentModalOpen(false)}
-                  className="p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-xl transition-colors cursor-pointer border-none bg-transparent"
+                  className="p-2 text-white/85 hover:text-white hover:bg-white/15 rounded-xl transition-colors cursor-pointer border-none bg-transparent"
                   title="Close modal"
                 >
                   <X size={20} />
@@ -6378,12 +6463,12 @@ export default function AdminInventory() {
             </div>
 
             {/* Filter & Search Bar */}
-            <div className="p-4 sm:p-5 border-b border-gray-100 bg-gray-50/50 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[260px]">
+            <div className="px-4 py-3.5 sm:px-6 border-b border-gray-200/80 bg-gray-50/90 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
                 {/* Search */}
-                <div className="flex items-center bg-white border border-gray-200 rounded-xl px-3 py-1.5 shadow-2xs flex-1 sm:max-w-xs">
-                  <Search size={15} className="text-gray-400 mr-2 shrink-0" />
-                  <input 
+                <div className="flex items-center bg-white border border-gray-200 focus-within:border-[#5c0099] focus-within:ring-2 focus-within:ring-purple-200/50 rounded-xl px-3 py-1.5 shadow-2xs flex-1 sm:max-w-xs transition-all">
+                  <Search size={14} className="text-gray-400 mr-2 shrink-0" />
+                  <input
                     type="text"
                     value={installmentSearch}
                     onChange={(e) => setInstallmentSearch(e.target.value)}
@@ -6392,12 +6477,13 @@ export default function AdminInventory() {
                     className="border-none outline-none w-full text-xs font-semibold text-gray-800 bg-transparent placeholder-gray-400"
                   />
                   {installmentSearch && (
-                    <button 
-                      onClick={() => { 
-                        setInstallmentSearch(''); 
-                        setInstallmentCurrentPage(1); 
-                        fetchInstallmentApplications(1); 
-                      }} 
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInstallmentSearch('');
+                        setInstallmentCurrentPage(1);
+                        fetchInstallmentApplications(1);
+                      }}
                       className="text-gray-400 hover:text-black cursor-pointer bg-transparent border-none"
                     >
                       <X size={13} />
@@ -6408,10 +6494,8 @@ export default function AdminInventory() {
                 {/* Provider Filter */}
                 <select
                   value={installmentProviderFilter}
-                  onChange={(e) => {
-                    setInstallmentProviderFilter(e.target.value);
-                  }}
-                  className="bg-white border border-gray-200 rounded-xl px-2.5 py-1.5 text-xs font-bold text-gray-700 outline-none cursor-pointer shadow-2xs"
+                  onChange={(e) => setInstallmentProviderFilter(e.target.value)}
+                  className="bg-white border border-gray-200 hover:border-purple-300 rounded-xl px-3 py-1.5 text-xs font-bold text-gray-700 outline-none cursor-pointer shadow-2xs transition-colors"
                 >
                   <option value="all">All Providers</option>
                   <option value="Skyro">Skyro</option>
@@ -6421,10 +6505,8 @@ export default function AdminInventory() {
                 {/* Status Filter */}
                 <select
                   value={installmentStatusFilter}
-                  onChange={(e) => {
-                    setInstallmentStatusFilter(e.target.value);
-                  }}
-                  className="bg-white border border-gray-200 rounded-xl px-2.5 py-1.5 text-xs font-bold text-gray-700 outline-none cursor-pointer shadow-2xs"
+                  onChange={(e) => setInstallmentStatusFilter(e.target.value)}
+                  className="bg-white border border-gray-200 hover:border-purple-300 rounded-xl px-3 py-1.5 text-xs font-bold text-gray-700 outline-none cursor-pointer shadow-2xs transition-colors"
                 >
                   <option value="all">All Statuses</option>
                   <option value="Pending">Pending</option>
@@ -6437,196 +6519,208 @@ export default function AdminInventory() {
                 {isSuperAdmin ? (
                   <select
                     value={installmentBranchFilter}
-                    onChange={(e) => {
-                      setInstallmentBranchFilter(e.target.value);
-                    }}
-                    className="bg-purple-50 border border-purple-200 text-[#5c0099] rounded-xl px-2.5 py-1.5 text-xs font-bold outline-none cursor-pointer shadow-2xs"
+                    onChange={(e) => setInstallmentBranchFilter(e.target.value)}
+                    className="bg-purple-50 border border-purple-200 text-[#5c0099] rounded-xl px-3 py-1.5 text-xs font-bold outline-none cursor-pointer shadow-2xs"
                   >
-                    <option value="all">🌐 All Branches</option>
-                    <option value="Tagoloan">📍 Tagoloan Branch</option>
-                    <option value="Villanueva">📍 Villanueva Branch</option>
-                    <option value="Jasaan">📍 Jasaan Branch</option>
+                    <option value="all">All Branches</option>
+                    <option value="Tagoloan">Tagoloan Branch</option>
+                    <option value="Villanueva">Villanueva Branch</option>
+                    <option value="Jasaan">Jasaan Branch</option>
                   </select>
                 ) : (
-                  <span className="px-3 py-1.5 rounded-xl bg-gray-100 border border-gray-200 text-xs font-bold text-gray-700">
-                    📍 {userBranch} Branch Only
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 border border-purple-200/80 text-xs font-bold text-[#5c0099] whitespace-nowrap">
+                    <MapPin size={12} className="shrink-0" />
+                    <span>{userBranch} Branch</span>
                   </span>
                 )}
               </div>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleApplyInstallmentFilters}
-                  className="px-3 py-1.5 rounded-xl bg-[#5c0099] hover:bg-[#4a007a] text-white font-bold text-xs shadow-xs cursor-pointer border-none transition-colors"
-                >
-                  Apply Filters
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={handleApplyInstallmentFilters}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#5c0099] hover:bg-[#4a007a] text-white font-bold text-xs shadow-xs cursor-pointer border-none transition-colors shrink-0"
+              >
+                <Filter size={13} />
+                <span>Apply Filters</span>
+              </button>
             </div>
 
             {/* Applications Content */}
-            <div className="p-4 sm:p-6 overflow-y-auto max-h-[62vh] flex flex-col gap-3">
+            <div className="flex-1 p-4 sm:p-5 overflow-y-auto bg-[#faf9fc] flex flex-col gap-3">
               {isInstallmentLoading ? (
                 <div className="py-16 flex flex-col items-center justify-center gap-3 text-gray-400">
                   <div className="w-10 h-10 border-3 border-purple-200 border-t-[#5c0099] rounded-full animate-spin" />
                   <span className="text-xs font-bold tracking-wider uppercase">Loading applications...</span>
                 </div>
               ) : installmentApplications.length === 0 ? (
-                <div className="py-16 flex flex-col items-center justify-center gap-3 text-center text-gray-400">
-                  <div className="w-16 h-16 rounded-full bg-purple-50 text-purple-300 flex items-center justify-center">
-                    <FileText size={32} />
+                <div className="py-16 flex flex-col items-center justify-center gap-3 text-center text-gray-400 bg-white rounded-2xl border border-dashed border-purple-200">
+                  <div className="w-14 h-14 rounded-2xl bg-purple-50 text-purple-300 flex items-center justify-center">
+                    <FileText size={28} />
                   </div>
                   <h4 className="text-base font-bold text-gray-800 m-0">No Installment Applications Found</h4>
                   <p className="text-xs text-gray-500 m-0 max-w-sm">
-                    {isSuperAdmin 
-                      ? 'No customer installment applications have been submitted for this filter.' 
+                    {isSuperAdmin
+                      ? 'No customer installment applications have been submitted for this filter.'
                       : `No customer installment applications have been submitted for ${userBranch} branch yet.`}
                   </p>
                 </div>
               ) : (
                 <>
                   {/* Desktop Table View */}
-                  <div className="hidden md:block overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-2xs">
+                  <div className="hidden md:block overflow-x-auto rounded-2xl border border-purple-100/90 bg-white shadow-2xs">
                     <table className="w-full text-left text-xs border-collapse">
                       <thead>
-                        <tr className="bg-purple-50/70 text-purple-950 font-bold border-b border-purple-100 uppercase tracking-wider">
-                          <th className="py-3 px-4">Applicant</th>
-                          <th className="py-3 px-4">Contact Phone</th>
-                          <th className="py-3 px-4">Applied Device</th>
-                          <th className="py-3 px-4 text-center">Provider</th>
-                          <th className="py-3 px-4 text-center">Branch</th>
-                          <th className="py-3 px-4 text-center">Valid ID</th>
-                          <th className="py-3 px-4 text-center">Status</th>
-                          <th className="py-3 px-4">Submitted</th>
+                        <tr className="bg-purple-50/70 text-purple-950 font-extrabold text-[10.5px] border-b border-purple-100 uppercase tracking-wider">
+                          <th className="py-3.5 px-4 whitespace-nowrap">Applicant</th>
+                          <th className="py-3.5 px-3 whitespace-nowrap">Contact Phone</th>
+                          <th className="py-3.5 px-4 whitespace-nowrap">Applied Device</th>
+                          <th className="py-3.5 px-3 text-center whitespace-nowrap">Provider</th>
+                          <th className="py-3.5 px-3 text-center whitespace-nowrap">Branch</th>
+                          <th className="py-3.5 px-3 text-center whitespace-nowrap">Valid ID</th>
+                          <th className="py-3.5 px-3 text-center whitespace-nowrap">Status</th>
+                          <th className="py-3.5 px-4 whitespace-nowrap">Submitted</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-100 font-medium text-gray-800">
-                        {installmentApplications.map((app) => (
-                          <tr key={app.id} className="hover:bg-purple-50/30 transition-colors">
-                            {/* Applicant */}
-                            <td 
-                              className="py-3.5 px-4 font-bold text-gray-950 cursor-pointer group"
-                              onClick={() => setSelectedApplicantDetails(app)}
-                              title="Click to view full customer submission details"
-                            >
-                              <div className="flex flex-col group-hover:text-[#5c0099] transition-colors">
-                                <span className="flex items-center gap-1.5 underline decoration-purple-300 underline-offset-2 group-hover:decoration-[#5c0099]">
-                                  <span>{app.customerName}</span>
-                                  <ExternalLink size={12} className="opacity-0 group-hover:opacity-100 text-[#5c0099] transition-opacity shrink-0" />
-                                </span>
-                                <span className="text-[11px] font-semibold text-gray-400">
-                                  Age: {app.customerAge}
-                                </span>
-                              </div>
-                            </td>
-
-                            {/* Contact Phone */}
-                            <td className="py-3.5 px-4">
-                              <a 
-                                href={`tel:${app.customerPhone}`}
-                                className="inline-flex items-center gap-1 font-mono font-bold text-purple-900 hover:text-[#5c0099] hover:underline"
-                                title="Click to call"
+                        {installmentApplications.map((app) => {
+                          const initials = (app.customerName || 'C')
+                            .split(' ')
+                            .filter(Boolean)
+                            .slice(0, 2)
+                            .map((part: string) => part[0]?.toUpperCase())
+                            .join('');
+                          return (
+                            <tr key={app.id} className="hover:bg-purple-50/25 transition-colors">
+                              {/* Applicant */}
+                              <td
+                                className="py-3.5 px-4 cursor-pointer group whitespace-nowrap"
+                                onClick={() => setSelectedApplicantDetails(app)}
+                                title="Click to view full customer submission details"
                               >
-                                <Phone size={12} className="text-purple-600 shrink-0" />
-                                <span>{app.customerPhone}</span>
-                              </a>
-                            </td>
+                                <div className="flex items-center gap-2.5">
+                                  <div className="w-8 h-8 rounded-full bg-purple-100 text-[#5c0099] font-black text-[11px] flex items-center justify-center shrink-0 border border-purple-200/80">
+                                    {initials}
+                                  </div>
+                                  <div className="flex flex-col">
+                                    <span className="font-extrabold text-gray-950 group-hover:text-[#5c0099] transition-colors flex items-center gap-1">
+                                      <span>{app.customerName}</span>
+                                      <ExternalLink size={11} className="opacity-0 group-hover:opacity-100 text-[#5c0099] transition-opacity shrink-0" />
+                                    </span>
+                                    <span className="text-[11px] font-semibold text-gray-400">
+                                      Age {app.customerAge}
+                                    </span>
+                                  </div>
+                                </div>
+                              </td>
 
-                            {/* Applied Device */}
-                            <td className="py-3.5 px-4">
-                              <span className="font-bold text-gray-900 line-clamp-1" title={app.deviceName}>
-                                {app.deviceName}
-                              </span>
-                            </td>
+                              {/* Contact Phone */}
+                              <td className="py-3.5 px-3 whitespace-nowrap">
+                                <a
+                                  href={`tel:${app.customerPhone}`}
+                                  className="inline-flex items-center gap-1.5 font-mono text-[11.5px] font-bold text-purple-900 bg-purple-50/60 hover:bg-purple-100/80 border border-purple-100 px-2.5 py-1 rounded-lg transition-colors"
+                                  title="Click to call"
+                                >
+                                  <Phone size={11} className="text-[#5c0099] shrink-0" />
+                                  <span>{app.customerPhone}</span>
+                                </a>
+                              </td>
 
-                            {/* Provider */}
-                            <td className="py-3.5 px-4 text-center">
-                              <span className={`px-2.5 py-0.8 rounded-full text-[10px] font-black uppercase tracking-wider inline-block ${
-                                app.provider === 'Skyro' 
-                                  ? 'bg-blue-50 text-blue-800 border border-blue-200' 
-                                  : 'bg-rose-50 text-rose-800 border border-rose-200'
-                              }`}>
-                                {app.provider}
-                              </span>
-                            </td>
+                              {/* Applied Device */}
+                              <td className="py-3.5 px-4 min-w-[160px]">
+                                <span className="font-extrabold text-gray-900 leading-snug block" title={app.deviceName}>
+                                  {app.deviceName}
+                                </span>
+                              </td>
 
-                            {/* Branch */}
-                            <td className="py-3.5 px-4 text-center">
-                              <span className="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-purple-50 text-purple-900 border border-purple-200 inline-block">
-                                📍 {app.branch}
-                              </span>
-                            </td>
+                              {/* Provider */}
+                              <td className="py-3.5 px-3 text-center whitespace-nowrap">
+                                <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider inline-block border ${
+                                  app.provider === 'Skyro'
+                                    ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                    : 'bg-rose-50 text-rose-700 border-rose-200'
+                                }`}>
+                                  {app.provider}
+                                </span>
+                              </td>
 
-                            {/* Valid ID Image Preview (Front & Back) */}
-                            <td className="py-3.5 px-4 text-center">
-                              <div className="flex flex-col items-center gap-1.5">
-                                <div className="flex items-center justify-center gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => openValidIdViewer(app.validIdUrl, `${app.customerName}'s Valid ID (Front)`)}
-                                    className="group relative w-11 h-11 rounded-xl overflow-hidden border border-purple-200 bg-gray-50 inline-flex items-center justify-center cursor-pointer hover:shadow-md transition-all"
-                                    title="View Front of Valid ID"
-                                  >
-                                    <img src={app.validIdUrl} alt="Front ID" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
-                                    <span className="absolute bottom-0 inset-x-0 bg-black/60 text-[8px] font-black text-white py-0.5 leading-none">FRONT</span>
-                                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity">
-                                      <Eye size={14} />
-                                    </div>
-                                  </button>
+                              {/* Branch */}
+                              <td className="py-3.5 px-3 text-center whitespace-nowrap">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-purple-50 text-purple-900 border border-purple-200/80">
+                                  <MapPin size={11} className="text-[#5c0099] shrink-0" />
+                                  <span>{app.branch}</span>
+                                </span>
+                              </td>
 
-                                  {app.validIdBackUrl && (
+                              {/* Valid ID Image Preview (Front & Back) */}
+                              <td className="py-3.5 px-3 text-center">
+                                <div className="flex flex-col items-center gap-1">
+                                  <div className="flex items-center justify-center gap-1.5">
                                     <button
                                       type="button"
-                                      onClick={() => openValidIdViewer(app.validIdBackUrl, `${app.customerName}'s Valid ID (Back)`)}
-                                      className="group relative w-11 h-11 rounded-xl overflow-hidden border border-purple-200 bg-gray-50 inline-flex items-center justify-center cursor-pointer hover:shadow-md transition-all"
-                                      title="View Back of Valid ID"
+                                      onClick={() => openValidIdViewer(app.validIdUrl, `${app.customerName}'s Valid ID (Front)`)}
+                                      className="group relative w-11 h-11 rounded-xl overflow-hidden border border-purple-200 bg-gray-50 inline-flex items-center justify-center cursor-pointer hover:ring-2 hover:ring-purple-400/50 transition-all"
+                                      title="View Front of Valid ID"
                                     >
-                                      <img src={app.validIdBackUrl} alt="Back ID" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
-                                      <span className="absolute bottom-0 inset-x-0 bg-black/60 text-[8px] font-black text-white py-0.5 leading-none">BACK</span>
+                                      <img src={app.validIdUrl} alt="Front ID" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                                      <span className="absolute bottom-0 inset-x-0 bg-black/65 text-[8px] font-black text-white py-0.5 leading-none">FRONT</span>
                                       <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity">
                                         <Eye size={14} />
                                       </div>
                                     </button>
+
+                                    {app.validIdBackUrl && (
+                                      <button
+                                        type="button"
+                                        onClick={() => openValidIdViewer(app.validIdBackUrl, `${app.customerName}'s Valid ID (Back)`)}
+                                        className="group relative w-11 h-11 rounded-xl overflow-hidden border border-purple-200 bg-gray-50 inline-flex items-center justify-center cursor-pointer hover:ring-2 hover:ring-purple-400/50 transition-all"
+                                        title="View Back of Valid ID"
+                                      >
+                                        <img src={app.validIdBackUrl} alt="Back ID" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                                        <span className="absolute bottom-0 inset-x-0 bg-black/65 text-[8px] font-black text-white py-0.5 leading-none">BACK</span>
+                                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity">
+                                          <Eye size={14} />
+                                        </div>
+                                      </button>
+                                    )}
+                                  </div>
+                                  {app.notes && (
+                                    <span className="text-[10px] font-semibold text-gray-500 max-w-[160px] truncate" title={app.notes}>
+                                      {app.notes}
+                                    </span>
                                   )}
                                 </div>
-                                {app.notes && (
-                                  <span className="text-[10px] font-bold text-gray-500 max-w-[150px] truncate" title={app.notes}>
-                                    {app.notes}
-                                  </span>
-                                )}
-                              </div>
-                            </td>
+                              </td>
 
-                            {/* Status Selector */}
-                            <td className="py-3.5 px-4 text-center">
-                              <select
-                                value={app.status}
-                                disabled={updatingAppId === app.id}
-                                onChange={(e) => handleUpdateAppStatus(app.id, e.target.value)}
-                                className={`text-[11px] font-black px-2.5 py-1 rounded-xl border outline-none cursor-pointer transition-colors ${
-                                  app.status === 'Pending'
-                                    ? 'bg-amber-50 text-amber-800 border-amber-200'
-                                    : app.status === 'Contacted'
-                                      ? 'bg-blue-50 text-blue-800 border-blue-200'
-                                      : app.status === 'Approved'
-                                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                        : 'bg-rose-50 text-rose-800 border-rose-200'
-                                }`}
-                              >
-                                <option value="Pending">⏳ Pending</option>
-                                <option value="Contacted">📞 Contacted</option>
-                                <option value="Approved">✅ Approved</option>
-                                <option value="Declined">❌ Declined</option>
-                              </select>
-                            </td>
+                              {/* Status Selector */}
+                              <td className="py-3.5 px-3 text-center whitespace-nowrap">
+                                <select
+                                  value={app.status}
+                                  disabled={updatingAppId === app.id}
+                                  onChange={(e) => handleUpdateAppStatus(app.id, e.target.value)}
+                                  className={`text-[11px] font-black px-3 py-1.5 rounded-full border outline-none cursor-pointer transition-colors ${
+                                    app.status === 'Pending'
+                                      ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                      : app.status === 'Contacted'
+                                        ? 'bg-blue-50 text-blue-800 border-blue-200'
+                                        : app.status === 'Approved'
+                                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                          : 'bg-rose-50 text-rose-800 border-rose-200'
+                                  }`}
+                                >
+                                  <option value="Pending">Pending</option>
+                                  <option value="Contacted">Contacted</option>
+                                  <option value="Approved">Approved</option>
+                                  <option value="Declined">Declined</option>
+                                </select>
+                              </td>
 
-                            {/* Date */}
-                            <td className="py-3.5 px-4 text-gray-500 text-[11px] font-semibold whitespace-nowrap">
-                              {new Date(app.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
-                            </td>
-                          </tr>
-                        ))}
+                              {/* Date */}
+                              <td className="py-3.5 px-4 text-gray-500 text-[11px] font-semibold whitespace-nowrap">
+                                {new Date(app.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -6634,46 +6728,51 @@ export default function AdminInventory() {
                   {/* Mobile Card View */}
                   <div className="block md:hidden flex flex-col gap-3">
                     {installmentApplications.map((app) => (
-                      <div key={app.id} className="p-4 rounded-2xl bg-white border border-purple-100 shadow-xs flex flex-col gap-3">
+                      <div key={app.id} className="p-4 rounded-2xl bg-white border border-purple-100 shadow-2xs flex flex-col gap-3">
                         <div className="flex items-start justify-between gap-2">
-                          <div 
+                          <div
                             className="cursor-pointer group flex-1"
                             onClick={() => setSelectedApplicantDetails(app)}
                             title="Click to view full customer submission details"
                           >
-                            <span className="font-black text-sm text-gray-950 group-hover:text-[#5c0099] flex items-center gap-1.5 underline decoration-purple-200">
+                            <span className="font-black text-sm text-gray-950 group-hover:text-[#5c0099] flex items-center gap-1.5">
                               <span>{app.customerName}</span>
                               <ExternalLink size={12} className="text-[#5c0099] shrink-0" />
                             </span>
-                            <span className="text-xs text-gray-400 font-semibold block">Age: {app.customerAge} • 📍 {app.branch}</span>
+                            <span className="text-xs text-gray-400 font-semibold inline-flex items-center gap-1 mt-0.5">
+                              <span>Age {app.customerAge}</span>
+                              <span>•</span>
+                              <MapPin size={11} className="text-[#5c0099]" />
+                              <span>{app.branch}</span>
+                            </span>
                           </div>
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider shrink-0 ${
-                            app.provider === 'Skyro' ? 'bg-blue-50 text-blue-800 border border-blue-200' : 'bg-rose-50 text-rose-800 border border-rose-200'
+                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider shrink-0 border ${
+                            app.provider === 'Skyro' ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-rose-50 text-rose-700 border-rose-200'
                           }`}>
                             {app.provider}
                           </span>
                         </div>
 
-                        <div className="p-2.5 rounded-xl bg-purple-50/50 border border-purple-100 text-xs flex flex-col gap-1">
-                          <div className="flex justify-between items-center">
+                        <div className="p-3 rounded-xl bg-purple-50/40 border border-purple-100 text-xs flex flex-col gap-1.5">
+                          <div className="flex justify-between items-center gap-2">
                             <span className="text-gray-500 font-semibold text-[11px]">Device:</span>
-                            <span className="font-bold text-gray-900">{app.deviceName}</span>
+                            <span className="font-extrabold text-gray-900 text-right">{app.deviceName}</span>
                           </div>
-                          <div className="flex justify-between items-center">
+                          <div className="flex justify-between items-center gap-2">
                             <span className="text-gray-500 font-semibold text-[11px]">Phone:</span>
-                            <a href={`tel:${app.customerPhone}`} className="font-mono font-bold text-purple-900 underline">
+                            <a href={`tel:${app.customerPhone}`} className="font-mono font-bold text-[#5c0099] underline">
                               {app.customerPhone}
                             </a>
                           </div>
                           {app.notes && (
                             <div className="flex justify-between items-start gap-2">
                               <span className="text-gray-500 font-semibold text-[11px] shrink-0">Details:</span>
-                              <span className="font-bold text-purple-900 text-right text-[11px]">{app.notes}</span>
+                              <span className="font-semibold text-gray-700 text-right text-[11px]">{app.notes}</span>
                             </div>
                           )}
                         </div>
 
-                        <div className="flex items-center justify-between gap-3 pt-1 border-t border-gray-100">
+                        <div className="flex items-center justify-between gap-3 pt-2 border-t border-gray-100">
                           <div className="flex items-center gap-2">
                             <button
                               type="button"
@@ -6681,7 +6780,7 @@ export default function AdminInventory() {
                               className="flex items-center gap-1 text-xs font-bold text-[#5c0099] hover:underline cursor-pointer bg-transparent border-none p-0"
                             >
                               <FileText size={13} />
-                              <span>View Form</span>
+                              <span>Form</span>
                             </button>
                             <span className="text-gray-300">•</span>
                             <button
@@ -6690,7 +6789,7 @@ export default function AdminInventory() {
                               className="flex items-center gap-1 text-xs font-bold text-gray-600 hover:text-[#5c0099] hover:underline cursor-pointer bg-transparent border-none p-0"
                             >
                               <Eye size={13} />
-                              <span>Front ID</span>
+                              <span>Front</span>
                             </button>
                             {app.validIdBackUrl && (
                               <>
@@ -6700,8 +6799,8 @@ export default function AdminInventory() {
                                   onClick={() => openValidIdViewer(app.validIdBackUrl, `${app.customerName}'s Valid ID (Back)`)}
                                   className="flex items-center gap-1 text-xs font-bold text-[#5c0099] hover:underline cursor-pointer bg-transparent border-none p-0"
                                 >
-                                  <Eye size={14} />
-                                  <span>Back ID</span>
+                                  <Eye size={13} />
+                                  <span>Back</span>
                                 </button>
                               </>
                             )}
@@ -6711,7 +6810,15 @@ export default function AdminInventory() {
                             value={app.status}
                             disabled={updatingAppId === app.id}
                             onChange={(e) => handleUpdateAppStatus(app.id, e.target.value)}
-                            className="text-xs font-bold px-2 py-1 rounded-xl border bg-white cursor-pointer"
+                            className={`text-xs font-black px-2.5 py-1 rounded-full border cursor-pointer ${
+                              app.status === 'Pending'
+                                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                : app.status === 'Contacted'
+                                  ? 'bg-blue-50 text-blue-800 border-blue-200'
+                                  : app.status === 'Approved'
+                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                    : 'bg-rose-50 text-rose-800 border-rose-200'
+                            }`}
                           >
                             <option value="Pending">Pending</option>
                             <option value="Contacted">Contacted</option>
