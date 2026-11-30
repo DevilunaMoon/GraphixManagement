@@ -19,6 +19,7 @@
     "cloudinary": "^2.10.0",
     "database": "workspace:*",
     "date-fns": "^4.1.0",
+    "exceljs": "^4.4.0",
     "framer-motion": "^12.38.0",
     "google-auth-library": "^10.6.2",
     "html2canvas": "^1.4.1",

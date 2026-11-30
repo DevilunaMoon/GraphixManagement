@@ -88,6 +88,29 @@ export async function GET(req: Request) {
     const transfers: any[] = [];
     const restocks: any[] = [];
     const overstocks: any[] = [];
+    const dataset: any[] = [];
+    const branchSummaryMap = new Map<string, {
+      branch: string;
+      totalStock: number;
+      salesWindow: number;
+      reservations: number;
+      lowStockCount: number;
+      outOfStockCount: number;
+      healthyCount: number;
+    }>();
+
+    for (const bName of activeBranches) {
+      branchSummaryMap.set(bName.toLowerCase(), {
+        branch: bName,
+        totalStock: 0,
+        salesWindow: 0,
+        reservations: 0,
+        lowStockCount: 0,
+        outOfStockCount: 0,
+        healthyCount: 0,
+      });
+    }
+
     let totalAnalyzed = 0;
 
     for (const device of devices) {
@@ -140,8 +163,27 @@ export async function GET(req: Request) {
             effectiveScopeBranch === 'all' ||
             row.branch.toLowerCase() === effectiveScopeBranch.toLowerCase();
 
+          // Aggregate per-branch totals for visualization
+          const bAgg = branchSummaryMap.get(row.branch.toLowerCase());
+          if (bAgg) {
+            bAgg.totalStock += row.stock;
+            bAgg.salesWindow += row.salesWindow;
+            bAgg.reservations += row.reservations;
+            if (row.stock === 0) bAgg.outOfStockCount += 1;
+            else if (row.stock <= minStock) bAgg.lowStockCount += 1;
+            else bAgg.healthyCount += 1;
+          }
+
+          let rowStatus = 'Healthy';
+          let rowAction = 'Monitor';
+          if (row.stock === 0) rowStatus = 'Out of Stock';
+          else if (row.stock <= minStock) rowStatus = 'Low Stock';
+          else if (row.stock >= minStock * 3 && row.salesWindow === 0) rowStatus = 'Slow-Moving';
+          else if (row.stock >= minStock + 2) rowStatus = 'Surplus';
+
           // Check overstock / slow-moving
           if (inScope && row.stock >= minStock * 3 && row.salesWindow === 0) {
+            rowAction = 'Promote / Redistribute';
             overstocks.push({
               id: `over-${device.id}-${sku.variationId || 'std'}-${row.branch}`,
               deviceId: device.id,
@@ -166,6 +208,7 @@ export async function GET(req: Request) {
             );
 
             if (bestDonor) {
+              rowAction = `Transfer from ${bestDonor.branch}`;
               const donorSafeSurplus = Math.max(1, bestDonor.stock - minStock);
               const targetNeeded = Math.max(1, minStock + 1 - row.stock);
               const recommendedQty = Math.min(donorSafeSurplus, targetNeeded);
@@ -201,6 +244,7 @@ export async function GET(req: Request) {
                 });
               }
             } else if (inScope) {
+              rowAction = 'Restock from Supplier';
               const recommendedQty = Math.max(minStock * 2 - row.stock, row.salesWindow || minStock);
               restocks.push({
                 id: `rs-${device.id}-${sku.variationId || 'std'}-${row.branch}`,
@@ -220,6 +264,21 @@ export async function GET(req: Request) {
               });
             }
           }
+
+          if (inScope) {
+            dataset.push({
+              productName: device.name,
+              variationName: sku.variationName || 'Standard',
+              category: device.category?.name || 'Uncategorized',
+              branch: row.branch,
+              currentStock: row.stock,
+              salesWindow: row.salesWindow,
+              reservations: row.reservations,
+              soldAllTime: row.soldAllTime,
+              status: rowStatus,
+              recommendedAction: rowAction,
+            });
+          }
         }
       }
     }
@@ -229,6 +288,8 @@ export async function GET(req: Request) {
     transfers.sort((a, b) => priorityRank(a.priority) - priorityRank(b.priority) || a.toStock - b.toStock);
     restocks.sort((a, b) => priorityRank(a.priority) - priorityRank(b.priority) || a.currentStock - b.currentStock);
     overstocks.sort((a, b) => b.currentStock - a.currentStock);
+
+    const branchSummary = Array.from(branchSummaryMap.values());
 
     return NextResponse.json({
       summary: {
@@ -241,6 +302,8 @@ export async function GET(req: Request) {
         activeBranches,
         scopeBranch: effectiveScopeBranch,
       },
+      branchSummary,
+      dataset,
       transfers,
       restocks,
       overstocks,

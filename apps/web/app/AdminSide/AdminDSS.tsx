@@ -19,8 +19,11 @@ import {
   Package,
   X,
   ShieldCheck,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { useBranch } from '../../context/BranchContext';
+import { InventoryDssCharts, RepairDssCharts, BranchSummaryItem } from '../../components/AdminSide/DssVisualizations';
+import { downloadDssExcelDataset } from '../../lib/dss-excel';
 
 interface TransferRec {
   id: string;
@@ -124,6 +127,19 @@ export default function AdminDSS() {
       salesWindowDays: number;
       scopeBranch: string;
     };
+    branchSummary?: BranchSummaryItem[];
+    dataset?: Array<{
+      productName: string;
+      variationName: string;
+      category: string;
+      branch: string;
+      currentStock: number;
+      salesWindow: number;
+      reservations: number;
+      soldAllTime: number;
+      status: string;
+      recommendedAction: string;
+    }>;
     transfers: TransferRec[];
     restocks: RestockRec[];
     overstocks: OverstockRec[];
@@ -149,7 +165,45 @@ export default function AdminDSS() {
   const [transferQty, setTransferQty] = useState<number>(1);
   const [transferNotes, setTransferNotes] = useState<string>('');
   const [isTransferring, setIsTransferring] = useState(false);
+  const [isExportingExcel, setIsExportingExcel] = useState(false);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
+  const handleDownloadExcel = async () => {
+    if (!invData || !repData) {
+      showToast('error', 'DSS data is still loading. Please wait a moment.');
+      return;
+    }
+    setIsExportingExcel(true);
+    try {
+      await downloadDssExcelDataset({
+        scopeBranch: invData.summary.scopeBranch,
+        minStock,
+        salesWindowDays,
+        diagnosticDays,
+        repairingDays,
+        summary: {
+          transferCount: invData.summary.transferCount,
+          restockCount: invData.summary.restockCount,
+          overstockCount: invData.summary.overstockCount,
+          totalAnalyzed: invData.summary.totalAnalyzed,
+          totalActiveRepairs: repData.summary.totalActive,
+          flaggedRepairsCount: repData.summary.flaggedCount,
+          partReadyCount: repData.summary.partReadyCount,
+        },
+        branchSummary: invData.branchSummary || [],
+        dataset: invData.dataset || [],
+        transfers: invData.transfers || [],
+        restocks: invData.restocks || [],
+        flaggedRepairs: repData.flaggedRepairs || [],
+      });
+      showToast('success', 'Styled Excel dataset (.xlsx) downloaded successfully!');
+    } catch (err) {
+      console.error('Failed to export DSS Excel dataset:', err);
+      showToast('error', 'Failed to generate Excel dataset.');
+    } finally {
+      setIsExportingExcel(false);
+    }
+  };
 
   const showToast = (type: 'success' | 'error', message: string) => {
     setToast({ type, message });
@@ -287,7 +341,16 @@ export default function AdminDSS() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <button
+            type="button"
+            onClick={handleDownloadExcel}
+            disabled={isLoading || isExportingExcel || !invData || !repData}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-all cursor-pointer border-none shadow-xs disabled:opacity-60"
+          >
+            <FileSpreadsheet size={14} />
+            <span>{isExportingExcel ? 'Exporting...' : 'Download Excel Dataset'}</span>
+          </button>
           <button
             type="button"
             onClick={() => setShowSettings(!showSettings)}
@@ -478,6 +541,18 @@ export default function AdminDSS() {
       {/* TAB 1: INVENTORY REPLENISHMENT & BRANCH TRANSFER */}
       {activeTab === 'inventory' && (
         <div className="space-y-6">
+          {/* Visual Analytics for Inventory DSS */}
+          {!invLoading && invData && (
+            <InventoryDssCharts
+              branchSummary={invData.branchSummary || []}
+              transferCount={invData.summary.transferCount}
+              restockCount={invData.summary.restockCount}
+              overstockCount={invData.summary.overstockCount}
+              totalDatasetRows={(invData.dataset || []).length || invData.summary.totalAnalyzed}
+              salesWindowDays={salesWindowDays}
+            />
+          )}
+
           {/* Section A: Recommended Branch Transfers */}
           <div className="bg-white rounded-2xl border border-purple-100 shadow-sm overflow-hidden">
             <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-2 bg-gradient-to-r from-purple-50/70 to-white">
@@ -675,6 +750,18 @@ export default function AdminDSS() {
       {/* TAB 2: REPAIR WORKLOAD & PRIORITY */}
       {activeTab === 'repairs' && (
         <div className="space-y-6">
+          {/* Visual Analytics for Repair Workload DSS */}
+          {!repLoading && repData && (
+            <RepairDssCharts
+              technicianWorkload={repData.technicianWorkload || []}
+              totalActive={repData.summary.totalActive}
+              stalledDiagnosticCount={repData.summary.stalledDiagnosticCount}
+              stalledRepairingCount={repData.summary.stalledRepairingCount}
+              unassignedCount={repData.summary.unassignedCount}
+              flaggedCount={repData.summary.flaggedCount}
+            />
+          )}
+
           {/* Flagged Repairs Table */}
           <div className="bg-white rounded-2xl border border-red-100 shadow-sm overflow-hidden">
             <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-2 bg-gradient-to-r from-red-50/70 to-white">
