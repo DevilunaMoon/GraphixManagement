@@ -95,8 +95,10 @@ export async function GET(req: Request, props: { params: Promise<{ id: string }>
             where: { status: 'Available' },
             select: {
               id: true,
+              imei: true,
               branch: true,
               variationId: true,
+              productId: true,
               notes: true,
               status: true
             }
@@ -504,33 +506,85 @@ export async function PUT(req: Request, props: { params: Promise<{ id: string }>
               });
             }
 
-            // Re-link existing DeviceUnit records belonging to this variant and apply edited colors
+            // Re-link existing DeviceUnit records belonging to this variant and apply per-unit IMEI/Color edits
             const matchedUnits = existingDeviceUnits.filter(
               (u) =>
                 (v.id && u.variationId === v.id) ||
                 (u.productId && u.productId.toUpperCase() === prodId.toUpperCase())
             );
+            const submittedUnitDetails: Array<{ id?: string; uniqueId?: string; imei?: string; color?: string }> =
+              Array.isArray(v.unitDetails) ? v.unitDetails : [];
+            const handledUnitIds = new Set<string>();
 
             let colorCursor = 0;
             for (const eu of matchedUnits) {
-              const shouldApplyColor =
-                colorList.length > 0 &&
+              const unitDetail = submittedUnitDetails.find((d) => d.id && d.id === eu.id);
+              const isTargetAvailable =
                 eu.status === 'Available' &&
                 (targetBranch === 'all' || eu.branch.toLowerCase() === targetBranch.toLowerCase());
 
-              const nextNotes = shouldApplyColor
-                ? upsertColorInNotes(eu.notes, colorList[colorCursor % colorList.length]!)
-                : eu.notes;
-              if (shouldApplyColor) colorCursor++;
+              let nextNotes = eu.notes;
+              let nextImei = eu.imei;
+
+              if (unitDetail && isTargetAvailable) {
+                handledUnitIds.add(eu.id);
+                const editedColor = (unitDetail.color || '').trim();
+                nextNotes = upsertColorInNotes(eu.notes, editedColor);
+
+                const editedImei = (unitDetail.imei || '').trim();
+                if (editedImei && /^\d{14,16}$/.test(editedImei) && editedImei !== eu.imei) {
+                  const conflict = await tx.deviceUnit.findUnique({ where: { imei: editedImei } });
+                  if (!conflict || conflict.id === eu.id) {
+                    // Preserve original UID in notes before replacing imei with real 15-digit IMEI
+                    const hasUidNote = /(?:^|;\s*)UID:/i.test(nextNotes || '');
+                    if (!hasUidNote && !/^\d{14,16}$/.test(eu.imei)) {
+                      nextNotes = nextNotes ? `UID:${eu.imei}; ${nextNotes}` : `UID:${eu.imei}`;
+                    }
+                    nextImei = editedImei;
+                  }
+                }
+              } else if (colorList.length > 0 && isTargetAvailable) {
+                nextNotes = upsertColorInNotes(eu.notes, colorList[colorCursor % colorList.length]!);
+                colorCursor++;
+              }
 
               await tx.deviceUnit.update({
                 where: { id: eu.id },
                 data: {
                   variationId: createdVar.id,
                   productId: prodId,
+                  ...(nextImei !== eu.imei ? { imei: nextImei } : {}),
                   ...(nextNotes !== eu.notes ? { notes: nextNotes } : {})
                 }
               });
+            }
+
+            // Create any newly added units from submittedUnitDetails (when stock was increased in Edit Product)
+            const newUnitDetails = submittedUnitDetails.filter((d) => !d.id || !handledUnitIds.has(d.id));
+            if (newUnitDetails.length > 0) {
+              const createBranch = targetBranch === 'all' ? 'Tagoloan' : targetBranch;
+              for (const detail of newUnitDetails) {
+                const rawUid = (detail.uniqueId || '').trim().toUpperCase();
+                const rawImei = (detail.imei || '').trim();
+                const assignedColor = (detail.color || '').trim();
+                const storedImei = (/^\d{14,16}$/.test(rawImei) ? rawImei : rawUid) || `${prodId}-${Date.now().toString().slice(-4)}`;
+                const conflict = await tx.deviceUnit.findUnique({ where: { imei: storedImei } });
+                if (conflict) continue;
+                const noteParts: string[] = [];
+                if (rawUid) noteParts.push(`UID:${rawUid}`);
+                if (assignedColor) noteParts.push(`Color:${assignedColor}`);
+                await tx.deviceUnit.create({
+                  data: {
+                    imei: storedImei,
+                    deviceId: id,
+                    variationId: createdVar.id,
+                    productId: prodId,
+                    branch: createBranch,
+                    notes: noteParts.join('; ') || null,
+                    status: 'Available'
+                  }
+                }).catch(() => {});
+              }
             }
 
             // If unique IDs are provided and no physical units existed yet, create or link DeviceUnit records

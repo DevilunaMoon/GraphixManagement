@@ -1195,25 +1195,56 @@ export default function CashierDevices() {
 
     setIsEditModalOpen(true);
 
-    // Pre-fill saved per-unit colors from DeviceUnit.notes for this branch
+    // Pre-fill saved per-unit Unique ID, IMEI & Color from DeviceUnit records for this branch
     if (prod?.id) {
       const activeBranch = userBranch || 'Tagoloan';
       fetch(`/api/devices/${prod.id}`)
         .then((res) => (res.ok ? res.json() : null))
         .then((detail) => {
+          if (!detail) return;
+          const allUnits: any[] = Array.isArray(detail.deviceUnits) ? detail.deviceUnits : [];
+          const branchUnits = allUnits.filter(
+            (u) =>
+              String(u.branch || '').toLowerCase() === activeBranch.toLowerCase() &&
+              String(u.status || 'Available').toLowerCase() === 'available'
+          );
           const colorStockMap: Record<string, Record<string, number>> =
             detail?.branchAvailability?.[activeBranch]?.variantColorStock || {};
-          if (!colorStockMap || Object.keys(colorStockMap).length === 0) return;
 
           setEditVariants((prev) =>
             prev.map((v) => {
-              if (v.color && v.color.trim()) return v;
-              const cMap = v.id ? colorStockMap[v.id] : null;
-              if (!cMap) return v;
-              const colors = Object.keys(cMap)
-                .filter((k) => (cMap[k] || 0) > 0)
-                .map((k) => k.charAt(0).toUpperCase() + k.slice(1));
-              return colors.length > 0 ? { ...v, color: colors.join(', ') } : v;
+              const matchedUnits = branchUnits.filter(
+                (u) =>
+                  (v.id && u.variationId === v.id) ||
+                  (!u.variationId && v.productId && u.productId === v.productId)
+              );
+
+              const unitDetails = matchedUnits.map((u) => {
+                const rawNotes = String(u.notes || '');
+                const uidMatch = rawNotes.match(/(?:^|;\s*)UID:\s*([^;]+)/i);
+                const colorMatch = rawNotes.match(/(?:^|;\s*)Color:\s*([^;]+)/i);
+                const rawImei = String(u.imei || '').trim();
+                const isRealImei = /^\d{14,16}$/.test(rawImei);
+                return {
+                  id: u.id,
+                  uniqueId: (uidMatch?.[1]?.trim() || (!isRealImei ? rawImei : '')).toUpperCase(),
+                  imei: isRealImei ? rawImei : '',
+                  color: colorMatch?.[1]?.trim() || ''
+                };
+              });
+
+              let nextColor = v.color;
+              if (!nextColor || !nextColor.trim()) {
+                const cMap = v.id ? colorStockMap[v.id] : null;
+                if (cMap) {
+                  const colors = Object.keys(cMap)
+                    .filter((k) => (cMap[k] || 0) > 0)
+                    .map((k) => k.charAt(0).toUpperCase() + k.slice(1));
+                  if (colors.length > 0) nextColor = colors.join(', ');
+                }
+              }
+
+              return { ...v, color: nextColor, unitDetails };
             })
           );
         })
@@ -1259,14 +1290,32 @@ export default function CashierDevices() {
 
     let totalComputedStock = 0;
     if (editVariants.length > 0) {
-      const processedVariants = editVariants.map(v => {
+      const activeBranch = userBranch || 'Tagoloan';
+      const processedVariants = editVariants.map((v, idx) => {
         const resolvedName = v.name?.trim() || (v.color && v.storage ? `${v.color} - ${v.storage}` : (v.storage || v.color || 'Standard'));
         const autoProdId = v.productId?.trim() || generateAutoProductId(editDeviceName, resolvedName);
-        const tagStock = parseInt(v.tagoloanStock || '0', 10);
-        const vilStock = parseInt(v.villanuevaStock || '0', 10);
-        const jasStock = parseInt(v.jasaanStock || '0', 10);
+        const tagStock = parseInt(v.tagoloanStock || '0', 10) || 0;
+        const vilStock = parseInt(v.villanuevaStock || '0', 10) || 0;
+        const jasStock = parseInt(v.jasaanStock || '0', 10) || 0;
         const varTotal = tagStock + vilStock + jasStock;
         totalComputedStock += varTotal;
+
+        const branchUnitsCount = getVariantStockCount(v);
+        const startIdx = getVariantStartUnitIndex(editVariants, idx, 0);
+        const resolvedUnitDetails: Array<{ id?: string; uniqueId: string; imei: string; color: string }> = [];
+        for (let uIdx = 0; uIdx < branchUnitsCount; uIdx++) {
+          const d = v.unitDetails?.[uIdx] || {};
+          const fallbackUid = generateUniqueDeviceId(editDeviceName || productToEdit.name || 'MODEL', activeBranch, startIdx + uIdx);
+          const resolvedUid = (d.uniqueId && d.uniqueId.trim() && !d.uniqueId.startsWith('MODEL-'))
+            ? d.uniqueId.trim().toUpperCase()
+            : fallbackUid;
+          resolvedUnitDetails.push({
+            ...(d.id ? { id: d.id } : {}),
+            uniqueId: resolvedUid,
+            imei: String(d.imei || '').trim(),
+            color: String(d.color ?? v.color ?? '').trim()
+          });
+        }
 
         return {
           id: v.id,
@@ -1274,6 +1323,7 @@ export default function CashierDevices() {
           name: resolvedName,
           color: (v.color || '').trim(),
           productId: autoProdId,
+          unitDetails: resolvedUnitDetails,
           price: v.price || editDevicePrice,
           cost: v.cost || editDeviceCost,
           stock: varTotal,
@@ -1283,7 +1333,7 @@ export default function CashierDevices() {
         };
       });
 
-      formData.append('branch', userBranch || 'Tagoloan');
+      formData.append('branch', activeBranch);
       formData.append('variations', JSON.stringify(processedVariants));
       formData.append('deviceStocks', totalComputedStock.toString());
     }
@@ -3816,7 +3866,13 @@ export default function CashierDevices() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div>
+                  <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Branch</label>
+                  <div className="w-full bg-gray-100 border border-gray-200 rounded-xl p-2.5 text-sm font-bold text-gray-700">
+                    {userBranch} Branch
+                  </div>
+                </div>
                 <div>
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Base Cost (₱) *</label>
                   <input
@@ -3854,6 +3910,219 @@ export default function CashierDevices() {
                     <option value="Accessories">Accessories</option>
                   </select>
                 </div>
+              </div>
+
+              {/* Units, Color & Internal Storage Section (matching Add Product modal) */}
+              <div className="bg-purple-50/50 p-4 rounded-2xl border border-purple-200 flex flex-col gap-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Layers size={18} className="text-[#5c0099]" />
+                    <h4 className="font-bold text-sm text-gray-900 uppercase tracking-wider">
+                      Units, Color & Internal Storage
+                    </h4>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditVariants(prev => [
+                        ...prev,
+                        {
+                          type: 'Storage',
+                          name: '512 GB',
+                          color: '',
+                          storage: '512 GB',
+                          productId: '',
+                          unitDetails: [],
+                          price: editDevicePrice || '',
+                          cost: editDeviceCost || '',
+                          tagoloanStock: '0',
+                          villanuevaStock: '0',
+                          jasaanStock: '0'
+                        }
+                      ]);
+                    }}
+                    className="text-xs font-bold text-purple-700 hover:text-purple-900 flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus size={14} /> Add Unit
+                  </button>
+                </div>
+
+                {editVariants.length > 0 ? (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs text-left bg-white rounded-xl border border-purple-100 overflow-hidden">
+                      <thead>
+                        <tr className="bg-purple-100/70 text-purple-900 font-bold border-b border-purple-200">
+                          <th className="py-2.5 px-3">Unit</th>
+                          <th className="py-2.5 px-3 text-center">{userBranch} Stock</th>
+                          <th className="py-2.5 px-3 text-right">Price (₱)</th>
+                          <th className="py-2.5 px-2 text-center"></th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {editVariants.map((v, idx) => {
+                          const unitsCount = getVariantStockCount(v);
+                          const startIdx = getVariantStartUnitIndex(editVariants, idx, 0);
+
+                          return (
+                            <Fragment key={v.id || idx}>
+                              <tr>
+                                <td className="py-2 px-3">
+                                  {v.id ? (
+                                    <input
+                                      type="text"
+                                      readOnly
+                                      disabled
+                                      tabIndex={-1}
+                                      value={v.name}
+                                      className="border border-gray-200 bg-gray-100 text-gray-700 rounded-lg p-1.5 text-xs font-bold w-24 outline-none cursor-not-allowed select-none pointer-events-none"
+                                      placeholder="32 GB"
+                                    />
+                                  ) : (
+                                    <input
+                                      type="text"
+                                      value={v.name}
+                                      onChange={(e) => {
+                                        const updated = [...editVariants];
+                                        updated[idx]!.name = e.target.value;
+                                        updated[idx]!.storage = e.target.value;
+                                        setEditVariants(updated);
+                                      }}
+                                      className="border border-gray-300 bg-white text-gray-900 placeholder-gray-400 rounded-lg p-1.5 text-xs font-bold w-24 outline-none focus:ring-1 focus:ring-purple-500 shadow-2xs"
+                                      placeholder="512 GB"
+                                    />
+                                  )}
+                                </td>
+                                <td className="py-2 px-3 text-center">
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    value={userBranch === 'Tagoloan' ? v.tagoloanStock : (userBranch === 'Villanueva' ? v.villanuevaStock : v.jasaanStock)}
+                                    onChange={(e) => {
+                                      const updated = [...editVariants];
+                                      if (userBranch === 'Tagoloan') updated[idx]!.tagoloanStock = e.target.value;
+                                      else if (userBranch === 'Villanueva') updated[idx]!.villanuevaStock = e.target.value;
+                                      else updated[idx]!.jasaanStock = e.target.value;
+                                      setEditVariants(updated);
+                                    }}
+                                    className="border border-gray-300 bg-white text-gray-900 rounded-lg p-1.5 text-xs font-bold w-20 text-center outline-none focus:ring-1 focus:ring-purple-500 shadow-2xs"
+                                  />
+                                </td>
+                                <td className="py-2 px-3 text-right">
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    placeholder={editDevicePrice || "5999"}
+                                    value={v.price}
+                                    onChange={(e) => {
+                                      const updated = [...editVariants];
+                                      updated[idx]!.price = e.target.value;
+                                      setEditVariants(updated);
+                                    }}
+                                    className="border border-gray-300 bg-white text-[#5c0099] placeholder-gray-400 rounded-lg p-1.5 text-xs font-bold w-28 text-right outline-none focus:ring-1 focus:ring-purple-500 shadow-2xs"
+                                  />
+                                </td>
+                                <td className="py-2 px-2 text-center">
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditVariants(prev => prev.filter((_, i) => i !== idx))}
+                                    className="text-rose-500 hover:text-rose-700 p-1 cursor-pointer"
+                                    title="Remove Unit"
+                                  >
+                                    <X size={14} />
+                                  </button>
+                                </td>
+                              </tr>
+
+                              {/* Individual Device Units expansion row (Unique ID + IMEI + Color) */}
+                              {unitsCount > 0 && (
+                                <tr key={`${v.id || idx}-units`} className="bg-purple-50/40 border-b border-purple-200/80">
+                                  <td colSpan={4} className="py-2.5 px-4">
+                                    <div className="flex flex-col gap-2">
+                                      <div className="flex items-center justify-between flex-wrap gap-2">
+                                        <span className="text-[11px] font-bold text-purple-900 flex items-center gap-1.5">
+                                          <Smartphone className="w-3.5 h-3.5 text-purple-600" />
+                                          Individual Device Units — Unique ID, IMEI &amp; Color ({unitsCount} {unitsCount === 1 ? 'unit' : 'units'})
+                                        </span>
+                                      </div>
+                                      <div className="flex flex-col gap-1.5 pt-0.5">
+                                        {Array.from({ length: unitsCount }).map((_, uIdx) => {
+                                          const defaultId = generateUniqueDeviceId(editDeviceName || productToEdit.name || 'MODEL', userBranch || 'Tagoloan', startIdx + uIdx);
+                                          const detail = v.unitDetails?.[uIdx] || {};
+                                          const currentId = (detail.uniqueId && !detail.uniqueId.startsWith('MODEL-'))
+                                            ? detail.uniqueId
+                                            : defaultId;
+                                          return (
+                                            <div key={detail.id || uIdx} className="grid grid-cols-12 items-center gap-2 bg-white border border-purple-200/90 rounded-lg px-2.5 py-1.5 shadow-2xs">
+                                              <span className="col-span-1 text-[10px] font-extrabold text-gray-400">#{uIdx + 1}</span>
+                                              <div className="col-span-4 flex flex-col">
+                                                <span className="text-[9px] font-bold text-gray-400 uppercase">Unique ID</span>
+                                                <input
+                                                  type="text"
+                                                  readOnly={Boolean(detail.id)}
+                                                  value={currentId}
+                                                  onChange={(e) => {
+                                                    if (detail.id) return;
+                                                    const updated = [...editVariants];
+                                                    const details = [...(updated[idx]!.unitDetails || [])];
+                                                    details[uIdx] = { ...(details[uIdx] || {}), uniqueId: e.target.value.toUpperCase() };
+                                                    updated[idx]!.unitDetails = details;
+                                                    setEditVariants(updated);
+                                                  }}
+                                                  className={`text-xs font-mono font-bold text-purple-900 outline-none uppercase bg-transparent ${detail.id ? 'cursor-default' : ''}`}
+                                                  placeholder={defaultId}
+                                                />
+                                              </div>
+                                              <div className="col-span-4 flex flex-col border-l border-gray-100 pl-2">
+                                                <span className="text-[9px] font-bold text-gray-400 uppercase">IMEI</span>
+                                                <input
+                                                  type="text"
+                                                  value={detail.imei || ''}
+                                                  onChange={(e) => {
+                                                    const updated = [...editVariants];
+                                                    const details = [...(updated[idx]!.unitDetails || [])];
+                                                    details[uIdx] = { ...(details[uIdx] || {}), imei: e.target.value };
+                                                    updated[idx]!.unitDetails = details;
+                                                    setEditVariants(updated);
+                                                  }}
+                                                  className="text-xs font-mono font-semibold text-gray-900 outline-none bg-transparent placeholder-gray-400"
+                                                  placeholder="Enter 14-16 digit IMEI"
+                                                />
+                                              </div>
+                                              <div className="col-span-3 flex flex-col border-l border-gray-100 pl-2">
+                                                <span className="text-[9px] font-bold text-gray-400 uppercase">Color</span>
+                                                <input
+                                                  type="text"
+                                                  value={detail.color ?? v.color ?? ''}
+                                                  onChange={(e) => {
+                                                    const updated = [...editVariants];
+                                                    const details = [...(updated[idx]!.unitDetails || [])];
+                                                    details[uIdx] = { ...(details[uIdx] || {}), color: e.target.value };
+                                                    updated[idx]!.unitDetails = details;
+                                                    setEditVariants(updated);
+                                                  }}
+                                                  className="text-xs font-medium text-gray-900 outline-none bg-transparent placeholder-gray-400"
+                                                  placeholder={v.color || 'e.g. Black'}
+                                                />
+                                              </div>
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    </div>
+                                  </td>
+                                </tr>
+                              )}
+                            </Fragment>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div className="text-center py-4 bg-white rounded-xl border border-dashed border-gray-200">
+                    <p className="text-xs text-gray-500 italic">No specific units configured. Standard single model inventory used.</p>
+                  </div>
+                )}
               </div>
 
               {/* Photos Edit */}
@@ -3908,154 +4177,11 @@ export default function CashierDevices() {
                 <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Specs / Description</label>
                 <textarea
                   rows={3}
+                  placeholder="Technical specifications, included items, warranty notes..."
                   value={editDeviceSpecs}
                   onChange={(e) => setEditDeviceSpecs(e.target.value)}
                   className="w-full border border-gray-300 bg-white text-gray-900 placeholder-gray-400 rounded-xl p-2.5 text-xs outline-none focus:ring-2 focus:ring-purple-500 shadow-2xs"
                 />
-              </div>
-
-              {/* Units & Internal Storage Section */}
-              <div className="bg-purple-50/50 p-4 rounded-2xl border border-purple-200 flex flex-col gap-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Layers size={18} className="text-[#5c0099]" />
-                    <h4 className="font-bold text-sm text-gray-900 uppercase tracking-wider">
-                      Units & Internal Storage
-                    </h4>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditVariants(prev => [
-                        ...prev,
-                        {
-                          type: 'Storage',
-                          name: '128 GB',
-                          color: '',
-                          storage: '128 GB',
-                          productId: '',
-                          price: editDevicePrice || '',
-                          cost: editDeviceCost || '',
-                          tagoloanStock: '0',
-                          villanuevaStock: '0',
-                          jasaanStock: '0'
-                        }
-                      ]);
-                    }}
-                    className="text-xs font-bold text-purple-700 hover:text-purple-900 flex items-center gap-1 cursor-pointer"
-                  >
-                    <Plus size={14} /> Add Unit
-                  </button>
-                </div>
-
-                {editVariants.length > 0 ? (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs text-left bg-white rounded-xl border border-purple-100 overflow-hidden">
-                      <thead>
-                        <tr className="bg-purple-100/70 text-purple-900 font-bold border-b border-purple-200">
-                          <th className="py-2.5 px-3">Unit</th>
-                          <th className="py-2.5 px-3">Product ID</th>
-                          <th className="py-2.5 px-3">Color</th>
-                          <th className="py-2.5 px-3">Internal Storage</th>
-                          <th className="py-2.5 px-3 text-right">Base Price (₱)</th>
-                          <th className="py-2.5 px-3 text-center">Stock</th>
-                          <th className="py-2.5 px-2 text-center"></th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-100">
-                        {editVariants.map((v, idx) => (
-                          <tr key={v.id || idx}>
-                            <td className="py-2 px-3">
-                              <input
-                                type="text"
-                                value={v.name}
-                                onChange={(e) => {
-                                  const updated = [...editVariants];
-                                  updated[idx]!.name = e.target.value;
-                                  setEditVariants(updated);
-                                }}
-                                className="border border-gray-300 bg-white text-gray-900 placeholder-gray-400 rounded-lg p-1.5 text-xs font-bold w-24 outline-none focus:ring-1 focus:ring-purple-500 shadow-2xs"
-                                placeholder="e.g. 32 GB"
-                              />
-                            </td>
-                            <td className="py-2 px-3">
-                              <input
-                                type="text"
-                                value={v.productId || ''}
-                                onChange={(e) => {
-                                  const updated = [...editVariants];
-                                  updated[idx]!.productId = e.target.value;
-                                  setEditVariants(updated);
-                                }}
-                                className="border border-purple-200 bg-purple-50/50 rounded-lg p-1.5 text-xs font-mono font-bold text-purple-900 w-28 outline-none uppercase focus:ring-1 focus:ring-purple-500 shadow-2xs"
-                                placeholder={generateAutoProductId(editDeviceName || 'MODEL', v.storage || v.name || '32 GB')}
-                              />
-                            </td>
-                            <td className="py-2 px-3">
-                              <input
-                                type="text"
-                                value={v.color || ''}
-                                onChange={(e) => {
-                                  const updated = [...editVariants];
-                                  updated[idx]!.color = e.target.value;
-                                  setEditVariants(updated);
-                                }}
-                                className="border border-gray-300 bg-white text-gray-900 placeholder-gray-400 rounded-lg p-1.5 text-xs font-medium w-20 outline-none focus:ring-1 focus:ring-purple-500 shadow-2xs"
-                                placeholder="Red"
-                              />
-                            </td>
-                            <td className="py-2 px-3">
-                              <input
-                                type="text"
-                                value={v.storage || ''}
-                                onChange={(e) => {
-                                  const updated = [...editVariants];
-                                  updated[idx]!.storage = e.target.value;
-                                  setEditVariants(updated);
-                                }}
-                                className="border border-purple-200 bg-purple-50/50 rounded-lg p-1.5 text-xs font-bold text-purple-900 w-24 outline-none focus:ring-1 focus:ring-purple-500 shadow-2xs"
-                                placeholder="32 GB"
-                              />
-                            </td>
-                            <td className="py-2 px-3 text-right">
-                              <input
-                                type="number"
-                                min="0"
-                                placeholder={editDevicePrice || "5999"}
-                                value={v.price}
-                                onChange={(e) => {
-                                  const updated = [...editVariants];
-                                  updated[idx]!.price = e.target.value;
-                                  setEditVariants(updated);
-                                }}
-                                className="border border-gray-300 bg-white text-[#5c0099] placeholder-gray-400 rounded-lg p-1.5 text-xs font-bold w-24 text-right outline-none focus:ring-1 focus:ring-purple-500 shadow-2xs"
-                              />
-                            </td>
-                            <td className="py-2 px-3 text-center">
-                              <span className="inline-block px-2.5 py-1 rounded-md text-xs font-bold bg-gray-100 text-gray-700">
-                                {(parseInt(v.tagoloanStock || '0') + parseInt(v.villanuevaStock || '0') + parseInt(v.jasaanStock || '0'))} pcs
-                              </span>
-                            </td>
-                            <td className="py-2 px-2 text-center">
-                              <button
-                                type="button"
-                                onClick={() => setEditVariants(prev => prev.filter((_, i) => i !== idx))}
-                                className="text-rose-500 hover:text-rose-700 p-1 cursor-pointer"
-                                title="Remove Unit"
-                              >
-                                <Trash2 size={14} />
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <div className="text-center py-4 bg-white rounded-xl border border-dashed border-gray-200">
-                    <p className="text-xs text-gray-500 italic">No specific units configured. Standard single model inventory used.</p>
-                  </div>
-                )}
               </div>
 
               <div className="flex justify-end gap-3 pt-3 border-t border-gray-100">
