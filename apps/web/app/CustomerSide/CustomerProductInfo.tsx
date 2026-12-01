@@ -219,6 +219,74 @@ function CustomerProductInfoContent() {
   }, [availableVariations]);
 
   const selectedVariationsArray = Object.values(selectedVariations);
+  const variantColorStock: Record<string, Record<string, number>> = branchData?.variantColorStock || {};
+
+  const selectedStorageVar = useMemo(() => {
+    const entry = Object.entries(selectedVariations).find(
+      ([sec]) => sec.toLowerCase() === 'storage' || sec.toLowerCase() === 'unit'
+    );
+    return entry ? entry[1] : null;
+  }, [selectedVariations]);
+
+  const getEffectiveOptionStock = (section: string, v: any): number => {
+    if (section.toLowerCase() === 'color' && selectedStorageVar?.id) {
+      const colorMap = variantColorStock[selectedStorageVar.id];
+      if (colorMap && Object.keys(colorMap).length > 0) {
+        return colorMap[(v.name || '').trim().toLowerCase()] ?? 0;
+      }
+    }
+    return v.stock ?? 0;
+  };
+
+  // Auto-select when a section has exactly 1 in-stock option (e.g., 128 GB + White)
+  useEffect(() => {
+    if (!variationGroups) return;
+    setSelectedVariations((prev) => {
+      let changed = false;
+      const next = { ...prev };
+
+      // First resolve non-color sections (Storage)
+      const storageKey = Object.keys(variationGroups).find((k) => k.toLowerCase() !== 'color');
+      if (storageKey) {
+        const opts: any[] = variationGroups[storageKey] || [];
+        const inStockOpts = opts.filter((o) => (o.stock ?? 0) > 0);
+        const currentSel = next[storageKey];
+        if (currentSel && !opts.some((o) => o.id === currentSel.id && (o.stock ?? 0) > 0)) {
+          delete next[storageKey];
+          changed = true;
+        }
+        if (!next[storageKey] && inStockOpts.length === 1) {
+          next[storageKey] = inStockOpts[0];
+          changed = true;
+        }
+      }
+
+      // Next resolve Color based on selected storage
+      const colorKey = Object.keys(variationGroups).find((k) => k.toLowerCase() === 'color');
+      if (colorKey) {
+        const colorOpts: any[] = variationGroups[colorKey] || [];
+        const activeStorageId = storageKey ? next[storageKey]?.id : null;
+        const colorMap = activeStorageId ? variantColorStock[activeStorageId] : null;
+        const getColorCount = (c: any) =>
+          colorMap && Object.keys(colorMap).length > 0
+            ? (colorMap[(c.name || '').trim().toLowerCase()] ?? 0)
+            : (c.stock ?? 0);
+
+        const inStockColors = colorOpts.filter((c) => getColorCount(c) > 0);
+        const currentColor = next[colorKey];
+        if (currentColor && getColorCount(currentColor) <= 0) {
+          delete next[colorKey];
+          changed = true;
+        }
+        if (!next[colorKey] && inStockColors.length === 1) {
+          next[colorKey] = inStockColors[0];
+          changed = true;
+        }
+      }
+
+      return changed ? next : prev;
+    });
+  }, [variationGroups, branchData]);
 
   const currentPrice = selectedVariationsArray.length > 0
     ? selectedVariationsArray.reduce((acc, v) => acc + (v.price > 0 ? v.price : 0), 0) || (branchData?.price || product?.price)
@@ -227,6 +295,16 @@ function CustomerProductInfoContent() {
   const currentStock = useMemo(() => {
     if (!product) return 0;
     if (selectedVariationsArray.length > 0) {
+      const selectedColorEntry = Object.entries(selectedVariations).find(
+        ([sec]) => sec.toLowerCase() === 'color'
+      );
+      if (selectedStorageVar?.id && selectedColorEntry) {
+        const colorMap = variantColorStock[selectedStorageVar.id];
+        if (colorMap && Object.keys(colorMap).length > 0) {
+          const exactPairCount = colorMap[(selectedColorEntry[1]?.name || '').trim().toLowerCase()] ?? 0;
+          return Math.min(selectedStorageVar.stock ?? exactPairCount, exactPairCount);
+        }
+      }
       return Math.min(...selectedVariationsArray.map(v => v.stock));
     }
     if (branchData !== null && branchData !== undefined) {
@@ -236,7 +314,16 @@ function CustomerProductInfoContent() {
       return product.stock;
     }
     return 0;
-  }, [product, branchData, selectedBranch, selectedVariationsArray]);
+  }, [product, branchData, selectedBranch, selectedVariations, selectedVariationsArray, selectedStorageVar, variantColorStock]);
+
+  // Clamp quantity automatically whenever the selected variant's available stock changes
+  useEffect(() => {
+    if (currentStock > 0 && qty > currentStock) {
+      setQty(currentStock);
+    } else if (currentStock > 0 && qty < 1) {
+      setQty(1);
+    }
+  }, [currentStock, qty]);
 
   const targetDeviceId = branchData?.deviceId || product?.id;
   const hasSelectedAllSections = variationGroups ? Object.keys(variationGroups).length === selectedVariationsArray.length : true;
@@ -799,6 +886,7 @@ function CustomerProductInfoContent() {
                         <div className="flex flex-wrap gap-2">
                           {vars.map((v: any) => {
                             const isSelected = selectedVariations[section]?.id === v.id;
+                            const effectiveStock = getEffectiveOptionStock(section, v);
                             return (
                               <button
                                 key={v.id}
@@ -809,21 +897,37 @@ function CustomerProductInfoContent() {
                                       delete updated[section];
                                     } else {
                                       updated[section] = v;
+                                      // If Storage changed, clear Color if it's out of stock for the new Storage
+                                      if (section.toLowerCase() !== 'color') {
+                                        const colorKey = Object.keys(updated).find((k) => k.toLowerCase() === 'color');
+                                        if (colorKey && updated[colorKey]) {
+                                          const cMap = variantColorStock[v.id];
+                                          if (cMap && Object.keys(cMap).length > 0) {
+                                            const cCount = cMap[(updated[colorKey].name || '').trim().toLowerCase()] ?? 0;
+                                            if (cCount <= 0) delete updated[colorKey];
+                                          }
+                                        }
+                                      }
                                     }
                                     return updated;
                                   });
                                   setQty(1);
                                 }}
-                                disabled={v.stock === 0}
-                                className={`px-4 py-2 rounded-xl border font-black text-xs transition-all duration-200 ${
-                                  v.stock === 0 
+                                disabled={effectiveStock === 0}
+                                className={`px-4 py-2 rounded-xl border font-black text-xs transition-all duration-200 inline-flex items-center gap-1.5 ${
+                                  effectiveStock === 0 
                                     ? 'border-gray-100 bg-gray-50 text-gray-300 cursor-not-allowed line-through' 
                                     : isSelected 
                                       ? 'border-[#8b00cc] bg-gradient-to-r from-[#8b00cc] to-[#9d00e6] text-white shadow-sm shadow-purple-500/20' 
                                       : 'border-gray-200 bg-white text-gray-700 hover:border-purple-300 hover:text-[#8b00cc] cursor-pointer'
                                 }`}
                               >
-                                {v.name}
+                                <span>{v.name}</span>
+                                {effectiveStock > 0 && (
+                                  <span className={`text-[10px] font-bold ${isSelected ? 'text-purple-100' : 'text-gray-400'}`}>
+                                    ({effectiveStock})
+                                  </span>
+                                )}
                               </button>
                             );
                           })}
@@ -834,7 +938,7 @@ function CustomerProductInfoContent() {
                 )}
                 
                 {/* Quantity Control */}
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 flex-wrap">
                   <span className="text-[11px] font-black text-gray-400 uppercase tracking-wider w-16">Quantity:</span>
                   <div className="flex items-center bg-gray-50 border border-gray-200/80 rounded-xl p-0.5 w-max">
                     <button 
@@ -853,6 +957,23 @@ function CustomerProductInfoContent() {
                       <Plus size={14} strokeWidth={2.5} />
                     </button>
                   </div>
+                  <span className="text-[11px] font-bold text-gray-500">
+                    {selectedVariationsArray.length > 0 ? (
+                      currentStock > 0 ? (
+                        <span className="text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-1 rounded-lg">
+                          {currentStock} available for {selectedVariationsArray.map((v) => v.name).join(' • ')}
+                        </span>
+                      ) : (
+                        <span className="text-rose-600 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-lg">
+                          Out of stock for selected option
+                        </span>
+                      )
+                    ) : variationGroups ? (
+                      <span className="text-gray-400">Select variant to see exact stock</span>
+                    ) : (
+                      <span className="text-gray-500">{currentStock} available</span>
+                    )}
+                  </span>
                 </div>
               </div>
 

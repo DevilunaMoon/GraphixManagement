@@ -1645,7 +1645,7 @@ export default function AdminInventory() {
 
         return {
           id: v.id,
-          type: v.type || 'Storage',
+          type: (v.type && v.type.toLowerCase() !== 'unit') ? v.type : 'Storage',
           name: resolvedName,
           color: (v.color || '').trim(),
           productId: autoProdId,

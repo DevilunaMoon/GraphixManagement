@@ -34,6 +34,28 @@ function formatProductId(modelName: string, variantName?: string, customProductI
   return `${cleanModel}-${cleanVariant}`;
 }
 
+function isStorageCapacityLabel(name?: string | null): boolean {
+  if (!name) return false;
+  return /\b\d+\s*(GB|TB)\b/i.test(name.trim());
+}
+
+function parseStorageSizeInGb(name?: string | null): number {
+  if (!name) return Number.MAX_SAFE_INTEGER;
+  const match = name.trim().match(/(\d+)\s*(GB|TB)/i);
+  if (!match || !match[1]) return Number.MAX_SAFE_INTEGER;
+  const num = parseInt(match[1], 10);
+  const unit = (match[2] || 'GB').toUpperCase();
+  return unit === 'TB' ? num * 1024 : num;
+}
+
+function normalizeVariationType(rawType?: string | null, name?: string | null): string {
+  const t = (rawType || '').trim();
+  if (!t || (t.toLowerCase() === 'unit' && isStorageCapacityLabel(name))) {
+    return 'Storage';
+  }
+  return t;
+}
+
 function extractColorsFromNotes(notes?: string | null): string[] {
   if (!notes) return [];
   const match = notes.match(/(?:^|;\s*)Color:\s*([^;]+)/i);
@@ -119,6 +141,7 @@ export async function GET(req: Request, props: { params: Promise<{ id: string }>
       discountStartDate?: Date | string | null;
       discountEndDate?: Date | string | null;
       variations: any[];
+      variantColorStock: Record<string, Record<string, number>>;
     }> = {};
 
     for (const b of branches) {
@@ -127,7 +150,7 @@ export async function GET(req: Request, props: { params: Promise<{ id: string }>
         return {
           id: v.id,
           name: v.name,
-          type: v.type,
+          type: normalizeVariationType(v.type, v.name),
           productId: v.productId || formatProductId(device.name, v.name),
           price: v.price,
           cost: v.cost,
@@ -135,14 +158,28 @@ export async function GET(req: Request, props: { params: Promise<{ id: string }>
         };
       });
 
+      // Sort Storage variants naturally (32 GB -> 64 GB -> 128 GB -> 256 GB -> 512 GB -> 1 TB)
+      bVariants.sort((a, bVar) => {
+        const aIsStorage = a.type.toLowerCase() === 'storage';
+        const bIsStorage = bVar.type.toLowerCase() === 'storage';
+        if (aIsStorage && bIsStorage) {
+          return parseStorageSizeInGb(a.name) - parseStorageSizeInGb(bVar.name);
+        }
+        if (aIsStorage && !bIsStorage) return -1;
+        if (!aIsStorage && bIsStorage) return 1;
+        return 0;
+      });
+
       const primaryVars = bVariants.filter((v) => (v.type || '').toLowerCase() !== 'color');
       const totalBranchStock = (primaryVars.length > 0 ? primaryVars : bVariants).reduce((sum, v) => sum + v.stock, 0);
 
-      // Derive available Color variations from physical DeviceUnit.notes (e.g. "UID:...; Color:Coral")
+      // Derive available Color variations & per-storage color counts from physical DeviceUnit.notes
       const branchUnits = (device.deviceUnits || []).filter(
         (u) => (u.branch || '').toLowerCase() === b.toLowerCase()
       );
       const colorCounts = new Map<string, { label: string; count: number }>();
+      const variantColorStock: Record<string, Record<string, number>> = {};
+
       for (const unit of branchUnits) {
         const colors = extractColorsFromNotes(unit.notes);
         for (const c of colors) {
@@ -152,6 +189,14 @@ export async function GET(req: Request, props: { params: Promise<{ id: string }>
             existing.count += 1;
           } else {
             colorCounts.set(key, { label: c, count: 1 });
+          }
+
+          if (unit.variationId) {
+            if (!variantColorStock[unit.variationId]) {
+              variantColorStock[unit.variationId] = {};
+            }
+            variantColorStock[unit.variationId]![key] =
+              (variantColorStock[unit.variationId]![key] || 0) + 1;
           }
         }
       }
@@ -185,7 +230,8 @@ export async function GET(req: Request, props: { params: Promise<{ id: string }>
         discount: device.discount || 0,
         discountStartDate: device.discountStartDate || null,
         discountEndDate: device.discountEndDate || null,
-        variations: bVariants
+        variations: bVariants,
+        variantColorStock
       };
     }
 
@@ -426,7 +472,7 @@ export async function PUT(req: Request, props: { params: Promise<{ id: string }>
             const createdVar = await tx.deviceVariation.create({
               data: {
                 deviceId: id,
-                type: v.type || 'Storage',
+                type: normalizeVariationType(v.type, v.name),
                 name: v.name,
                 productId: prodId,
                 price: parseFloat(v.price || updatedDevice.price),
