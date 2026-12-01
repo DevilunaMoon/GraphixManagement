@@ -177,6 +177,15 @@ export async function GET(req: Request) {
         const activeBranchStock = activeBranch ? (devBranchStockMap[activeBranch] ?? 0) : totalDeviceStock;
         const belongsToActiveBranch = !activeBranch || (device.branch && device.branch.toLowerCase() === activeBranch.toLowerCase()) || activeBranchStock > 0;
 
+        const parseCapacityGb = (name?: string | null) => {
+          if (!name) return Number.MAX_SAFE_INTEGER;
+          const m = String(name).trim().match(/(\d+)\s*(GB|TB)/i);
+          if (!m || !m[1]) return Number.MAX_SAFE_INTEGER;
+          const n = parseInt(m[1], 10);
+          return (m[2] || 'GB').toUpperCase() === 'TB' ? n * 1024 : n;
+        };
+        devVariations.sort((a: any, b: any) => parseCapacityGb(a.name) - parseCapacityGb(b.name));
+
         return {
           ...device,
           stock: activeBranchStock,

@@ -228,17 +228,18 @@ function CustomerProductInfoContent() {
     return entry ? entry[1] : null;
   }, [selectedVariations]);
 
+  const hasPerStorageColorMap = Object.keys(variantColorStock).length > 0;
+
   const getEffectiveOptionStock = (section: string, v: any): number => {
-    if (section.toLowerCase() === 'color' && selectedStorageVar?.id) {
+    if (section.toLowerCase() === 'color' && selectedStorageVar?.id && hasPerStorageColorMap) {
       const colorMap = variantColorStock[selectedStorageVar.id];
-      if (colorMap && Object.keys(colorMap).length > 0) {
-        return colorMap[(v.name || '').trim().toLowerCase()] ?? 0;
-      }
+      const rawCount = colorMap ? (colorMap[(v.name || '').trim().toLowerCase()] ?? 0) : 0;
+      return Math.min(selectedStorageVar.stock ?? rawCount, rawCount);
     }
     return v.stock ?? 0;
   };
 
-  // Auto-select when a section has exactly 1 in-stock option (e.g., 128 GB + White)
+  // Auto-select when a section has exactly 1 in-stock option (e.g., 128 GB + Red)
   useEffect(() => {
     if (!variationGroups) return;
     setSelectedVariations((prev) => {
@@ -261,16 +262,19 @@ function CustomerProductInfoContent() {
         }
       }
 
-      // Next resolve Color based on selected storage
+      // Next resolve Color strictly based on selected storage
       const colorKey = Object.keys(variationGroups).find((k) => k.toLowerCase() === 'color');
       if (colorKey) {
         const colorOpts: any[] = variationGroups[colorKey] || [];
-        const activeStorageId = storageKey ? next[storageKey]?.id : null;
-        const colorMap = activeStorageId ? variantColorStock[activeStorageId] : null;
-        const getColorCount = (c: any) =>
-          colorMap && Object.keys(colorMap).length > 0
-            ? (colorMap[(c.name || '').trim().toLowerCase()] ?? 0)
-            : (c.stock ?? 0);
+        const activeStorage = storageKey ? next[storageKey] : null;
+        const colorMap = activeStorage?.id ? variantColorStock[activeStorage.id] : null;
+        const getColorCount = (c: any) => {
+          if (activeStorage?.id && hasPerStorageColorMap) {
+            const raw = colorMap ? (colorMap[(c.name || '').trim().toLowerCase()] ?? 0) : 0;
+            return Math.min(activeStorage.stock ?? raw, raw);
+          }
+          return c.stock ?? 0;
+        };
 
         const inStockColors = colorOpts.filter((c) => getColorCount(c) > 0);
         const currentColor = next[colorKey];
@@ -278,7 +282,7 @@ function CustomerProductInfoContent() {
           delete next[colorKey];
           changed = true;
         }
-        if (!next[colorKey] && inStockColors.length === 1) {
+        if (!next[colorKey] && inStockColors.length === 1 && (!storageKey || Boolean(activeStorage))) {
           next[colorKey] = inStockColors[0];
           changed = true;
         }
@@ -286,7 +290,7 @@ function CustomerProductInfoContent() {
 
       return changed ? next : prev;
     });
-  }, [variationGroups, branchData]);
+  }, [variationGroups, branchData, hasPerStorageColorMap]);
 
   const currentPrice = selectedVariationsArray.length > 0
     ? selectedVariationsArray.reduce((acc, v) => acc + (v.price > 0 ? v.price : 0), 0) || (branchData?.price || product?.price)
@@ -326,7 +330,14 @@ function CustomerProductInfoContent() {
   }, [currentStock, qty]);
 
   const targetDeviceId = branchData?.deviceId || product?.id;
-  const hasSelectedAllSections = variationGroups ? Object.keys(variationGroups).length === selectedVariationsArray.length : true;
+  const requiredSections = variationGroups
+    ? Object.entries(variationGroups)
+        .filter(([sec, opts]: [string, any]) =>
+          Array.isArray(opts) && opts.some((opt) => getEffectiveOptionStock(sec, opt) > 0)
+        )
+        .map(([sec]) => sec)
+    : [];
+  const hasSelectedAllSections = requiredSections.every((sec) => Boolean(selectedVariations[sec]));
 
   const handleAddToCart = async () => {
     if (!product || currentStock === 0 || !hasSelectedAllSections) return;
@@ -897,14 +908,21 @@ function CustomerProductInfoContent() {
                                       delete updated[section];
                                     } else {
                                       updated[section] = v;
-                                      // If Storage changed, clear Color if it's out of stock for the new Storage
-                                      if (section.toLowerCase() !== 'color') {
-                                        const colorKey = Object.keys(updated).find((k) => k.toLowerCase() === 'color');
-                                        if (colorKey && updated[colorKey]) {
+                                      // If Storage changed, strictly sync Color to the new Storage's available colors
+                                      if (section.toLowerCase() !== 'color' && hasPerStorageColorMap) {
+                                        const colorKey = Object.keys(variationGroups || {}).find((k) => k.toLowerCase() === 'color');
+                                        if (colorKey) {
                                           const cMap = variantColorStock[v.id];
-                                          if (cMap && Object.keys(cMap).length > 0) {
-                                            const cCount = cMap[(updated[colorKey].name || '').trim().toLowerCase()] ?? 0;
+                                          if (updated[colorKey]) {
+                                            const cCount = cMap ? (cMap[(updated[colorKey].name || '').trim().toLowerCase()] ?? 0) : 0;
                                             if (cCount <= 0) delete updated[colorKey];
+                                          }
+                                          if (!updated[colorKey] && cMap) {
+                                            const colorOpts: any[] = variationGroups[colorKey] || [];
+                                            const availColors = colorOpts.filter((co) => (cMap[(co.name || '').trim().toLowerCase()] ?? 0) > 0);
+                                            if (availColors.length === 1) {
+                                              updated[colorKey] = availColors[0];
+                                            }
                                           }
                                         }
                                       }
