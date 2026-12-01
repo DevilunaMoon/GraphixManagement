@@ -1194,6 +1194,31 @@ export default function CashierDevices() {
     }
 
     setIsEditModalOpen(true);
+
+    // Pre-fill saved per-unit colors from DeviceUnit.notes for this branch
+    if (prod?.id) {
+      const activeBranch = userBranch || 'Tagoloan';
+      fetch(`/api/devices/${prod.id}`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((detail) => {
+          const colorStockMap: Record<string, Record<string, number>> =
+            detail?.branchAvailability?.[activeBranch]?.variantColorStock || {};
+          if (!colorStockMap || Object.keys(colorStockMap).length === 0) return;
+
+          setEditVariants((prev) =>
+            prev.map((v) => {
+              if (v.color && v.color.trim()) return v;
+              const cMap = v.id ? colorStockMap[v.id] : null;
+              if (!cMap) return v;
+              const colors = Object.keys(cMap)
+                .filter((k) => (cMap[k] || 0) > 0)
+                .map((k) => k.charAt(0).toUpperCase() + k.slice(1));
+              return colors.length > 0 ? { ...v, color: colors.join(', ') } : v;
+            })
+          );
+        })
+        .catch(() => {});
+    }
   };
 
   const handleEditProductSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -1245,8 +1270,9 @@ export default function CashierDevices() {
 
         return {
           id: v.id,
-          type: v.color && v.storage ? 'Unit' : (v.color ? 'Color' : 'Storage'),
+          type: (v.type && v.type.toLowerCase() !== 'unit') ? v.type : 'Storage',
           name: resolvedName,
+          color: (v.color || '').trim(),
           productId: autoProdId,
           price: v.price || editDevicePrice,
           cost: v.cost || editDeviceCost,
@@ -1257,6 +1283,7 @@ export default function CashierDevices() {
         };
       });
 
+      formData.append('branch', userBranch || 'Tagoloan');
       formData.append('variations', JSON.stringify(processedVariants));
       formData.append('deviceStocks', totalComputedStock.toString());
     }
