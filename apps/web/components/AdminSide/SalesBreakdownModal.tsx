@@ -24,7 +24,12 @@ import {
   Banknote,
   QrCode,
   ArrowUpRight,
+  FileDown,
+  Send,
+  CheckCircle2,
+  AlertTriangle,
 } from 'lucide-react';
+import { generateSalesBreakdownPDF } from '../../lib/analytics-pdf';
 
 const formatCurrency = (val: number) =>
   '₱' +
@@ -87,6 +92,12 @@ export default function SalesBreakdownModal({
   const [sourceFilter, setSourceFilter] = useState<'all' | 'in-store' | 'online'>('all');
   const [monthFilter, setMonthFilter] = useState<string>('all');
   const [page, setPage] = useState<number>(1);
+
+  // Send PDF to Super Admin state
+  const [showSendPrompt, setShowSendPrompt] = useState(false);
+  const [sendNotes, setSendNotes] = useState('');
+  const [isSendingPdf, setIsSendingPdf] = useState(false);
+  const [sendFeedback, setSendFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   // Reset modal branch & filters when opened for a new card/scope
   useEffect(() => {
@@ -247,6 +258,69 @@ export default function SalesBreakdownModal({
     URL.revokeObjectURL(url);
   };
 
+  const buildBreakdownPdf = () => {
+    const effectiveBranchName =
+      meta.effectiveBranch || (isSuperAdmin ? (modalBranch === 'all' ? 'All Branches' : modalBranch) : (userBranch || 'Tagoloan'));
+    return generateSalesBreakdownPDF({
+      title,
+      branchLabel: effectiveBranchName,
+      periodLabel: meta.dateRangeLabel || dateFilter,
+      totalRevenue: Number(meta.totalRevenue || 0),
+      totalUnitsSold: Number(meta.totalUnitsSold || 0),
+      totalTransactions: Number(meta.totalTransactions || 0),
+      cashCount: meta.cashCount,
+      gcashCount: meta.gcashCount,
+      inStoreCount: meta.inStoreCount,
+      onlineCount: meta.onlineCount,
+      productsSold: filteredProducts,
+      monthlyAnalytics,
+    });
+  };
+
+  const handleDownloadPdf = () => {
+    if (!data) return;
+    const pdf = buildBreakdownPdf();
+    pdf.doc.save(pdf.fileName);
+  };
+
+  const handleSendPdfToSuperAdmin = async () => {
+    if (!data) return;
+    setIsSendingPdf(true);
+    setSendFeedback(null);
+    try {
+      const pdf = buildBreakdownPdf();
+      const targetBranch = userBranch || meta.effectiveBranch || 'Tagoloan';
+      const res = await fetch('/api/analytics/reports', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: `${title} — Detailed Breakdown (${targetBranch})`,
+          fileName: pdf.fileName,
+          reportType: 'PRODUCT_ANALYTICS',
+          branch: targetBranch,
+          periodLabel: meta.dateRangeLabel || dateFilter,
+          notes: sendNotes.trim() || null,
+          pdfBase64: pdf.base64,
+          fileSize: pdf.fileSize,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setSendFeedback({ type: 'error', message: json.error || 'Failed to send PDF report.' });
+      } else {
+        setShowSendPrompt(false);
+        setSendNotes('');
+        setSendFeedback({ type: 'success', message: 'Detailed Breakdown PDF sent to Super Admin (Branch Reports)!' });
+        setTimeout(() => setSendFeedback(null), 4500);
+      }
+    } catch (err) {
+      console.error('Failed to send sales breakdown PDF:', err);
+      setSendFeedback({ type: 'error', message: 'Network error while sending PDF.' });
+    } finally {
+      setIsSendingPdf(false);
+    }
+  };
+
   const handleSelectMonth = (monthKey: string) => {
     setMonthFilter(monthKey);
     setPage(1);
@@ -300,17 +374,41 @@ export default function SalesBreakdownModal({
               </p>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
               <button
+                type="button"
                 onClick={handleExportCsv}
                 disabled={loading || !data}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-[#bd00ff] to-[#7a00cc] text-white text-xs font-bold shadow-xs hover:opacity-95 disabled:opacity-50 cursor-pointer border-none"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-purple-50 text-[#5c0099] border border-purple-200 text-xs font-bold shadow-2xs disabled:opacity-50 cursor-pointer"
                 title="Export current tab to CSV"
               >
                 <Download size={14} />
                 <span className="hidden sm:inline">Export CSV</span>
               </button>
               <button
+                type="button"
+                onClick={handleDownloadPdf}
+                disabled={loading || !data}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-[#bd00ff] to-[#7a00cc] text-white text-xs font-bold shadow-xs hover:opacity-95 disabled:opacity-50 cursor-pointer border-none"
+                title="Download Detailed Breakdown as PDF"
+              >
+                <FileDown size={14} />
+                <span className="hidden sm:inline">Download PDF</span>
+              </button>
+              {!isSuperAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setShowSendPrompt((v) => !v)}
+                  disabled={loading || !data}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gray-900 hover:bg-gray-800 text-white text-xs font-bold shadow-xs disabled:opacity-50 cursor-pointer border-none"
+                  title="Send PDF report to Super Admin"
+                >
+                  <Send size={13} />
+                  <span className="hidden md:inline">Send to Super Admin</span>
+                </button>
+              )}
+              <button
+                type="button"
                 onClick={onClose}
                 className="p-2 rounded-xl text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition-colors cursor-pointer border-none bg-transparent"
                 aria-label="Close modal"
@@ -319,6 +417,50 @@ export default function SalesBreakdownModal({
               </button>
             </div>
           </div>
+
+          {showSendPrompt && !isSuperAdmin && (
+            <div className="rounded-xl bg-purple-50/90 border border-purple-200 p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <input
+                type="text"
+                value={sendNotes}
+                onChange={(e) => setSendNotes(e.target.value)}
+                placeholder="Optional remarks for Super Admin (e.g., Monthly sales breakdown for review)..."
+                className="flex-1 px-3 py-1.5 rounded-lg border border-purple-200 bg-white text-xs text-gray-900 outline-none focus:border-[#5c0099]"
+              />
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={isSendingPdf}
+                  onClick={() => setShowSendPrompt(false)}
+                  className="px-3 py-1.5 rounded-lg text-xs font-bold text-gray-600 hover:bg-purple-100 cursor-pointer border-none bg-transparent"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={isSendingPdf}
+                  onClick={handleSendPdfToSuperAdmin}
+                  className="px-3.5 py-1.5 rounded-lg bg-[#5c0099] hover:bg-[#4a007a] text-white text-xs font-bold cursor-pointer border-none inline-flex items-center gap-1.5 disabled:opacity-60"
+                >
+                  <Send size={12} />
+                  <span>{isSendingPdf ? 'Sending...' : 'Confirm & Send PDF'}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {sendFeedback && (
+            <div
+              className={`rounded-xl px-3 py-2 text-xs font-bold flex items-center gap-2 border ${
+                sendFeedback.type === 'success'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  : 'bg-rose-50 border-rose-200 text-rose-800'
+              }`}
+            >
+              {sendFeedback.type === 'success' ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}
+              <span>{sendFeedback.message}</span>
+            </div>
+          )}
 
           {/* Super Admin Branch Switcher */}
           {isSuperAdmin && (

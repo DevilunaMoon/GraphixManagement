@@ -15,6 +15,8 @@ import CustomerDetailsModal from '../../components/Common/CustomerDetailsModal';
 import MaterialBreakdownEditor, { MaterialItem, PaymentDetails } from '../../components/Repair/MaterialBreakdownEditor';
 import DeviceRepairIntakeSheetModal from '../../components/Repair/DeviceRepairIntakeSheetModal';
 import DiscardChangesModal from '../../components/Common/DiscardChangesModal';
+import RepairDssAdvisor from '../../components/TechnicianSide/RepairDssAdvisor';
+import RepairPriorityBanner from '../../components/Repair/RepairPriorityBanner';
 import imageCompression from 'browser-image-compression';
 
 const BRAND_OPTIONS = [
@@ -1123,6 +1125,15 @@ export default function TechnicianMonitoring() {
           </div>
         </div>
 
+        {/* DSS Priority Review Banner */}
+        <RepairPriorityBanner
+          branch={technician?.branch}
+          onSelectRepair={(repairId) => {
+            const found = devices.find((d) => d.id === repairId);
+            if (found) openWorkbenchModal(found);
+          }}
+        />
+
         {/* Filter Pills Bar */}
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           {(['ALL', 'DIAGNOSTIC', 'REPAIRING', 'DOWNPAYMENTS', 'COMPLETED'] as const).map((tab) => (
@@ -1788,6 +1799,10 @@ export default function TechnicianMonitoring() {
                         value={editProgress}
                         onChange={(e) => {
                           const val = e.target.value;
+                          if (val === 'Completed' && initialEditProgress === 'Diagnostic') {
+                            alert('Cannot skip directly to Completed: Please move and save this repair as "Repairing" first.');
+                            return;
+                          }
                           if ((val === 'Repairing' || val === 'Completed') && !isDiagnosticReadyForRepair && val !== initialEditProgress) {
                             alert('Cannot advance to ' + val + ': Please complete Step 1 (Describe the Problem), Step 2 (Suggested Repair), and Step 3 (Itemized Replacement Parts & Materials) first.');
                             return;
@@ -1806,10 +1821,10 @@ export default function TechnicianMonitoring() {
                         </option>
                         <option 
                           value="Completed" 
-                          disabled={!isDiagnosticReadyForRepair} 
+                          disabled={!isDiagnosticReadyForRepair || initialEditProgress === 'Diagnostic'} 
                           className="text-green-600 font-semibold"
                         >
-                          Completed {!isDiagnosticReadyForRepair ? '🔒 (Locked - Complete Steps 1, 2, 3 first)' : ''}
+                          Completed {initialEditProgress === 'Diagnostic' ? '🔒 (Move to Repairing first)' : (!isDiagnosticReadyForRepair ? '🔒 (Locked - Complete Steps 1, 2, 3 first)' : '')}
                         </option>
                         <option value="Cancelled" className="text-red-500 font-semibold">Cancelled</option>
                       </select>
@@ -1876,12 +1891,17 @@ export default function TechnicianMonitoring() {
                       {!isDiagnosticReadyForRepair ? (
                         <p className="text-[11px] text-amber-800 font-medium m-0 flex items-center gap-1.5 pt-0.5">
                           <AlertCircle size={13} className="shrink-0 text-amber-600" />
-                          <span>Fill in Step 1 (Describe Problem), Step 2 (Suggested Repair), and Step 3 (Itemized Parts) to automatically unlock &quot;Repairing&quot; and &quot;Completed&quot;.</span>
+                          <span>Fill in Step 1 (Describe Problem), Step 2 (Suggested Repair), and Step 3 (Itemized Parts) to unlock &quot;Repairing&quot;.</span>
+                        </p>
+                      ) : initialEditProgress === 'Diagnostic' ? (
+                        <p className="text-[11px] text-emerald-700 font-medium m-0 flex items-center gap-1.5 pt-0.5">
+                          <CheckCircle2 size={13} className="shrink-0 text-emerald-600" />
+                          <span>All 3 diagnostic steps completed! &quot;Repairing&quot; is unlocked. (&quot;Completed&quot; unlocks after saving in Repairing.)</span>
                         </p>
                       ) : (
                         <p className="text-[11px] text-emerald-700 font-medium m-0 flex items-center gap-1.5 pt-0.5">
                           <CheckCircle2 size={13} className="shrink-0 text-emerald-600" />
-                          <span>All 3 diagnostic steps completed! &quot;Repairing&quot; and &quot;Completed&quot; are unlocked.</span>
+                          <span>All 3 diagnostic steps completed! &quot;Completed&quot; is unlocked.</span>
                         </p>
                       )}
                     </div>
@@ -2082,6 +2102,26 @@ export default function TechnicianMonitoring() {
                   <span className="text-[11px] text-gray-400">Clean notes regarding prior repairs (never displays raw JSON).</span>
                 </div>
               </div>
+
+              {/* DSS Diagnosis & Service Recommendation (Reference Only) */}
+              <RepairDssAdvisor
+                deviceName={editDeviceName || selectedDevice.deviceName}
+                cause={`${editProblem === 'Other' ? editCustomProblem : editProblem} ${editProblemDescription || editCause || ''}`}
+                branch={editBranch || selectedDevice.branch}
+                onAddPart={(part) => {
+                  setEditMaterials((prev) => [
+                    ...prev,
+                    {
+                      id: `dss-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                      qty: 1,
+                      description: part.description,
+                      unitPrice: part.unitPrice,
+                      total: part.unitPrice,
+                      sparePartId: part.sparePartId,
+                    },
+                  ]);
+                }}
+              />
 
               {/* 5. Itemized Materials Breakdown */}
               <div className="bg-white p-5 rounded-2xl border-2 border-gray-100">
@@ -2514,7 +2554,11 @@ export default function TechnicianMonitoring() {
                         value={addProgress}
                         onChange={(e) => {
                           const val = e.target.value;
-                          if ((val === 'Repairing' || val === 'Completed') && !isAddDiagnosticReadyForRepair) {
+                          if (val === 'Completed') {
+                            alert('Cannot create a new repair directly as Completed: Please start in Diagnostic or Repairing first.');
+                            return;
+                          }
+                          if (val === 'Repairing' && !isAddDiagnosticReadyForRepair) {
                             alert('Cannot start in Repairing: Please complete Step 1 (Describe the Problem), Step 2 (Suggested Repair), and Step 3 (Itemized Replacement Parts & Materials) first.');
                             return;
                           }
@@ -2532,10 +2576,10 @@ export default function TechnicianMonitoring() {
                         </option>
                         <option 
                           value="Completed" 
-                          disabled={!isAddDiagnosticReadyForRepair}
+                          disabled={true}
                           className="text-green-600 font-semibold"
                         >
-                          Completed {!isAddDiagnosticReadyForRepair ? '🔒 (Locked)' : ''}
+                          Completed 🔒 (Save as Repairing first)
                         </option>
                       </select>
                       <div className="absolute inset-y-0 right-4 flex items-center pointer-events-none">
@@ -2789,6 +2833,26 @@ export default function TechnicianMonitoring() {
                   <span className="text-[11px] text-gray-400">Clean text notes regarding prior repairs (never raw JSON).</span>
                 </div>
               </div>
+
+              {/* DSS Diagnosis & Service Recommendation (Reference Only) */}
+              <RepairDssAdvisor
+                deviceName={addDeviceName}
+                cause={`${addProblem === 'Other' ? addCustomProblem : addProblem} ${addProblemDescription || addCause || ''}`}
+                branch={addBranch}
+                onAddPart={(part) => {
+                  setAddMaterials((prev) => [
+                    ...prev,
+                    {
+                      id: `dss-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                      qty: 1,
+                      description: part.description,
+                      unitPrice: part.unitPrice,
+                      total: part.unitPrice,
+                      sparePartId: part.sparePartId,
+                    },
+                  ]);
+                }}
+              />
 
               {/* 5. Itemized Materials Breakdown */}
               <div className="bg-white p-5 rounded-2xl border-2 border-gray-100">

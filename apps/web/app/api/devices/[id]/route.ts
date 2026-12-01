@@ -34,22 +34,82 @@ function formatProductId(modelName: string, variantName?: string, customProductI
   return `${cleanModel}-${cleanVariant}`;
 }
 
+function isStorageCapacityLabel(name?: string | null): boolean {
+  if (!name) return false;
+  return /\b\d+\s*(GB|TB)\b/i.test(name.trim());
+}
+
+function parseStorageSizeInGb(name?: string | null): number {
+  if (!name) return Number.MAX_SAFE_INTEGER;
+  const match = name.trim().match(/(\d+)\s*(GB|TB)/i);
+  if (!match || !match[1]) return Number.MAX_SAFE_INTEGER;
+  const num = parseInt(match[1], 10);
+  const unit = (match[2] || 'GB').toUpperCase();
+  return unit === 'TB' ? num * 1024 : num;
+}
+
+function normalizeVariationType(rawType?: string | null, name?: string | null): string {
+  const t = (rawType || '').trim();
+  if (!t || (t.toLowerCase() === 'unit' && isStorageCapacityLabel(name))) {
+    return 'Storage';
+  }
+  return t;
+}
+
+function extractColorsFromNotes(notes?: string | null): string[] {
+  if (!notes) return [];
+  const match = notes.match(/(?:^|;\s*)Color:\s*([^;]+)/i);
+  if (!match || !match[1]) return [];
+  return match[1]
+    .split(',')
+    .map((c) => c.trim())
+    .filter((c) => c.length > 0 && c !== '—' && c !== '-');
+}
+
+function upsertColorInNotes(notes: string | null | undefined, color: string): string {
+  const cleanColor = color.trim();
+  const parts = (notes || '')
+    .split(';')
+    .map((p) => p.trim())
+    .filter((p) => p.length > 0 && !/^Color:/i.test(p));
+  if (cleanColor) {
+    parts.push(`Color:${cleanColor}`);
+  }
+  return parts.join('; ');
+}
+
 export async function GET(req: Request, props: { params: Promise<{ id: string }> }) {
   try {
     const params = await props.params;
     const { id } = params;
-    const device = await prisma.device.findUnique({
-      where: { id },
-      include: {
-        variations: {
-          include: {
-            branchStocks: true
-          }
-        },
-        category: true,
-        branchStocks: true
-      }
-    });
+    const [device, activeBranchesDb] = await Promise.all([
+      prisma.device.findUnique({
+        where: { id },
+        include: {
+          variations: {
+            include: {
+              branchStocks: true
+            }
+          },
+          deviceUnits: {
+            where: { status: 'Available' },
+            select: {
+              id: true,
+              branch: true,
+              variationId: true,
+              notes: true,
+              status: true
+            }
+          },
+          category: true,
+          branchStocks: true
+        }
+      }),
+      prisma.branch.findMany({
+        where: { status: 'Active' },
+        select: { name: true }
+      })
+    ]);
 
     if (!device) {
       return NextResponse.json({ error: 'Device not found' }, { status: 404 });
@@ -69,7 +129,9 @@ export async function GET(req: Request, props: { params: Promise<{ id: string }>
       }
     }
 
-    const branches = ['Tagoloan', 'Villanueva', 'Jasaan'];
+    const branches = Array.from(
+      new Set(['Tagoloan', 'Villanueva', 'Jasaan', ...activeBranchesDb.map((b) => b.name)])
+    );
     const branchAvailability: Record<string, {
       deviceId: string;
       stock: number;
@@ -79,15 +141,16 @@ export async function GET(req: Request, props: { params: Promise<{ id: string }>
       discountStartDate?: Date | string | null;
       discountEndDate?: Date | string | null;
       variations: any[];
+      variantColorStock: Record<string, Record<string, number>>;
     }> = {};
 
     for (const b of branches) {
       const bVariants = (device.variations || []).map(v => {
-        const bs = (v.branchStocks || []).find(s => s.branch === b);
+        const bs = (v.branchStocks || []).find(s => s.branch.toLowerCase() === b.toLowerCase());
         return {
           id: v.id,
           name: v.name,
-          type: v.type,
+          type: normalizeVariationType(v.type, v.name),
           productId: v.productId || formatProductId(device.name, v.name),
           price: v.price,
           cost: v.cost,
@@ -95,7 +158,69 @@ export async function GET(req: Request, props: { params: Promise<{ id: string }>
         };
       });
 
-      const totalBranchStock = bVariants.reduce((sum, v) => sum + v.stock, 0);
+      // Sort Storage variants naturally (32 GB -> 64 GB -> 128 GB -> 256 GB -> 512 GB -> 1 TB)
+      bVariants.sort((a, bVar) => {
+        const aIsStorage = a.type.toLowerCase() === 'storage';
+        const bIsStorage = bVar.type.toLowerCase() === 'storage';
+        if (aIsStorage && bIsStorage) {
+          return parseStorageSizeInGb(a.name) - parseStorageSizeInGb(bVar.name);
+        }
+        if (aIsStorage && !bIsStorage) return -1;
+        if (!aIsStorage && bIsStorage) return 1;
+        return 0;
+      });
+
+      const primaryVars = bVariants.filter((v) => (v.type || '').toLowerCase() !== 'color');
+      const totalBranchStock = (primaryVars.length > 0 ? primaryVars : bVariants).reduce((sum, v) => sum + v.stock, 0);
+
+      // Derive available Color variations & per-storage color counts from physical DeviceUnit.notes
+      const branchUnits = (device.deviceUnits || []).filter(
+        (u) => (u.branch || '').toLowerCase() === b.toLowerCase()
+      );
+      const colorCounts = new Map<string, { label: string; count: number }>();
+      const variantColorStock: Record<string, Record<string, number>> = {};
+
+      for (const unit of branchUnits) {
+        const colors = extractColorsFromNotes(unit.notes);
+        for (const c of colors) {
+          const key = c.toLowerCase();
+          const existing = colorCounts.get(key);
+          if (existing) {
+            existing.count += 1;
+          } else {
+            colorCounts.set(key, { label: c, count: 1 });
+          }
+
+          if (unit.variationId) {
+            if (!variantColorStock[unit.variationId]) {
+              variantColorStock[unit.variationId] = {};
+            }
+            variantColorStock[unit.variationId]![key] =
+              (variantColorStock[unit.variationId]![key] || 0) + 1;
+          }
+        }
+      }
+
+      const existingColorKeys = new Set(
+        bVariants
+          .filter((v) => (v.type || '').toLowerCase() === 'color')
+          .map((v) => v.name.trim().toLowerCase())
+      );
+
+      for (const [key, info] of colorCounts.entries()) {
+        if (!existingColorKeys.has(key)) {
+          const slug = key.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'color';
+          bVariants.push({
+            id: `color-${b.toLowerCase()}-${slug}`,
+            name: info.label,
+            type: 'Color',
+            productId: formatProductId(device.name, info.label),
+            price: 0,
+            cost: 0,
+            stock: info.count
+          });
+        }
+      }
 
       branchAvailability[b] = {
         deviceId: device.id,
@@ -105,7 +230,8 @@ export async function GET(req: Request, props: { params: Promise<{ id: string }>
         discount: device.discount || 0,
         discountStartDate: device.discountStartDate || null,
         discountEndDate: device.discountEndDate || null,
-        variations: bVariants
+        variations: bVariants,
+        variantColorStock
       };
     }
 
@@ -324,18 +450,29 @@ export async function PUT(req: Request, props: { params: Promise<{ id: string }>
           }
         }
 
+        // Snapshot existing DeviceUnits before recreating variations so real IMEIs & notes stay linked
+        const existingDeviceUnits = await tx.deviceUnit.findMany({
+          where: { deviceId: id }
+        });
+
         // Delete old variations and recreate with fresh branch stocks
         await tx.deviceVariation.deleteMany({ where: { deviceId: id } });
 
         if (variations.length > 0) {
+          const targetBranch = (formData.get('branch') as string) || session?.branch || 'Tagoloan';
+
           for (const v of variations) {
             const prodId = formatProductId(name || updatedDevice.name, v.name, v.productId);
             const varStock = parseInt(v.stock || 0, 10);
+            const rawColorStr = typeof v.color === 'string' ? v.color.trim() : '';
+            const colorList = rawColorStr
+              ? rawColorStr.split(',').map((c: string) => c.trim()).filter(Boolean)
+              : [];
 
             const createdVar = await tx.deviceVariation.create({
               data: {
                 deviceId: id,
-                type: v.type || 'Storage',
+                type: normalizeVariationType(v.type, v.name),
                 name: v.name,
                 productId: prodId,
                 price: parseFloat(v.price || updatedDevice.price),
@@ -367,31 +504,76 @@ export async function PUT(req: Request, props: { params: Promise<{ id: string }>
               });
             }
 
-            // If unique IDs are provided, create or link DeviceUnit records
+            // Re-link existing DeviceUnit records belonging to this variant and apply edited colors
+            const matchedUnits = existingDeviceUnits.filter(
+              (u) =>
+                (v.id && u.variationId === v.id) ||
+                (u.productId && u.productId.toUpperCase() === prodId.toUpperCase())
+            );
+
+            let colorCursor = 0;
+            for (const eu of matchedUnits) {
+              const shouldApplyColor =
+                colorList.length > 0 &&
+                eu.status === 'Available' &&
+                (targetBranch === 'all' || eu.branch.toLowerCase() === targetBranch.toLowerCase());
+
+              const nextNotes = shouldApplyColor
+                ? upsertColorInNotes(eu.notes, colorList[colorCursor % colorList.length]!)
+                : eu.notes;
+              if (shouldApplyColor) colorCursor++;
+
+              await tx.deviceUnit.update({
+                where: { id: eu.id },
+                data: {
+                  variationId: createdVar.id,
+                  productId: prodId,
+                  ...(nextNotes !== eu.notes ? { notes: nextNotes } : {})
+                }
+              });
+            }
+
+            // If unique IDs are provided and no physical units existed yet, create or link DeviceUnit records
             const rawUniqueIds: string[] = Array.isArray(v.uniqueIds)
               ? v.uniqueIds
               : (v.uniqueId ? [v.uniqueId] : []);
-            if (rawUniqueIds.length > 0) {
-              const targetBranch = (formData.get('branch') as string) || session?.branch || 'Tagoloan';
-              for (const uImei of rawUniqueIds) {
+            const availableMatchedInTarget = matchedUnits.filter(
+              (u) => u.status === 'Available' && (targetBranch === 'all' || u.branch.toLowerCase() === targetBranch.toLowerCase())
+            );
+
+            if (rawUniqueIds.length > 0 && availableMatchedInTarget.length === 0) {
+              const createBranch = targetBranch === 'all' ? 'Tagoloan' : targetBranch;
+              for (let uIdx = 0; uIdx < rawUniqueIds.length; uIdx++) {
+                const uImei = rawUniqueIds[uIdx];
                 if (!uImei || !uImei.trim()) continue;
                 const cleanImei = uImei.trim().toUpperCase();
+                const assignedColor = colorList.length > 0 ? colorList[uIdx % colorList.length]! : '';
                 const existingUnit = await tx.deviceUnit.findUnique({ where: { imei: cleanImei } });
                 if (!existingUnit) {
+                  const noteParts = [`UID:${cleanImei}`];
+                  if (assignedColor) noteParts.push(`Color:${assignedColor}`);
                   await tx.deviceUnit.create({
                     data: {
                       imei: cleanImei,
                       deviceId: id,
                       variationId: createdVar.id,
                       productId: prodId,
-                      branch: targetBranch,
+                      branch: createBranch,
+                      notes: noteParts.join('; '),
                       status: 'Available'
                     }
                   });
-                } else if (!existingUnit.variationId) {
+                } else {
+                  const nextNotes = assignedColor
+                    ? upsertColorInNotes(existingUnit.notes, assignedColor)
+                    : existingUnit.notes;
                   await tx.deviceUnit.update({
                     where: { id: existingUnit.id },
-                    data: { variationId: createdVar.id, productId: prodId }
+                    data: {
+                      variationId: createdVar.id,
+                      productId: prodId,
+                      ...(nextNotes !== existingUnit.notes ? { notes: nextNotes } : {})
+                    }
                   });
                 }
               }

@@ -1,13 +1,15 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { History, Search, CheckCircle2, Clock, Smartphone, RefreshCw, ChevronLeft, ChevronRight } from 'lucide-react';
+import { History, Search, CheckCircle2, Clock, Smartphone, RefreshCw, ChevronLeft, ChevronRight, Receipt } from 'lucide-react';
+import RepairServiceReceiptModal from '../../components/Repair/RepairServiceReceiptModal';
 
 export default function TechnicianHistory() {
   const [repairs, setRepairs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
+  const [selectedReceiptDevice, setSelectedReceiptDevice] = useState<any | null>(null);
   const ITEMS_PER_PAGE = 7;
 
   const fetchHistory = async () => {
@@ -144,7 +146,7 @@ export default function TechnicianHistory() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-4 self-end sm:self-center text-xs">
+                  <div className="flex items-center gap-3 self-end sm:self-center text-xs flex-wrap justify-end">
                     {item.repairCost && (
                       <span className="font-mono font-bold text-gray-900 bg-gray-50 px-2.5 py-1 rounded-lg border border-gray-200">
                         ₱{parseFloat(item.repairCost).toLocaleString()}
@@ -153,6 +155,15 @@ export default function TechnicianHistory() {
                     <span className="text-gray-400 text-[11px]">
                       {new Date(item.updatedAt || item.createdAt).toLocaleDateString()}
                     </span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedReceiptDevice(item)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 hover:bg-[#8b00cc] text-[#7e22ce] hover:text-white border border-purple-200 hover:border-[#8b00cc] font-bold text-xs transition-all cursor-pointer shadow-2xs active:scale-95"
+                      title="View Official Repair Service Receipt"
+                    >
+                      <Receipt size={14} />
+                      <span>View Receipt</span>
+                    </button>
                   </div>
                 </div>
               ))}
@@ -219,6 +230,13 @@ export default function TechnicianHistory() {
           )}
         </div>
       )}
+
+      {/* Official Digital Repair Service Receipt Modal */}
+      <RepairServiceReceiptModal
+        isOpen={!!selectedReceiptDevice}
+        onClose={() => setSelectedReceiptDevice(null)}
+        device={selectedReceiptDevice}
+      />
     </main>
   );
 }

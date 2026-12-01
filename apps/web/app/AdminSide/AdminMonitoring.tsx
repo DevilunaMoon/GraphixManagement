@@ -13,6 +13,7 @@ import MaterialBreakdownEditor, { MaterialItem, PaymentDetails } from '../../com
 import DeviceRepairIntakeSheetModal from '../../components/Repair/DeviceRepairIntakeSheetModal';
 import DiscardChangesModal from '../../components/Common/DiscardChangesModal';
 import RepairRequestReviewModal from '../../components/Repair/RepairRequestReviewModal';
+import RepairPriorityBanner from '../../components/Repair/RepairPriorityBanner';
 import CustomerDetailsModal from '../../components/Common/CustomerDetailsModal';
 import { useBranch } from '../../context/BranchContext';
 
@@ -1039,6 +1040,9 @@ export default function AdminMonitoring() {
           </div>
         </div>
 
+        {/* DSS Priority Review Banner */}
+        <RepairPriorityBanner branch={isSuperAdmin ? selectedBranch : undefined} />
+
         {/* Devices Table */}
         <div className="w-full">
           {isLoading ? (
@@ -1604,6 +1608,10 @@ export default function AdminMonitoring() {
                             handleCancelDevice();
                             return;
                           }
+                          if (val === 'Completed' && initialEditProgress === 'Diagnostic') {
+                            alert('Cannot skip directly to Completed: Please move and save this repair as "Repairing" first.');
+                            return;
+                          }
                           if ((val === 'Repairing' || val === 'Completed') && !isDiagnosticReadyForRepair && val !== initialEditProgress) {
                             alert('Cannot advance to ' + val + ': Please complete Step 1 (Describe the Problem), Step 2 (Suggested Repair), and Step 3 (Itemized Replacement Parts & Materials) first.');
                             return;
@@ -1622,10 +1630,10 @@ export default function AdminMonitoring() {
                         </option>
                         <option 
                           value="Completed" 
-                          disabled={!isDiagnosticReadyForRepair} 
+                          disabled={!isDiagnosticReadyForRepair || initialEditProgress === 'Diagnostic'} 
                           className="text-green-600 font-semibold"
                         >
-                          Completed {!isDiagnosticReadyForRepair ? '🔒 (Locked - Complete Steps 1, 2, 3 first)' : ''}
+                          Completed {initialEditProgress === 'Diagnostic' ? '🔒 (Move to Repairing first)' : (!isDiagnosticReadyForRepair ? '🔒 (Locked - Complete Steps 1, 2, 3 first)' : '')}
                         </option>
                         <option value="Cancelled" className="text-red-500 font-semibold">Cancelled</option>
                       </select>
@@ -1692,12 +1700,17 @@ export default function AdminMonitoring() {
                       {!isDiagnosticReadyForRepair ? (
                         <p className="text-[11px] text-amber-800 font-medium m-0 flex items-center gap-1.5 pt-0.5">
                           <AlertCircle size={13} className="shrink-0 text-amber-600" />
-                          <span>Fill in Step 1 (Describe Problem), Step 2 (Suggested Repair), and Step 3 (Itemized Parts) to automatically unlock &quot;Repairing&quot; and &quot;Completed&quot;.</span>
+                          <span>Fill in Step 1 (Describe Problem), Step 2 (Suggested Repair), and Step 3 (Itemized Parts) to unlock &quot;Repairing&quot;.</span>
+                        </p>
+                      ) : initialEditProgress === 'Diagnostic' ? (
+                        <p className="text-[11px] text-emerald-700 font-medium m-0 flex items-center gap-1.5 pt-0.5">
+                          <CheckCircle2 size={13} className="shrink-0 text-emerald-600" />
+                          <span>All 3 diagnostic steps completed! &quot;Repairing&quot; is unlocked. (&quot;Completed&quot; unlocks after saving in Repairing.)</span>
                         </p>
                       ) : (
                         <p className="text-[11px] text-emerald-700 font-medium m-0 flex items-center gap-1.5 pt-0.5">
                           <CheckCircle2 size={13} className="shrink-0 text-emerald-600" />
-                          <span>All 3 diagnostic steps completed! &quot;Repairing&quot; and &quot;Completed&quot; are unlocked.</span>
+                          <span>All 3 diagnostic steps completed! &quot;Completed&quot; is unlocked.</span>
                         </p>
                       )}
                     </div>
@@ -2287,14 +2300,26 @@ export default function AdminMonitoring() {
 
                   {/* Initial Progress */}
                   <div className="flex flex-col gap-1.5">
-                    <label className="font-semibold text-xs text-gray-700">Repair Progress</label>
+                    <label className="font-semibold text-xs text-gray-700 flex items-center justify-between">
+                      <span>Repair Progress</span>
+                      {!isAddDiagnosticReadyForRepair && (
+                        <span className="text-[10px] text-amber-700 font-bold bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 flex items-center gap-1">
+                          <Lock size={10} />
+                          Steps 1, 2, 3 Required for Repairing
+                        </span>
+                      )}
+                    </label>
                     <div className="relative">
                       <select 
                         value={addProgress}
                         onChange={(e) => {
                           const val = e.target.value;
-                          if ((val === 'Repairing' || val === 'Completed') && !isAddDiagnosticReadyForRepair) {
-                            alert("⚠️ Diagnostic Prerequisite Required:\n\nPlease complete:\n• Step 1: Describe the Problem\n• Step 2: Suggested Repair\n• Step 3: Itemized Replacement Parts & Materials\n\nbefore setting status to Repairing or Completed.");
+                          if (val === 'Completed') {
+                            alert('Cannot create a new repair directly as Completed: Please start in Diagnostic or Repairing first.');
+                            return;
+                          }
+                          if (val === 'Repairing' && !isAddDiagnosticReadyForRepair) {
+                            alert("⚠️ Diagnostic Prerequisite Required:\n\nPlease complete:\n• Step 1: Describe the Problem\n• Step 2: Suggested Repair\n• Step 3: Itemized Replacement Parts & Materials\n\nbefore setting status to Repairing.");
                             return;
                           }
                           setAddProgress(val);
@@ -2311,10 +2336,10 @@ export default function AdminMonitoring() {
                         </option>
                         <option 
                           value="Completed" 
-                          disabled={!isAddDiagnosticReadyForRepair}
+                          disabled={true}
                           className="text-green-600 font-semibold"
                         >
-                          Completed {!isAddDiagnosticReadyForRepair ? '🔒 (Locked)' : ''}
+                          Completed 🔒 (Save as Repairing first)
                         </option>
                       </select>
                       <div className="absolute inset-y-0 right-4 flex items-center pointer-events-none">

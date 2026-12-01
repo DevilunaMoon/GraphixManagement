@@ -10,7 +10,7 @@ import {
   Camera, ChevronLeft, ChevronRight,
   ShieldCheck, Smartphone, CheckCircle2, Clock
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 
 interface FacebookBranch {
   id: string;
@@ -46,6 +46,56 @@ const INITIAL_BRANCHES: FacebookBranch[] = [
 
 export default function HomePage() {
   const router = useRouter();
+  const prefersReducedMotion = useReducedMotion();
+
+  const heroContainerVariants = {
+    hidden: {},
+    visible: {
+      transition: {
+        staggerChildren: prefersReducedMotion ? 0 : 0.16,
+        delayChildren: prefersReducedMotion ? 0 : 0.1,
+      },
+    },
+  };
+
+  const heroItemVariants = {
+    hidden: prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 24 },
+    visible: {
+      opacity: 1,
+      y: 0,
+      transition: {
+        duration: prefersReducedMotion ? 0 : 0.8,
+        ease: [0.22, 1, 0.36, 1] as const,
+      },
+    },
+  };
+
+  const heroHighlightsContainerVariants = {
+    hidden: prefersReducedMotion ? { opacity: 1 } : { opacity: 0 },
+    visible: {
+      opacity: 1,
+      transition: {
+        duration: prefersReducedMotion ? 0 : 0.6,
+        staggerChildren: prefersReducedMotion ? 0 : 0.09,
+        delayChildren: prefersReducedMotion ? 0 : 0.05,
+      },
+    },
+  };
+
+  const heroHighlightItemVariants = {
+    hidden: prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 },
+    visible: {
+      opacity: 1,
+      y: 0,
+      transition: {
+        duration: prefersReducedMotion ? 0 : 0.6,
+        ease: [0.22, 1, 0.36, 1] as const,
+      },
+    },
+  };
+
+  const smoothEase = [0.22, 1, 0.36, 1] as const;
+  const scrollViewport = { once: true, amount: 0.15 } as const;
   const [isScrolled, setIsScrolled] = useState(false);
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -458,26 +508,43 @@ export default function HomePage() {
         <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-[#8b00cc] rounded-full mix-blend-screen opacity-25 blur-3xl pointer-events-none z-0 animate-pulse" />
         <div className="absolute top-1/3 right-1/4 w-96 h-96 bg-[#bd00ff] rounded-full mix-blend-screen opacity-20 blur-3xl pointer-events-none z-0" />
 
-        <div className="max-w-5xl mx-auto flex flex-col items-center text-center gap-6 relative z-10">
+        <motion.div
+          variants={heroContainerVariants}
+          initial="hidden"
+          animate="visible"
+          className="max-w-5xl mx-auto flex flex-col items-center text-center gap-6 relative z-10"
+        >
           {/* Top Pill Badge */}
-          <div className="inline-flex items-center gap-2.5 px-4 py-2 bg-white/10 backdrop-blur-md rounded-full font-bold text-xs sm:text-sm border border-white/20 text-[#e9c4ff] shadow-lg">
+          <motion.div
+            variants={heroItemVariants}
+            className="inline-flex items-center gap-2.5 px-4 py-2 bg-white/10 backdrop-blur-md rounded-full font-bold text-xs sm:text-sm border border-white/20 text-[#e9c4ff] shadow-lg"
+          >
             <span className="w-2 h-2 rounded-full bg-[#bd00ff] animate-ping" />
             <Sparkles size={15} className="text-[#bd00ff]" />
             <span>Next-Gen Electronics & Service Portal</span>
-          </div>
+          </motion.div>
 
           {/* Hero Main Heading */}
-          <h1 className="text-4xl sm:text-6xl md:text-7xl font-black text-white leading-[1.1] tracking-tight max-w-4xl drop-shadow-[0_4px_16px_rgba(0,0,0,0.6)]">
+          <motion.h1
+            variants={heroItemVariants}
+            className="text-4xl sm:text-6xl md:text-7xl font-black text-white leading-[1.1] tracking-tight max-w-4xl drop-shadow-[0_4px_16px_rgba(0,0,0,0.6)]"
+          >
             Control your tech with <span className="bg-gradient-to-r from-[#bd00ff] via-[#e0aaff] to-white bg-clip-text text-transparent">clarity & precision.</span>
-          </h1>
+          </motion.h1>
 
           {/* Hero Supporting Paragraph */}
-          <p className="text-base sm:text-xl text-purple-100/90 max-w-2xl font-normal leading-relaxed drop-shadow-sm">
+          <motion.p
+            variants={heroItemVariants}
+            className="text-base sm:text-xl text-purple-100/90 max-w-2xl font-normal leading-relaxed drop-shadow-sm"
+          >
             Graphix provides a seamless, transparent platform to track repairs in real-time, explore premium smartphones, and manage device services across Tagoloan, Villanueva, and Jasaan.
-          </p>
+          </motion.p>
 
           {/* Hero Action Buttons */}
-          <div className="flex flex-col sm:flex-row items-center gap-3.5 mt-4 w-full sm:w-auto">
+          <motion.div
+            variants={heroItemVariants}
+            className="flex flex-col sm:flex-row items-center gap-3.5 mt-4 w-full sm:w-auto"
+          >
             <button
               onClick={() => router.push('/login')}
               className="bg-gradient-to-r from-[#8b00cc] to-[#bd00ff] hover:from-[#7a00b3] hover:to-[#a900e6] text-white px-9 py-4 rounded-2xl font-bold text-base sm:text-lg hover:shadow-[0_10px_25px_rgba(139,0,204,0.45)] hover:-translate-y-0.5 active:translate-y-0 transition-all flex items-center justify-center gap-3 shadow-lg shadow-purple-500/25 w-full sm:w-auto cursor-pointer border-none"
@@ -493,31 +560,44 @@ export default function HomePage() {
               <ShoppingBag size={18} className="text-[#e0aaff]" />
               <span>Explore Products</span>
             </a>
-          </div>
+          </motion.div>
 
           {/* Feature highlights bar */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-8 pt-8 border-t border-white/10 w-full max-w-3xl">
+          <motion.div
+            variants={heroHighlightsContainerVariants}
+            className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-8 pt-8 border-t border-white/10 w-full max-w-3xl"
+          >
             {[
               { icon: ShieldCheck, label: "Official Warranty" },
               { icon: Smartphone, label: "Top Brand Devices" },
               { icon: Clock, label: "Live Repair Status" },
               { icon: CheckCircle2, label: "3 Store Locations" }
             ].map((item, i) => (
-              <div key={i} className="flex items-center justify-center gap-2 text-xs font-semibold text-purple-200/90">
+              <motion.div
+                key={i}
+                variants={heroHighlightItemVariants}
+                className="flex items-center justify-center gap-2 text-xs font-semibold text-purple-200/90"
+              >
                 <item.icon size={16} className="text-[#bd00ff] shrink-0" />
                 <span>{item.label}</span>
-              </div>
+              </motion.div>
             ))}
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       </section>
 
       {/* Storefront / Best Sellers Section */}
-      <section id="storefront" className="scroll-mt-24 px-5 sm:px-8 py-20 bg-[#fafafc] border-b border-gray-100">
+      <section id="storefront" className="scroll-mt-24 px-5 sm:px-8 py-20 bg-[#fafafc] border-b border-gray-100 overflow-x-hidden">
         <div className="max-w-7xl mx-auto flex flex-col gap-10">
           {/* Section Header with Branch Tabs */}
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-            <div className="max-w-2xl">
+            <motion.div
+              initial={prefersReducedMotion ? { opacity: 1, x: 0 } : { opacity: 0, x: -32 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={scrollViewport}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.7, ease: smoothEase }}
+              className="max-w-2xl"
+            >
               <div className="inline-flex items-center gap-2 px-3 py-1 bg-purple-100/80 text-[#8b00cc] rounded-lg text-xs font-black uppercase tracking-wider mb-2.5">
                 <ShoppingBag size={14} /> Storefront Showcase
               </div>
@@ -527,10 +607,16 @@ export default function HomePage() {
               <p className="text-sm sm:text-base text-gray-500 font-medium m-0 mt-2">
                 Explore top-selling smartphones and verified customer favorites across Graphix branch inventories.
               </p>
-            </div>
+            </motion.div>
 
             {/* Branch Filter Tabs - Horizontal Smooth-Scroll Capsule Track */}
-            <div className="w-full lg:w-auto relative">
+            <motion.div
+              initial={prefersReducedMotion ? { opacity: 1, x: 0 } : { opacity: 0, x: 32 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={scrollViewport}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.7, ease: smoothEase }}
+              className="w-full lg:w-auto relative"
+            >
               <div 
                 className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1.5 px-0.5 -mx-1 sm:mx-0 scroll-smooth snap-x touch-pan-x"
                 role="tablist"
@@ -566,7 +652,7 @@ export default function HomePage() {
                   );
                 })}
               </div>
-            </div>
+            </motion.div>
           </div>
 
           {/* Product Grid */}
@@ -576,9 +662,17 @@ export default function HomePage() {
                 <div className="w-12 h-12 border-4 border-purple-100 border-t-[#8b00cc] rounded-full animate-spin" />
                 <span className="text-xs font-bold text-gray-400">Loading catalog...</span>
               </div>
-            ) : products.length > 0 ? products.map((product) => (
-              <div
+            ) : products.length > 0 ? products.map((product, prodIdx) => (
+              <motion.div
                 key={product.id}
+                initial={prefersReducedMotion ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: 22, scale: 0.95 }}
+                whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                viewport={{ once: true, amount: 0.1 }}
+                transition={{
+                  duration: prefersReducedMotion ? 0 : 0.55,
+                  delay: prefersReducedMotion ? 0 : Math.min(prodIdx * 0.06, 0.36),
+                  ease: smoothEase,
+                }}
                 onClick={() => router.push('/login')}
                 className="bg-white rounded-2xl p-3 sm:p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)] hover:shadow-[0_12px_30px_rgba(139,0,204,0.12)] hover:-translate-y-1.5 transition-all duration-300 cursor-pointer flex flex-col justify-between border border-gray-100 group relative"
               >
@@ -649,7 +743,7 @@ export default function HomePage() {
                     <ShoppingBag size={16} />
                   </button>
                 </div>
-              </div>
+              </motion.div>
             )) : (
               <div className="col-span-2 sm:col-span-3 md:col-span-4 lg:col-span-5 flex flex-col items-center justify-center py-20 text-gray-500 bg-white rounded-3xl border border-dashed border-purple-200 p-8">
                 <div className="w-16 h-16 rounded-2xl bg-purple-50 flex items-center justify-center text-[#8b00cc] mb-4">
@@ -680,7 +774,13 @@ export default function HomePage() {
 
         <div className="max-w-7xl mx-auto px-5 sm:px-8 flex flex-col gap-16 relative z-10">
           {/* Section Header */}
-          <div className="flex flex-col gap-3 text-center max-w-3xl mx-auto">
+          <motion.div
+            initial={prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: -20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={scrollViewport}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.7, ease: smoothEase }}
+            className="flex flex-col gap-3 text-center max-w-3xl mx-auto"
+          >
             <div className="inline-flex w-max mx-auto items-center gap-2 px-3.5 py-1.5 bg-purple-500/15 rounded-full font-bold text-xs text-[#e0b0ff] border border-purple-400/20 uppercase tracking-wider">
               <Building2 size={14} /> Store Locations & Documentation
             </div>
@@ -690,7 +790,7 @@ export default function HomePage() {
             <p className="text-sm sm:text-base text-purple-200/80 leading-relaxed font-normal m-0">
               Visit our authorized branch locations across Northern Mindanao. Click any branch card to inspect verified store facilities and photo documentation.
             </p>
-          </div>
+          </motion.div>
 
           {/* Exactly 3 Branch Cards: Tagoloan, Villanueva, Jasaan */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
@@ -698,14 +798,29 @@ export default function HomePage() {
               { name: 'Tagoloan', title: 'Tagoloan Branch', desc: 'Main Tech Center & Storefront' },
               { name: 'Villanueva', title: 'Villanueva Branch', desc: 'Authorized Service & Sales Hub' },
               { name: 'Jasaan', title: 'Jasaan Branch', desc: 'Express Repair & Device Depot' }
-            ].map((branch) => {
+            ].map((branch, branchIdx) => {
               const latestPhoto = latestBranchPhotos[branch.name];
               const branchPhotosList = branchPhotosMap[branch.name] || [];
               const photosCount = branchPhotosList.length || (latestPhoto ? 1 : 0);
+              const branchInitial = prefersReducedMotion
+                ? { opacity: 1, x: 0, y: 0 }
+                : branchIdx === 0
+                  ? { opacity: 0, x: -36, y: 0 }
+                  : branchIdx === 1
+                    ? { opacity: 0, x: 0, y: 36 }
+                    : { opacity: 0, x: 36, y: 0 };
 
               return (
-                <div
+                <motion.div
                   key={branch.name}
+                  initial={branchInitial}
+                  whileInView={{ opacity: 1, x: 0, y: 0 }}
+                  viewport={scrollViewport}
+                  transition={{
+                    duration: prefersReducedMotion ? 0 : 0.75,
+                    delay: prefersReducedMotion ? 0 : branchIdx * 0.1,
+                    ease: smoothEase,
+                  }}
                   onClick={() => {
                     setActiveBranchModal(branch.name);
                     setModalPhotoIndex(0);
@@ -760,7 +875,7 @@ export default function HomePage() {
                       View Photos <ArrowRight size={14} />
                     </span>
                   </div>
-                </div>
+                </motion.div>
               );
             })}
           </div>
@@ -769,23 +884,42 @@ export default function HomePage() {
           {facebookBranches.length > 0 && (
             <div className="pt-12 border-t border-purple-900/30 flex flex-col gap-8">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
+                <motion.div
+                  initial={prefersReducedMotion ? { opacity: 1, x: 0 } : { opacity: 0, x: -28 }}
+                  whileInView={{ opacity: 1, x: 0 }}
+                  viewport={scrollViewport}
+                  transition={{ duration: prefersReducedMotion ? 0 : 0.7, ease: smoothEase }}
+                >
                   <div className="inline-flex items-center gap-2 px-3 py-1 bg-blue-500/15 text-blue-400 rounded-lg text-xs font-bold uppercase tracking-wider mb-2">
                     <Facebook size={14} /> Social Channels
                   </div>
                   <h3 className="text-2xl sm:text-3xl md:text-4xl font-black text-white tracking-tight m-0">
                     Official Facebook Pages
                   </h3>
-                </div>
-                <p className="text-xs sm:text-sm text-purple-200/70 max-w-md m-0 font-medium">
+                </motion.div>
+                <motion.p
+                  initial={prefersReducedMotion ? { opacity: 1, x: 0 } : { opacity: 0, x: 28 }}
+                  whileInView={{ opacity: 1, x: 0 }}
+                  viewport={scrollViewport}
+                  transition={{ duration: prefersReducedMotion ? 0 : 0.7, ease: smoothEase }}
+                  className="text-xs sm:text-sm text-purple-200/70 max-w-md m-0 font-medium"
+                >
                   Connect with our store branches directly on Facebook for service updates, real-time inquiries, and community announcements.
-                </p>
+                </motion.p>
               </div>
 
               <div className={`grid grid-cols-1 ${facebookBranches.length > 1 ? 'sm:grid-cols-2 lg:grid-cols-3' : 'sm:grid-cols-1 max-w-md'} gap-6`}>
-                {facebookBranches.map((branch) => (
-                  <div
+                {facebookBranches.map((branch, fbIdx) => (
+                  <motion.div
                     key={branch.id}
+                    initial={prefersReducedMotion ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: 24, scale: 0.96 }}
+                    whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                    viewport={scrollViewport}
+                    transition={{
+                      duration: prefersReducedMotion ? 0 : 0.65,
+                      delay: prefersReducedMotion ? 0 : fbIdx * 0.1,
+                      ease: smoothEase,
+                    }}
                     className="bg-white/5 border border-purple-500/20 rounded-2xl overflow-hidden shadow-xl hover:border-blue-500/60 transition-all duration-300 group flex flex-col"
                   >
                     <a
@@ -828,7 +962,7 @@ export default function HomePage() {
                         Visit Page <ExternalLink size={12} />
                       </a>
                     </div>
-                  </div>
+                  </motion.div>
                 ))}
               </div>
             </div>
@@ -837,9 +971,15 @@ export default function HomePage() {
       </section>
 
       {/* Services / Feature Section */}
-      <section id="features" className="scroll-mt-24 py-24 bg-white">
+      <section id="features" className="scroll-mt-24 py-24 bg-white overflow-x-hidden">
         <div className="max-w-7xl mx-auto px-5 sm:px-8">
-          <div className="text-center mb-16 max-w-3xl mx-auto">
+          <motion.div
+            initial={prefersReducedMotion ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.95 }}
+            whileInView={{ opacity: 1, scale: 1 }}
+            viewport={scrollViewport}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.7, ease: smoothEase }}
+            className="text-center mb-16 max-w-3xl mx-auto"
+          >
             <div className="inline-flex items-center gap-2 px-3 py-1 bg-purple-100 text-[#8b00cc] rounded-lg text-xs font-black uppercase tracking-wider mb-3">
               <Sparkles size={14} /> Comprehensive Platform
             </div>
@@ -849,12 +989,24 @@ export default function HomePage() {
             <p className="text-base sm:text-lg text-gray-600 font-normal leading-relaxed">
               Shop devices, request repairs, track your orders, and stay connected with your local Graphix branch through one convenient platform.
             </p>
-          </div>
+          </motion.div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {features.map((feature, idx) => (
-              <div
+              <motion.div
                 key={idx}
+                initial={
+                  prefersReducedMotion
+                    ? { opacity: 1, x: 0, y: 0 }
+                    : { opacity: 0, x: idx % 2 === 0 ? -20 : 20, y: 24 }
+                }
+                whileInView={{ opacity: 1, x: 0, y: 0 }}
+                viewport={scrollViewport}
+                transition={{
+                  duration: prefersReducedMotion ? 0 : 0.65,
+                  delay: prefersReducedMotion ? 0 : idx * 0.1,
+                  ease: smoothEase,
+                }}
                 className="bg-[#fafafc] hover:bg-white p-7 rounded-3xl border border-gray-200/80 hover:border-purple-300 hover:shadow-[0_12px_30px_rgba(139,0,204,0.1)] transition-all duration-300 flex flex-col justify-between group"
               >
                 <div>
@@ -873,7 +1025,7 @@ export default function HomePage() {
                     {feature.description}
                   </p>
                 </div>
-              </div>
+              </motion.div>
             ))}
           </div>
         </div>
@@ -881,7 +1033,13 @@ export default function HomePage() {
 
       {/* Grand CTA Banner */}
       <section className="py-20 px-5 sm:px-8 bg-[#fafafc]">
-        <div className="max-w-5xl mx-auto bg-gradient-to-r from-[#8b00cc] via-[#9d00e6] to-[#bd00ff] rounded-3xl p-8 sm:p-14 text-center shadow-[0_20px_50px_rgba(139,0,204,0.3)] relative overflow-hidden">
+        <motion.div
+          initial={prefersReducedMotion ? { opacity: 1, scale: 1, y: 0 } : { opacity: 0, scale: 0.93, y: 24 }}
+          whileInView={{ opacity: 1, scale: 1, y: 0 }}
+          viewport={scrollViewport}
+          transition={{ duration: prefersReducedMotion ? 0 : 0.75, ease: smoothEase }}
+          className="max-w-5xl mx-auto bg-gradient-to-r from-[#8b00cc] via-[#9d00e6] to-[#bd00ff] rounded-3xl p-8 sm:p-14 text-center shadow-[0_20px_50px_rgba(139,0,204,0.3)] relative overflow-hidden"
+        >
           <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 bg-white/10 rounded-full blur-2xl pointer-events-none" />
           <div className="relative z-10">
             <h2 className="text-3xl sm:text-4xl md:text-5xl font-black text-white mb-4 tracking-tight">
@@ -898,11 +1056,17 @@ export default function HomePage() {
               <ArrowRight size={20} />
             </button>
           </div>
-        </div>
+        </motion.div>
       </section>
 
       {/* Modernized Footer */}
       <footer className="bg-white pt-16 pb-8 px-5 sm:px-8 text-gray-500 border-t border-gray-200">
+        <motion.div
+          initial={prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={scrollViewport}
+          transition={{ duration: prefersReducedMotion ? 0 : 0.65, ease: smoothEase }}
+        >
         <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-10 mb-12 border-b border-gray-100 pb-12">
           {/* Col 1 & 2: Branding */}
           <div className="col-span-1 md:col-span-2 flex flex-col gap-4">
@@ -944,6 +1108,7 @@ export default function HomePage() {
             <span>Tagoloan • Villanueva • Jasaan</span>
           </div>
         </div>
+        </motion.div>
       </footer>
 
       {/* Branch Photo Showcase Modal */}
