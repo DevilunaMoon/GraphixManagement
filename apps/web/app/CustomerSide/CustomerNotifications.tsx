@@ -234,6 +234,7 @@ export default function CustomerNotifications() {
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
   const [isMarking, setIsMarking] = useState(false);
   const [selectedNotification, setSelectedNotification] = useState<Notification | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
@@ -305,7 +306,8 @@ export default function CustomerNotifications() {
       const data = await res.json();
       if (data && Array.isArray(data.notifications)) {
         setNotifications(data.notifications);
-        setTotalPages(data.totalPages || 1);
+        setTotalPages(Math.max(1, data.totalPages || 1));
+        setTotalCount(data.totalCount ?? data.notifications.length);
         window.dispatchEvent(new Event('notificationsUpdated'));
       }
     } catch (error) {
@@ -515,42 +517,46 @@ export default function CustomerNotifications() {
             )}
           </div>
 
-          {/* Pagination */}
-          {!loading && totalPages > 1 && (
-            <div className="flex justify-center items-center mt-8 gap-2">
-              <button 
-                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
-                className="w-9 h-9 flex justify-center items-center rounded-xl border border-purple-100 bg-white text-gray-600 cursor-pointer disabled:opacity-40 hover:text-[#8b00cc] hover:border-purple-200 transition-colors shadow-xs"
-                aria-label="Previous page"
-              >
-                <ChevronLeft size={18} />
-              </button>
-              
-              <div className="flex gap-1.5">
-                {Array.from({ length: totalPages }).map((_, i) => (
-                  <button
-                    key={i}
-                    onClick={() => setCurrentPage(i + 1)}
-                    className={`w-9 h-9 flex justify-center items-center rounded-xl font-bold text-xs sm:text-sm transition-all cursor-pointer border ${
-                      currentPage === i + 1 
-                        ? 'bg-gradient-to-r from-[#8b00cc] to-[#bd00ff] text-white border-transparent shadow-sm' 
-                        : 'bg-white text-gray-700 border-purple-100 hover:border-purple-300'
-                    }`}
-                  >
-                    {i + 1}
-                  </button>
-                ))}
-              </div>
+          {/* Pagination (10 notifications per page — consistent Back / Next bar) */}
+          {!loading && totalCount > 0 && (
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-8 pt-5 border-t border-purple-100">
+              <span className="text-xs font-semibold text-gray-500">
+                Showing {(currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, totalCount)} of {totalCount} notifications
+              </span>
 
-              <button 
-                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                disabled={currentPage === totalPages}
-                className="w-9 h-9 flex justify-center items-center rounded-xl border border-purple-100 bg-white text-gray-600 cursor-pointer disabled:opacity-40 hover:text-[#8b00cc] hover:border-purple-200 transition-colors shadow-xs"
-                aria-label="Next page"
-              >
-                <ChevronRight size={18} />
-              </button>
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCurrentPage(p => Math.max(1, p - 1));
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  disabled={currentPage === 1}
+                  className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-purple-100 bg-white text-gray-700 font-bold text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:bg-purple-50 hover:text-[#8b00cc] hover:border-purple-200 transition-colors shadow-2xs"
+                  aria-label="Previous page"
+                >
+                  <ChevronLeft size={15} strokeWidth={2.5} />
+                  <span>Back</span>
+                </button>
+
+                <div className="px-3.5 py-2 rounded-xl bg-purple-50 text-purple-900 font-bold text-xs border border-purple-100 whitespace-nowrap">
+                  Page {currentPage} of {totalPages}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCurrentPage(p => Math.min(totalPages, p + 1));
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  disabled={currentPage >= totalPages}
+                  className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-purple-100 bg-white text-gray-700 font-bold text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:bg-purple-50 hover:text-[#8b00cc] hover:border-purple-200 transition-colors shadow-2xs"
+                  aria-label="Next page"
+                >
+                  <span>Next</span>
+                  <ChevronRight size={15} strokeWidth={2.5} />
+                </button>
+              </div>
             </div>
           )}
 

@@ -97,7 +97,8 @@ export default function CashierVerifyPickupModal({
   const activeBranch = branch || userBranch || 'Tagoloan';
   const [selectedDate, setSelectedDate] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState(initialQuery);
-  const [filterTab, setFilterTab] = useState<'all' | 'gcash' | 'cash'>('all');
+  const [filterTab, setFilterTab] = useState<'all' | 'gcash' | 'cash' | 'completed'>('all');
+  const [completedPaymentFilter, setCompletedPaymentFilter] = useState<'all' | 'gcash' | 'cash'>('all');
   const [reservations, setReservations] = useState<PickupReservation[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 3;
@@ -301,15 +302,38 @@ export default function CashierVerifyPickupModal({
   yesterdayObj.setDate(yesterdayObj.getDate() - 1);
   const yesterdayStr = yesterdayObj.toLocaleDateString('en-CA');
 
-  // Tab & Date filtering
+  // Helpers to classify payment method & completion status
+  const isCompletedOrVerified = (r: PickupReservation) =>
+    r.status === 'Completed' || r.status === 'Paid';
+
+  const isGcashOrder = (r: PickupReservation) =>
+    r.paymentType?.toLowerCase().includes('gcash') ||
+    Boolean(r.receiptUrl) ||
+    r.status === 'For Verification';
+
+  const isCashOrder = (r: PickupReservation) => !isGcashOrder(r);
+
+  const pendingReservations = reservations.filter(
+    (r) => !isCompletedOrVerified(r) && r.status !== 'Rejected'
+  );
+  const completedReservations = reservations.filter((r) => isCompletedOrVerified(r));
+
+  const gcashPendingCount = pendingReservations.filter((r) => isGcashOrder(r)).length;
+  const cashPendingCount = pendingReservations.filter((r) => isCashOrder(r)).length;
+  const completedGcashCount = completedReservations.filter((r) => isGcashOrder(r)).length;
+  const completedCashCount = completedReservations.filter((r) => isCashOrder(r)).length;
+
+  // Tab, Payment & Date filtering
   const filteredReservations = reservations.filter(r => {
-    if (filterTab === 'gcash') {
-      const isGcash = r.paymentType?.toLowerCase().includes('gcash') || Boolean(r.receiptUrl) || r.status === 'For Verification';
-      if (!isGcash) return false;
-    }
-    if (filterTab === 'cash') {
-      const isCash = r.paymentType?.toLowerCase().includes('cash') && !r.receiptUrl && r.status !== 'For Verification';
-      if (!isCash) return false;
+    if (filterTab === 'completed') {
+      if (!isCompletedOrVerified(r)) return false;
+      if (completedPaymentFilter === 'gcash' && !isGcashOrder(r)) return false;
+      if (completedPaymentFilter === 'cash' && !isCashOrder(r)) return false;
+    } else {
+      // Pending tabs exclude Completed / Paid orders (moved to Completed / Verified tab)
+      if (isCompletedOrVerified(r)) return false;
+      if (filterTab === 'gcash' && !isGcashOrder(r)) return false;
+      if (filterTab === 'cash' && !isCashOrder(r)) return false;
     }
     if (selectedDate && r.createdAt) {
       const itemDate = new Date(r.createdAt).toLocaleDateString('en-CA');
@@ -317,10 +341,6 @@ export default function CashierVerifyPickupModal({
     }
     return true;
   });
-
-  const gcashPendingCount = reservations.filter(r => 
-    (r.paymentType?.toLowerCase().includes('gcash') || Boolean(r.receiptUrl) || r.status === 'For Verification') && r.status !== 'Paid' && r.status !== 'Rejected' && r.status !== 'Completed'
-  ).length;
 
   const totalPages = Math.max(1, Math.ceil(filteredReservations.length / itemsPerPage));
   const safeCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
@@ -378,7 +398,7 @@ export default function CashierVerifyPickupModal({
                   : 'bg-white text-gray-700 border-gray-200 hover:bg-purple-50'
               }`}
             >
-              All Reservations ({reservations.length})
+              All Reservations ({pendingReservations.length})
             </button>
             <button
               type="button"
@@ -399,15 +419,72 @@ export default function CashierVerifyPickupModal({
             <button
               type="button"
               onClick={() => { setFilterTab('cash'); setCurrentPage(1); }}
-              className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all border cursor-pointer shrink-0 whitespace-nowrap ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all border cursor-pointer flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
                 filterTab === 'cash'
                   ? 'bg-purple-900 text-white border-purple-900 shadow-xs'
                   : 'bg-white text-gray-700 border-gray-200 hover:bg-purple-50'
               }`}
             >
-              Cash on Pickup
+              <span>Cash on Pickup</span>
+              {cashPendingCount > 0 && (
+                <span className="px-1.5 py-0.2 bg-rose-500 text-white text-[10px] rounded-full font-black">
+                  {cashPendingCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => { setFilterTab('completed'); setCurrentPage(1); }}
+              className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all border cursor-pointer flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
+                filterTab === 'completed'
+                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                  : 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50'
+              }`}
+            >
+              <CheckCircle2 size={13} className="shrink-0" />
+              <span>Completed / Verified ({completedReservations.length})</span>
             </button>
           </div>
+
+          {/* Payment Method Filter inside Completed / Verified Tab */}
+          {filterTab === 'completed' && (
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap bg-emerald-50/70 border border-emerald-200/80 rounded-xl px-2.5 py-2">
+              <span className="text-[11px] font-bold text-emerald-900 mr-1">Payment:</span>
+              <button
+                type="button"
+                onClick={() => { setCompletedPaymentFilter('all'); setCurrentPage(1); }}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border cursor-pointer ${
+                  completedPaymentFilter === 'all'
+                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                    : 'bg-white text-gray-700 border-emerald-200 hover:bg-emerald-100/60'
+                }`}
+              >
+                All ({completedReservations.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => { setCompletedPaymentFilter('gcash'); setCurrentPage(1); }}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border cursor-pointer ${
+                  completedPaymentFilter === 'gcash'
+                    ? 'bg-[#005ce6] text-white border-[#005ce6] shadow-xs'
+                    : 'bg-white text-[#005ce6] border-blue-200 hover:bg-blue-50'
+                }`}
+              >
+                GCash ({completedGcashCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => { setCompletedPaymentFilter('cash'); setCurrentPage(1); }}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border cursor-pointer ${
+                  completedPaymentFilter === 'cash'
+                    ? 'bg-purple-900 text-white border-purple-900 shadow-xs'
+                    : 'bg-white text-purple-900 border-purple-200 hover:bg-purple-50'
+                }`}
+              >
+                Cash ({completedCashCount})
+              </button>
+            </div>
+          )}
 
           {/* Search Bar Input */}
           <div className="flex gap-2 items-center">

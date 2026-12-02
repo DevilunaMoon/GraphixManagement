@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight, Clock, Flame, Percent } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import CountdownTimer from '../../components/Common/CountdownTimer';
+import CustomDropdown from '../../components/ui/CustomDropdown';
 
 import { Suspense } from 'react';
 
@@ -222,46 +223,44 @@ function CustomerProductsContent() {
             {/* Price Sort Filter */}
             <div className="flex items-center gap-2 flex-1 sm:flex-initial justify-between sm:justify-start">
               <span className="text-gray-500 font-bold text-xs uppercase tracking-wider whitespace-nowrap">Filter:</span>
-              <div className="relative w-full sm:w-auto">
-                <select 
-                  value={sortOrder}
-                  onChange={(e) => setSortOrder(e.target.value)}
-                  className="w-full sm:w-auto appearance-none pl-3.5 pr-8 py-2 rounded-xl border border-purple-100 bg-white text-gray-800 font-semibold text-xs sm:text-sm outline-none focus:border-[#bd00ff] focus:ring-2 focus:ring-[#bd00ff]/20 transition-all cursor-pointer shadow-sm"
-                >
-                  <option value="default">Featured</option>
-                  <option value="discounted">Discounted (Sale)</option>
-                  <option value="under-2k">Less Than ₱2,000</option>
-                  <option value="pre-owned">Pre-Owned</option>
-                  <option value="price-desc">Price: Highest to Lowest</option>
-                  <option value="price-asc">Price: Lowest to Highest</option>
-                </select>
-                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5 text-gray-400">
-                  <ChevronRight size={14} className="rotate-90" />
-                </div>
-              </div>
+              <CustomDropdown
+                value={sortOrder}
+                onChange={setSortOrder}
+                size="sm"
+                className="w-full sm:w-auto min-w-[165px]"
+                buttonClassName="!h-[38px] !rounded-xl !border !border-purple-100 hover:!border-[#bd00ff] !bg-white !shadow-sm !px-3.5 text-xs sm:text-sm font-semibold text-gray-800"
+                menuClassName="min-w-[205px]"
+                options={[
+                  { value: 'default', label: 'Featured' },
+                  { value: 'discounted', label: 'Discounted (Sale)' },
+                  { value: 'under-2k', label: 'Less Than ₱2,000' },
+                  { value: 'pre-owned', label: 'Pre-Owned' },
+                  { value: 'price-desc', label: 'Price: Highest to Lowest' },
+                  { value: 'price-asc', label: 'Price: Lowest to Highest' },
+                ]}
+              />
             </div>
 
             {/* Device Type Filter */}
             <div className="flex items-center gap-2 flex-1 sm:flex-initial justify-between sm:justify-start">
               <span className="text-gray-500 font-bold text-xs uppercase tracking-wider whitespace-nowrap">Type:</span>
-              <div className="relative w-full sm:w-auto">
-                <select 
-                  value={deviceTypeFilter}
-                  onChange={(e) => setDeviceTypeFilter(e.target.value)}
-                  className="w-full sm:w-auto appearance-none pl-3.5 pr-8 py-2 rounded-xl border border-purple-100 bg-white text-gray-800 font-semibold text-xs sm:text-sm outline-none focus:border-[#bd00ff] focus:ring-2 focus:ring-[#bd00ff]/20 transition-all cursor-pointer shadow-sm"
-                >
-                  <option value="all">All Devices</option>
-                  <option value="smartphone">Smartphone</option>
-                  <option value="laptop">Laptop</option>
-                  <option value="ipad">iPad/Tablet</option>
-                  <option value="tv">TV</option>
-                  <option value="speaker">Speaker</option>
-                  <option value="phone accessories">Phone Accessories</option>
-                </select>
-                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5 text-gray-400">
-                  <ChevronRight size={14} className="rotate-90" />
-                </div>
-              </div>
+              <CustomDropdown
+                value={deviceTypeFilter}
+                onChange={setDeviceTypeFilter}
+                size="sm"
+                className="w-full sm:w-auto min-w-[145px]"
+                buttonClassName="!h-[38px] !rounded-xl !border !border-purple-100 hover:!border-[#bd00ff] !bg-white !shadow-sm !px-3.5 text-xs sm:text-sm font-semibold text-gray-800"
+                menuClassName="min-w-[180px]"
+                options={[
+                  { value: 'all', label: 'All Devices' },
+                  { value: 'smartphone', label: 'Smartphone' },
+                  { value: 'laptop', label: 'Laptop' },
+                  { value: 'ipad', label: 'iPad/Tablet' },
+                  { value: 'tv', label: 'TV' },
+                  { value: 'speaker', label: 'Speaker' },
+                  { value: 'phone accessories', label: 'Phone Accessories' },
+                ]}
+              />
             </div>
 
             {/* Budget Filter */}
