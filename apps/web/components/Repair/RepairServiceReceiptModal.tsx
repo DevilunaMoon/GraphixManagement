@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from 'react';
-import { ChevronLeft, Printer, Download, Check, Copy } from 'lucide-react';
+import { ChevronLeft, Printer, Download } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { formatRepairReceiptId } from '../../lib/invoice';
@@ -63,7 +63,6 @@ export default function RepairServiceReceiptModal({
 }: RepairServiceReceiptModalProps) {
   const receiptRef = useRef<HTMLDivElement>(null);
   const [isExporting, setIsExporting] = useState(false);
-  const [copied, setCopied] = useState(false);
 
   React.useEffect(() => {
     if (isOpen && device) {
@@ -246,7 +245,96 @@ export default function RepairServiceReceiptModal({
 
   // Handlers
   const handlePrint = () => {
-    window.print();
+    const slipEl = receiptRef.current;
+    if (!slipEl) return;
+
+    const existingIframe = document.getElementById('repair-receipt-print-frame');
+    if (existingIframe) existingIframe.remove();
+
+    const iframe = document.createElement('iframe');
+    iframe.id = 'repair-receipt-print-frame';
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument || iframe.contentWindow?.document;
+    if (!doc) {
+      iframe.remove();
+      return;
+    }
+
+    const stylesHtml = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+      .map((node) => node.outerHTML)
+      .join('\n');
+
+    doc.open();
+    doc.write(`<!DOCTYPE html>
+      <html>
+        <head>
+          <meta charset="utf-8" />
+          <title>GraphiX Repair Receipt ${formattedReceiptNo}</title>
+          ${stylesHtml}
+          <style>
+            @page {
+              margin: 8mm;
+            }
+            html, body {
+              margin: 0 !important;
+              padding: 0 !important;
+              background: #ffffff !important;
+              color: #000000 !important;
+              height: auto !important;
+              overflow: visible !important;
+              -webkit-print-color-adjust: exact;
+              print-color-adjust: exact;
+            }
+            body {
+              display: flex;
+              justify-content: center;
+              align-items: flex-start;
+              padding-top: 4mm !important;
+            }
+            #repair-pos-thermal-slip {
+              width: 80mm !important;
+              max-width: 80mm !important;
+              margin: 0 auto !important;
+              padding: 5mm !important;
+              border: 1px solid #d1d5db !important;
+              box-shadow: none !important;
+              background: #ffffff !important;
+              color: #000000 !important;
+              overflow: visible !important;
+              page-break-inside: avoid;
+              break-inside: avoid;
+            }
+          </style>
+        </head>
+        <body>
+          ${slipEl.outerHTML}
+        </body>
+      </html>`);
+    doc.close();
+
+    const triggerPrint = () => {
+      try {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+      } finally {
+        setTimeout(() => {
+          iframe.remove();
+        }, 1000);
+      }
+    };
+
+    if (iframe.contentWindow?.document.readyState === 'complete') {
+      setTimeout(triggerPrint, 250);
+    } else {
+      iframe.onload = () => setTimeout(triggerPrint, 250);
+    }
   };
 
   const handleSavePDF = async () => {
@@ -288,136 +376,17 @@ export default function RepairServiceReceiptModal({
       pdf.save(safeFilename);
     } catch (err) {
       console.error('PDF export failed:', err);
-      window.print();
+      handlePrint();
     } finally {
       setIsExporting(false);
     }
   };
 
-  const handleCopy = async () => {
-    try {
-      const padRow = (left: string, right: string, width = 40) => {
-        const space = Math.max(1, width - left.length - right.length);
-        return `${left}${' '.repeat(space)}${right}`;
-      };
-
-      const centerText = (text: string, width = 40) => {
-        const pad = Math.max(0, Math.floor((width - text.length) / 2));
-        return `${' '.repeat(pad)}${text}`;
-      };
-
-      const lines: string[] = [
-        centerText("GRAPHIX STORE"),
-        centerText(`BRANCH: ${branchName}`),
-        centerText(machineId),
-        centerText(`DATE: ${formattedDate}`),
-        dashedDivider,
-        centerText("REPAIR SERVICE RECEIPT"),
-        centerText(formattedReceiptNo),
-        dashedDivider,
-        padRow(deviceModel, `${formatMoney(totalRepairCost)} V`),
-        padRow(`Item: 1x (Issue: ${issueDescription})`, `Status: ${status}`),
-        dashedDivider,
-      ];
-
-      // Itemized materials
-      parsedItems.forEach(item => {
-        lines.push(padRow(item.description, formatMoney(item.total)));
-        lines.push(`Item: ${item.qty}x @ ${formatMoney(item.unitPrice)}`);
-        lines.push("");
-      });
-
-      lines.push(dashedDivider);
-      lines.push(padRow("TOTAL REPAIR COST", `Php ${formatMoney(totalRepairCost)}`));
-
-      if (parsedPaymentMethod === 'Split') {
-        lines.push(padRow("Payment Method:", "Split Payment"));
-        lines.push(padRow("Cash Payment", `Php ${formatMoney(parsedCashPaid)}`));
-        lines.push(padRow("GCash Payment", `Php ${formatMoney(parsedGcashPaid)}`));
-        lines.push(padRow("Total Amount Paid", `Php ${formatMoney(parsedCashPaid + parsedGcashPaid)}`));
-      } else if (parsedPaymentMethod === 'GCash') {
-        lines.push(padRow("Payment Method:", "GCash"));
-        lines.push(padRow("GCash Paid", `Php ${formatMoney(parsedGcashPaid > 0 ? parsedGcashPaid : downpayment)}`));
-      } else {
-        lines.push(padRow("Payment Method:", "Cash"));
-        lines.push(padRow("Cash Received", `Php ${formatMoney(parsedCashPaid > 0 ? parsedCashPaid : (downpayment > 0 ? downpayment : totalRepairCost))}`));
-        lines.push(padRow("Change", `Php ${formatMoney(change)}`));
-      }
-
-      if (downpayment > 0 && balanceDue > 0) {
-        lines.push(padRow("Downpayment Paid", `Php ${formatMoney(downpayment)}`));
-      }
-
-      lines.push(padRow("BALANCE DUE", `Php ${formatMoney(balanceDue)}`));
-      lines.push("");
-      lines.push(centerText(`*** ${totalItemCount} ITEM(S) ***`));
-      lines.push("");
-      lines.push(dashedDivider);
-      lines.push(padRow("Customer:", customerName));
-      if (device.address && device.address !== 'Walk-In / Online Request') {
-        lines.push(padRow("Address:", device.address));
-      }
-      lines.push(padRow("Email:", customerEmail));
-      lines.push(padRow("Phone:", cleanPhone));
-      lines.push(padRow("Technician:", technician));
-      if (device.warranty) {
-        lines.push(padRow("Warranty:", device.warranty));
-      }
-      lines.push(padRow("Job Order No.", formattedReceiptNo));
-      if (device.originalReceiptNo) {
-        lines.push(padRow("Paper Receipt:", `#${device.originalReceiptNo}`));
-      }
-      lines.push(dashedDivider);
-      lines.push(centerText("Thank you for your business!"));
-
-      const textToCopy = lines.join('\n');
-      await navigator.clipboard.writeText(textToCopy);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
-      console.error('Failed to copy text', err);
-    }
-  };
-
   return (
     <>
-      {/* Print-specific style isolation */}
-      <style jsx global>{`
-        @media print {
-          body * {
-            visibility: hidden !important;
-          }
-          #repair-pos-thermal-slip,
-          #repair-pos-thermal-slip * {
-            visibility: visible !important;
-          }
-          #repair-pos-thermal-slip {
-            position: absolute !important;
-            left: 0 !important;
-            right: 0 !important;
-            top: 0 !important;
-            margin: 0 auto !important;
-            width: 80mm !important;
-            max-width: 80mm !important;
-            padding: 4mm !important;
-            border: none !important;
-            box-shadow: none !important;
-            background: #ffffff !important;
-            color: #000000 !important;
-            overflow: visible !important;
-            line-height: 1.5 !important;
-          }
-          .no-print,
-          .no-print * {
-            display: none !important;
-            visibility: hidden !important;
-          }
-        }
-      `}</style>
-
       {/* Modal Overlay */}
       <div 
-        className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto overscroll-contain no-print"
+        className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto overscroll-contain"
         onClick={onClose}
       >
         <div 
@@ -427,7 +396,7 @@ export default function RepairServiceReceiptModal({
         >
           
           {/* Navigation & Actions Bar */}
-          <div className="flex items-center justify-between gap-2 pb-3 border-b border-gray-100 no-print">
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-gray-100">
             {/* < Back Button */}
             <button
               type="button"
@@ -438,18 +407,8 @@ export default function RepairServiceReceiptModal({
               <span>Back</span>
             </button>
 
-            {/* Action Buttons: Print, Save PDF, Copy */}
+            {/* Action Buttons: Print, Save PDF */}
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleCopy}
-                title="Copy Receipt Text"
-                className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-gray-600 hover:text-purple-700 bg-white hover:bg-purple-50 rounded-xl border border-gray-200 transition-colors cursor-pointer"
-              >
-                {copied ? <Check size={14} className="text-green-600" /> : <Copy size={14} />}
-                <span className="hidden sm:inline">{copied ? 'Copied' : 'Copy'}</span>
-              </button>
-
               <button
                 type="button"
                 onClick={handlePrint}
