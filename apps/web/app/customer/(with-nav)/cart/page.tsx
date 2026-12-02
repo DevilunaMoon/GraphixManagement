@@ -525,7 +525,7 @@ export default function CartPage() {
 
                       {/* Shopee-Style Clickable Variations Trigger + Popover */}
                       {hasVariationsToPick && (
-                        <div className="relative w-fit">
+                        <div ref={isPopoverOpen ? popoverRef : null} className="relative w-fit">
                           <button
                             type="button"
                             onClick={() => openVariationPicker(item)}
@@ -550,7 +550,6 @@ export default function CartPage() {
                           {/* Floating Shopee-Style Variation Popover */}
                           {isPopoverOpen && (
                             <div
-                              ref={popoverRef}
                               className="absolute left-0 top-full mt-2 z-40 w-[290px] sm:w-[340px] bg-white rounded-2xl border border-purple-200 shadow-2xl p-4 flex flex-col gap-3.5 animate-in fade-in zoom-in-95 duration-150"
                             >
                               {/* Storage Options */}
