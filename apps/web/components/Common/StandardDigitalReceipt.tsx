@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from 'react';
-import { ChevronLeft, Printer, Download, Copy, Check, ShieldCheck } from 'lucide-react';
+import { ChevronLeft, Printer, Download, ShieldCheck } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import { formatDisplayInvoiceId } from '../../lib/invoice';
@@ -105,7 +105,6 @@ export default function StandardDigitalReceipt({
   compact = false
 }: StandardDigitalReceiptProps) {
   const receiptRef = useRef<HTMLDivElement>(null);
-  const [copied, setCopied] = useState(false);
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
 
   // 1. Branch Location
@@ -210,154 +209,98 @@ export default function StandardDigitalReceipt({
   const customerEmail = data.user?.email || 'walkin@graphix.com';
   const storeAgentLabel = data.source === 'In-Store' ? 'CASHIER DESK' : 'ONLINE CHECKOUT';
 
-  // 8. Plain Text Format for Copying
-  const buildPlainText = () => {
-    const separator = '--------------------------------------------------';
-    const doubleSeparator = '==================================================';
-
-    let text = `${doubleSeparator}\n                  GRAPHIX STORE\n                 ${branchLocation}\n              ${machineId}\n              ${timestamp}\n${separator}\n`;
-    text += isDownpayment ? `DOWNPAYMENT INVOICE\n` : `SALES INVOICE\n`;
-    text += `${shortTransId}\n${separator}\n`;
-
-    resolvedItems.forEach((item) => {
-      const itemName = item.name.toUpperCase();
-      const itemTotalStr = `${item.total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} V`;
-      const line1Pad = Math.max(1, 50 - itemName.length - itemTotalStr.length);
-      text += `${itemName}${' '.repeat(line1Pad)}${itemTotalStr}\n`;
-
-      const varPart = item.variations ? ` (${item.variations})` : '';
-      const line2Left = `Item: ${item.quantity}x${varPart}`;
-      const line2Right = `${item.quantity} @ ${item.unitPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-      const line2Pad = Math.max(1, 50 - line2Left.length - line2Right.length);
-      text += `${line2Left}${' '.repeat(line2Pad)}${line2Right}\n`;
-
-      const rawUniqueId = item.uniqueId || item.imei || data.uniqueId || data.imei;
-      const resolvedUids = rawUniqueId
-        ? String(rawUniqueId).split(',').map(s => s.trim()).filter(Boolean).map((uid, uIdx) => resolveDisplayUniqueId(uid, item.name || data.device?.name, branchLocation, uIdx + 1, shortTransId))
-        : [resolveDisplayUniqueId(null, item.name || data.device?.name, branchLocation, 1, shortTransId)];
-      resolvedUids.forEach((uid) => {
-        text += `Unique ID: ${uid}\n`;
-      });
-      const resolvedImeis = extractDeviceImeis(item.deviceImei || data.deviceImei, item.imei || data.imei);
-      resolvedImeis.forEach((imeiVal) => {
-        text += `Device IMEI: ${imeiVal}\n`;
-      });
-    });
-
-    text += `${separator}\n`;
-    if (data.discount && data.discount > 0) {
-      const discStr = `-Php ${data.discount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-      text += `Discount${' '.repeat(Math.max(1, 50 - 'Discount'.length - discStr.length))}${discStr}\n`;
-    }
-    const totalStr = `Php ${grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    text += `Total${' '.repeat(Math.max(1, 50 - 'Total'.length - totalStr.length))}${totalStr}\n`;
-
-    if (isDownpayment) {
-      const dpStr = `Php ${downpaymentPaid.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-      text += `Downpayment Paid${' '.repeat(Math.max(1, 50 - 'Downpayment Paid'.length - dpStr.length))}${dpStr}\n`;
-      const remStr = `Php ${remainingBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-      text += `Remaining Balance${' '.repeat(Math.max(1, 50 - 'Remaining Balance'.length - remStr.length))}${remStr}\n`;
-    } else if (isCashOrder) {
-      const cashStr = `Php ${tenderedCash.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-      text += `Cash${' '.repeat(Math.max(1, 50 - 'Cash'.length - cashStr.length))}${cashStr}\n`;
-      const changeStr = `Php ${changeAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-      text += `Change${' '.repeat(Math.max(1, 50 - 'Change'.length - changeStr.length))}${changeStr}\n`;
-    } else {
-      const gcashStr = `Php ${grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-      text += `GCash${' '.repeat(Math.max(1, 50 - 'GCash'.length - gcashStr.length))}${gcashStr}\n`;
-      text += `Change${' '.repeat(Math.max(1, 50 - 'Change'.length - 'Php 0.00'.length))}Php 0.00\n`;
-    }
-
-    text += `*** ${totalQuantity} ITEM(S) ***\n${separator}\n`;
-
-    const vatableStr = vatableSales.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    text += `VATable Sales${' '.repeat(Math.max(1, 50 - 'VATable Sales'.length - vatableStr.length))}${vatableStr}\n`;
-
-    const vatAmtStr = vatAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    text += `VAT Amount${' '.repeat(Math.max(1, 50 - 'VAT Amount'.length - vatAmtStr.length))}${vatAmtStr}\n`;
-
-    text += `VAT Exempt Sales${' '.repeat(Math.max(1, 50 - 'VAT Exempt Sales'.length - '0.00'.length))}0.00\n`;
-    text += `Zero Rated Sales${' '.repeat(Math.max(1, 50 - 'Zero Rated Sales'.length - '0.00'.length))}0.00\n`;
-    text += `${separator}\n`;
-
-    text += `Sold To: ${customerName}\n`;
-    text += `Email: ${customerEmail}\n`;
-    text += `Phone: ${cleanPhone}\n`;
-    text += `Store Agent: ${storeAgentLabel}\n`;
-    text += `Global Trans No. ${shortTransId}\n`;
-    text += `${separator}\n`;
-    text += `Thank you for shopping at GraphiX Store!\nKeep this receipt for warranty claims.\n${doubleSeparator}`;
-
-    return text;
-  };
-
   // Actions
-  const handleCopyReceipt = async () => {
-    try {
-      await navigator.clipboard.writeText(buildPlainText());
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
-      console.error('Failed to copy receipt:', err);
-    }
-  };
-
   const handlePrint = () => {
     const printContent = receiptRef.current;
     if (!printContent) return;
 
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      window.print();
+    const existingIframe = document.getElementById('standard-receipt-print-frame');
+    if (existingIframe) existingIframe.remove();
+
+    const iframe = document.createElement('iframe');
+    iframe.id = 'standard-receipt-print-frame';
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument || iframe.contentWindow?.document;
+    if (!doc) {
+      iframe.remove();
       return;
     }
 
-    printWindow.document.write(`
+    const stylesHtml = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+      .map((node) => node.outerHTML)
+      .join('\n');
+
+    doc.open();
+    doc.write(`<!DOCTYPE html>
       <html>
         <head>
+          <meta charset="utf-8" />
           <title>Sales Invoice - ${shortTransId}</title>
+          ${stylesHtml}
           <style>
+            @page {
+              margin: 8mm;
+            }
+            html, body {
+              margin: 0 !important;
+              padding: 0 !important;
+              background: #ffffff !important;
+              color: #000000 !important;
+              height: auto !important;
+              overflow: visible !important;
+              -webkit-print-color-adjust: exact;
+              print-color-adjust: exact;
+            }
             body {
-              font-family: 'Courier New', Courier, monospace;
-              width: 80mm;
-              margin: 0 auto;
-              padding: 4mm;
-              color: #000;
-              font-size: 11px;
-              line-height: 1.4;
-              background: #fff;
+              display: flex;
+              justify-content: center;
+              align-items: flex-start;
+              padding-top: 4mm !important;
             }
-            .dashed-border {
-              border: 1px dashed #999;
-              border-radius: 12px;
-              padding: 16px;
-            }
-            .divider {
-              border-top: 1px dashed #999;
-              margin: 8px 0;
-            }
-            .center { text-align: center; }
-            .flex-between { display: flex; justify-content: space-between; }
-            .bold { font-weight: bold; }
-            .purple { color: #5c0099; }
-            @media print {
-              body { width: 80mm; padding: 0; margin: 0; }
+            #standard-digital-receipt-slip {
+              width: 96mm !important;
+              max-width: 96mm !important;
+              margin: 0 auto !important;
+              padding: 5mm !important;
+              background: #fafaf9 !important;
+              border: 1.5px dashed #d1d5db !important;
+              border-radius: 12px !important;
+              box-shadow: none !important;
+              overflow: visible !important;
+              page-break-inside: avoid;
+              break-inside: avoid;
             }
           </style>
         </head>
         <body>
-          <div class="dashed-border">
-            ${printContent.innerHTML}
-          </div>
+          ${printContent.outerHTML}
         </body>
-      </html>
-    `);
-    printWindow.document.close();
-    printWindow.focus();
-    setTimeout(() => {
-      printWindow.print();
-      printWindow.close();
-    }, 350);
+      </html>`);
+    doc.close();
+
+    const triggerPrint = () => {
+      try {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+      } finally {
+        setTimeout(() => {
+          iframe.remove();
+        }, 1000);
+      }
+    };
+
+    if (iframe.contentWindow?.document.readyState === 'complete') {
+      setTimeout(triggerPrint, 250);
+    } else {
+      iframe.onload = () => setTimeout(triggerPrint, 250);
+    }
   };
 
   const handleSavePDF = async () => {
@@ -414,14 +357,6 @@ export default function StandardDigitalReceipt({
           <div className="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
             <button
               type="button"
-              onClick={handleCopyReceipt}
-              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 bg-purple-50 hover:bg-purple-100 text-[#bd00ff] rounded-xl text-[10.5px] sm:text-xs font-bold border border-purple-200 transition-colors cursor-pointer shadow-2xs whitespace-nowrap active:scale-95"
-            >
-              {copied ? <Check size={13} className="text-green-600 shrink-0" /> : <Copy size={13} className="shrink-0" />}
-              <span>{copied ? 'Copied!' : 'Copy'}</span>
-            </button>
-            <button
-              type="button"
               onClick={handlePrint}
               className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 bg-purple-50 text-[#bd00ff] rounded-xl font-bold border border-purple-200 cursor-pointer hover:bg-purple-100 transition-colors text-[10.5px] sm:text-xs shadow-2xs whitespace-nowrap active:scale-95"
             >
@@ -444,6 +379,7 @@ export default function StandardDigitalReceipt({
       {/* Main Standardized Digital Thermal Receipt */}
       <div className="flex justify-center w-full">
         <div
+          id="standard-digital-receipt-slip"
           ref={receiptRef}
           className="w-full max-w-[340px] sm:max-w-[420px] bg-[#fafaf9] border-2 border-dashed border-gray-300 rounded-2xl p-3 sm:p-7 shadow-xs font-mono text-[10.5px] sm:text-xs text-gray-900 leading-snug sm:leading-relaxed mx-auto transition-all"
         >
