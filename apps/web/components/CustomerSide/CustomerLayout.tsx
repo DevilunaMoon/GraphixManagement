@@ -190,7 +190,10 @@ export default function CustomerLayout({ children, user }: { children: React.Rea
   const toggleCollapse = () => setIsCollapsed(!isCollapsed);
 
   return (
-    <div className={`${bgClass} min-h-screen flex font-['Inter'] transition-colors duration-300`}>
+    <div
+      style={{ ['--customer-sidebar-w' as any]: isCollapsed ? '84px' : '260px' }}
+      className={`${bgClass} min-h-screen flex font-['Inter'] transition-colors duration-300`}
+    >
       
       {/* Mobile Header */}
       <div className={`md:hidden w-full h-[60px] bg-gradient-to-r ${styles.gradient} px-5 flex items-center gap-4 fixed top-0 left-0 z-50 shadow-md transition-all duration-300`}>

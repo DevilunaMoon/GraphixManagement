@@ -158,7 +158,7 @@ export default function CartPage() {
           </button>
         </div>
       ) : (
-        <div className="flex flex-col gap-4 w-full pb-6">
+        <div className="flex flex-col gap-4 w-full pb-28 sm:pb-24">
           {/* Shopee-Style Desktop Column Header Bar */}
           <div className="hidden md:grid grid-cols-12 items-center gap-4 bg-white rounded-2xl px-6 py-3.5 shadow-xs border border-purple-100/90 text-xs font-bold text-gray-500 uppercase tracking-wider">
             <div className="col-span-5 flex items-center gap-3">
@@ -342,58 +342,60 @@ export default function CartPage() {
             })}
           </div>
 
-          {/* Shopee-Style Sticky Bottom Order Summary / Checkout Bar */}
-          <div className="sticky bottom-3 z-30 w-full bg-white rounded-2xl border border-purple-200/90 shadow-[0_-6px_24px_rgba(92,0,153,0.08)] px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
-            {/* Left Controls: Select All + Delete */}
-            <div className="flex items-center gap-4 sm:gap-6 flex-wrap">
-              <label className="flex items-center gap-2.5 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={selectedItemIds.length === cartItems.length && cartItems.length > 0}
-                  onChange={toggleSelectAll}
-                  className="w-4.5 h-4.5 accent-[#8b00cc] cursor-pointer rounded"
-                />
-                <span className="font-bold text-gray-800 text-xs sm:text-sm">
-                  Select All ({cartItems.length})
-                </span>
-              </label>
+          {/* Shopee-Style Fixed Bottom Order Summary Navbar */}
+          <div className="fixed bottom-0 left-0 right-0 md:left-[var(--customer-sidebar-w,260px)] z-30 transition-all duration-300 bg-white/95 backdrop-blur-md border-t border-purple-200/90 shadow-[0_-8px_30px_rgba(92,0,153,0.10)]">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 py-3.5 sm:py-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4">
+              {/* Left Controls: Select All + Delete */}
+              <div className="flex items-center gap-4 sm:gap-6 flex-wrap">
+                <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={selectedItemIds.length === cartItems.length && cartItems.length > 0}
+                    onChange={toggleSelectAll}
+                    className="w-4.5 h-4.5 accent-[#8b00cc] cursor-pointer rounded"
+                  />
+                  <span className="font-bold text-gray-800 text-xs sm:text-sm">
+                    Select All ({cartItems.length})
+                  </span>
+                </label>
 
-              <button
-                type="button"
-                onClick={removeSelectedItems}
-                disabled={selectedItemIds.length === 0}
-                className="text-xs sm:text-sm font-semibold text-gray-600 hover:text-rose-600 disabled:opacity-40 disabled:hover:text-gray-600 disabled:cursor-not-allowed cursor-pointer bg-transparent border-none transition-colors"
-              >
-                Delete
-              </button>
-            </div>
-
-            {/* Right Controls: Savings + Total + Check Out Button */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3 sm:gap-5">
-              <div className="flex flex-col items-end justify-center">
-                <div className="flex items-baseline gap-2 flex-wrap justify-end">
-                  <span className="text-xs sm:text-sm font-semibold text-gray-700">
-                    Total ({selectedItems.length} {selectedItems.length === 1 ? 'item' : 'items'}):
-                  </span>
-                  <span className="text-xl sm:text-2xl font-black text-[#8b00cc] tracking-tight">
-                    ₱{totalPrice.toLocaleString()}
-                  </span>
-                </div>
-                {totalDiscountSaved > 0 && (
-                  <span className="text-[11px] font-bold text-rose-600">
-                    Saved ₱{totalDiscountSaved.toLocaleString()}
-                  </span>
-                )}
+                <button
+                  type="button"
+                  onClick={removeSelectedItems}
+                  disabled={selectedItemIds.length === 0}
+                  className="text-xs sm:text-sm font-semibold text-gray-600 hover:text-rose-600 disabled:opacity-40 disabled:hover:text-gray-600 disabled:cursor-not-allowed cursor-pointer bg-transparent border-none transition-colors"
+                >
+                  Delete
+                </button>
               </div>
 
-              <button
-                type="button"
-                onClick={handleCheckout}
-                disabled={selectedItemIds.length === 0}
-                className="px-8 sm:px-10 py-3 bg-gradient-to-r from-[#8b00cc] via-[#9d00e6] to-[#bd00ff] hover:from-[#7a00b3] hover:to-[#a900e6] text-white font-black text-sm rounded-xl border-none cursor-pointer shadow-md shadow-purple-500/25 hover:shadow-lg transition-all active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
-              >
-                Check Out
-              </button>
+              {/* Right Controls: Savings + Total + Check Out Button */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3 sm:gap-5">
+                <div className="flex flex-col items-end justify-center">
+                  <div className="flex items-baseline gap-2 flex-wrap justify-end">
+                    <span className="text-xs sm:text-sm font-semibold text-gray-700">
+                      Total ({selectedItems.length} {selectedItems.length === 1 ? 'item' : 'items'}):
+                    </span>
+                    <span className="text-xl sm:text-2xl font-black text-[#8b00cc] tracking-tight">
+                      ₱{totalPrice.toLocaleString()}
+                    </span>
+                  </div>
+                  {totalDiscountSaved > 0 && (
+                    <span className="text-[11px] font-bold text-rose-600">
+                      Saved ₱{totalDiscountSaved.toLocaleString()}
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleCheckout}
+                  disabled={selectedItemIds.length === 0}
+                  className="px-8 sm:px-10 py-3 bg-gradient-to-r from-[#8b00cc] via-[#9d00e6] to-[#bd00ff] hover:from-[#7a00b3] hover:to-[#a900e6] text-white font-black text-sm rounded-xl border-none cursor-pointer shadow-md shadow-purple-500/25 hover:shadow-lg transition-all active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
+                >
+                  Check Out
+                </button>
+              </div>
             </div>
           </div>
         </div>
