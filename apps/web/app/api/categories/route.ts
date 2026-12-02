@@ -52,6 +52,61 @@ export async function POST(req: Request) {
   }
 }
 
+export async function PUT(req: Request) {
+  try {
+    const session = await getSession();
+    if (!session || (session.role !== 'SUPER_ADMIN' && session.role !== 'ADMIN' && session.role !== 'CASHIER')) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const formData = await req.formData();
+    const id = String(formData.get('id') || '').trim();
+    const name = String(formData.get('categoryName') || '').trim();
+    const image = formData.get('categoryImage') as File | null;
+    const removeLogo = formData.get('removeLogo') === 'true';
+
+    if (!id) {
+      return NextResponse.json({ error: 'Missing required field: id' }, { status: 400 });
+    }
+    if (!name) {
+      return NextResponse.json({ error: 'Brand name cannot be empty' }, { status: 400 });
+    }
+
+    const existing = await prisma.category.findUnique({ where: { id } });
+    if (!existing) {
+      return NextResponse.json({ error: 'Brand not found' }, { status: 404 });
+    }
+
+    const duplicate = await prisma.category.findFirst({
+      where: {
+        id: { not: id },
+        name: { equals: name, mode: 'insensitive' }
+      }
+    });
+    if (duplicate) {
+      return NextResponse.json({ error: `A brand named "${duplicate.name}" already exists.` }, { status: 409 });
+    }
+
+    let logoUrl: string | null = existing.logoUrl;
+    if (image && image.name && image.size > 0) {
+      const buffer = Buffer.from(await image.arrayBuffer());
+      logoUrl = await uploadToCloudinary(buffer, 'categories');
+    } else if (removeLogo) {
+      logoUrl = null;
+    }
+
+    const updated = await prisma.category.update({
+      where: { id },
+      data: { name, logoUrl }
+    });
+
+    return NextResponse.json(updated, { status: 200 });
+  } catch (error: any) {
+    console.error('Error updating category:', error);
+    return NextResponse.json({ error: error.message || 'Failed to update brand' }, { status: 500 });
+  }
+}
+
 export async function DELETE(req: Request) {
   try {
     const session = await getSession();

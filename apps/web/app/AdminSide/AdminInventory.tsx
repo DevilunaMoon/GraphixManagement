@@ -1012,7 +1012,7 @@ export default function AdminInventory() {
   }, [userBranch]);
 
   const fetchCategories = () => {
-    fetch('/api/categories?t=' + Date.now())
+    fetch('/api/categories?t=' + Date.now(), { cache: 'no-store' })
       .then(res => res.json())
       .then(data => {
         if (Array.isArray(data)) setCategories(data);
@@ -1037,6 +1037,56 @@ export default function AdminInventory() {
     }
   };
 
+  const [editingCategory, setEditingCategory] = useState<{ id: string; name: string; logoUrl?: string | null } | null>(null);
+  const [removeEditingCatLogo, setRemoveEditingCatLogo] = useState(false);
+
+  // Lock background page scroll while inventory modals are open
+  useEffect(() => {
+    const anyModalOpen = categoriesModalOpen || isAddModalOpen || isEditModalOpen;
+    if (anyModalOpen) {
+      document.body.style.overflow = 'hidden';
+      document.documentElement.style.overflow = 'hidden';
+      document.querySelectorAll('main, .overflow-y-auto').forEach((el) => {
+        if (!el.closest('.fixed.inset-0')) {
+          (el as HTMLElement).style.overflow = 'hidden';
+        }
+      });
+    } else {
+      document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
+      document.querySelectorAll('main, .overflow-y-auto').forEach((el) => {
+        if (!el.closest('.fixed.inset-0')) {
+          (el as HTMLElement).style.overflow = '';
+        }
+      });
+    }
+    return () => {
+      document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
+      document.querySelectorAll('main, .overflow-y-auto').forEach((el) => {
+        if (!el.closest('.fixed.inset-0')) {
+          (el as HTMLElement).style.overflow = '';
+        }
+      });
+    };
+  }, [categoriesModalOpen, isAddModalOpen, isEditModalOpen]);
+
+  const handleStartEditCategory = (cat: { id: string; name: string; logoUrl?: string | null }) => {
+    setEditingCategory(cat);
+    setNewCatName(cat.name);
+    setNewCatImage(null);
+    setNewCatImagePreview(cat.logoUrl || null);
+    setRemoveEditingCatLogo(false);
+  };
+
+  const handleCancelEditCategory = () => {
+    setEditingCategory(null);
+    setNewCatName('');
+    setNewCatImage(null);
+    setNewCatImagePreview(null);
+    setRemoveEditingCatLogo(false);
+  };
+
   const handleAddCategory = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!newCatName.trim()) {
@@ -1047,6 +1097,36 @@ export default function AdminInventory() {
     const formData = new FormData();
     formData.append('categoryName', newCatName.trim());
     if (newCatImage) formData.append('categoryImage', newCatImage);
+
+    if (editingCategory) {
+      formData.append('id', editingCategory.id);
+      if (removeEditingCatLogo && !newCatImage) {
+        formData.append('removeLogo', 'true');
+      }
+      try {
+        const res = await fetch('/api/categories', {
+          method: 'PUT',
+          body: formData,
+        });
+        if (res.ok) {
+          const updatedCat = await res.json();
+          handleCancelEditCategory();
+          fetchCategories();
+          fetchProducts();
+          setSuccessModalContent({ title: 'Brand Updated', message: `Brand "${updatedCat.name}" has been updated.` });
+          setSuccessModalOpen(true);
+        } else {
+          const data = await res.json().catch(() => ({}));
+          alert(data.error || 'Failed to update brand');
+        }
+      } catch (err: any) {
+        console.error(err);
+        alert('Network error while updating brand');
+      } finally {
+        setIsAddingCat(false);
+      }
+      return;
+    }
 
     try {
       const res = await fetch('/api/categories', {
@@ -5633,8 +5713,17 @@ export default function AdminInventory() {
       {/* BRAND MANAGEMENT MODAL                                    */}
       {/* ========================================================== */}
       {categoriesModalOpen && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white rounded-3xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl border border-purple-100 animate-in zoom-in-95 overflow-hidden">
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in overscroll-contain"
+          onClick={() => {
+            setCategoriesModalOpen(false);
+            handleCancelEditCategory();
+          }}
+        >
+          <div
+            className="bg-white rounded-3xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl border border-purple-100 animate-in zoom-in-95 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
             
             {/* Modal Header */}
             <div className="p-5 bg-gradient-to-r from-[#5c0099] to-[#3a0066] text-white flex justify-between items-center shrink-0">
@@ -5644,15 +5733,14 @@ export default function AdminInventory() {
                 </div>
                 <div>
                   <h3 className="font-bold text-lg m-0">Brand Management</h3>
-                  <p className="text-xs text-white/80 m-0 mt-0.5">Add new device brands to your catalog or manage existing brands</p>
+                  <p className="text-xs text-white/80 m-0 mt-0.5">Add new device brands to your catalog or edit existing brands</p>
                 </div>
               </div>
               <button 
+                type="button"
                 onClick={() => {
                   setCategoriesModalOpen(false);
-                  setNewCatName('');
-                  setNewCatImage(null);
-                  setNewCatImagePreview(null);
+                  handleCancelEditCategory();
                 }} 
                 className="text-white/80 hover:text-white bg-white/10 hover:bg-white/20 p-2 rounded-xl transition-all border-none cursor-pointer"
               >
@@ -5661,15 +5749,26 @@ export default function AdminInventory() {
             </div>
 
             {/* Modal Body */}
-            <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-6">
+            <div className="flex-1 overflow-y-auto overscroll-contain p-6 flex flex-col gap-6">
               
-              {/* Form: Add New Brand */}
-              <div className="bg-purple-50/60 p-5 rounded-2xl border border-purple-200 flex flex-col gap-4">
-                <div className="flex items-center justify-between">
+              {/* Form: Add or Edit Brand */}
+              <div className={`p-5 rounded-2xl border flex flex-col gap-4 transition-colors ${editingCategory ? 'bg-indigo-50/70 border-indigo-300' : 'bg-purple-50/60 border-purple-200'}`}>
+                <div className="flex items-center justify-between gap-2">
                   <h4 className="text-sm font-extrabold text-purple-900 m-0 uppercase tracking-wider flex items-center gap-2">
-                    <Plus size={16} className="text-[#5c0099]" /> Add New Brand
+                    {editingCategory ? <Pencil size={15} className="text-[#5c0099]" /> : <Plus size={16} className="text-[#5c0099]" />}
+                    {editingCategory ? `Edit Brand: ${editingCategory.name}` : 'Add New Brand'}
                   </h4>
-                  <span className="text-[11px] text-purple-700 font-semibold">Instantly available in product forms</span>
+                  {editingCategory ? (
+                    <button
+                      type="button"
+                      onClick={handleCancelEditCategory}
+                      className="text-xs font-bold text-gray-600 hover:text-gray-900 underline bg-transparent border-none p-0 cursor-pointer"
+                    >
+                      Cancel Edit
+                    </button>
+                  ) : (
+                    <span className="text-[11px] text-purple-700 font-semibold">Instantly available in product forms</span>
+                  )}
                 </div>
 
                 <form onSubmit={handleAddCategory} className="flex flex-col gap-4">
@@ -5695,7 +5794,10 @@ export default function AdminInventory() {
                       <input
                         type="file"
                         accept="image/*"
-                        onChange={handleCatImageChange}
+                        onChange={(e) => {
+                          setRemoveEditingCatLogo(false);
+                          handleCatImageChange(e);
+                        }}
                         className="w-full text-xs text-gray-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-purple-100 file:text-purple-700 hover:file:bg-purple-200 cursor-pointer bg-white border border-gray-300 rounded-xl p-1"
                       />
                     </div>
@@ -5705,12 +5807,13 @@ export default function AdminInventory() {
                     <div className="flex items-center gap-3 bg-white p-2.5 rounded-xl border border-purple-200 w-fit">
                       <img src={newCatImagePreview} alt="Logo preview" className="w-10 h-10 object-contain rounded-lg bg-gray-50 p-1 border border-gray-100" />
                       <div className="text-xs">
-                        <span className="font-bold text-gray-800 block">Logo Selected</span>
+                        <span className="font-bold text-gray-800 block">{editingCategory ? 'Brand Logo' : 'Logo Selected'}</span>
                         <button
                           type="button"
                           onClick={() => {
                             setNewCatImage(null);
                             setNewCatImagePreview(null);
+                            if (editingCategory) setRemoveEditingCatLogo(true);
                           }}
                           className="text-[11px] text-red-600 hover:underline font-semibold bg-transparent border-none p-0 cursor-pointer"
                         >
@@ -5720,14 +5823,23 @@ export default function AdminInventory() {
                     </div>
                   )}
 
-                  <div className="flex justify-end pt-2">
+                  <div className="flex justify-end gap-2 pt-2">
+                    {editingCategory && (
+                      <button
+                        type="button"
+                        onClick={handleCancelEditCategory}
+                        className="px-4 py-2.5 bg-white hover:bg-gray-100 text-gray-700 font-bold text-xs rounded-xl border border-gray-300 cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    )}
                     <button
                       type="submit"
                       disabled={isAddingCat || !newCatName.trim()}
                       className="px-6 py-2.5 bg-[#5c0099] hover:bg-[#470077] text-white font-bold text-xs rounded-xl transition-all shadow-md flex items-center gap-2 border-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      <Plus size={16} />
-                      {isAddingCat ? 'Adding Brand...' : 'Save & Register Brand'}
+                      {editingCategory ? <Pencil size={14} /> : <Plus size={16} />}
+                      {isAddingCat ? (editingCategory ? 'Saving Changes...' : 'Adding Brand...') : (editingCategory ? 'Save Brand Changes' : 'Save & Register Brand')}
                     </button>
                   </div>
                 </form>
@@ -5764,40 +5876,56 @@ export default function AdminInventory() {
                     <p className="text-[11px] text-gray-400 m-0 mt-0.5">Use the form above to add your first device brand.</p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-60 overflow-y-auto pr-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-60 overflow-y-auto overscroll-contain pr-1">
                     {categories
                       .filter(c => !brandSearchTerm.trim() || c.name.toLowerCase().includes(brandSearchTerm.toLowerCase()))
-                      .map((cat) => (
-                        <div
-                          key={cat.id}
-                          className="flex items-center justify-between p-3 bg-gray-50 hover:bg-purple-50/50 rounded-xl border border-gray-200 hover:border-purple-200 transition-all"
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            {cat.logoUrl ? (
-                              <img src={cat.logoUrl} alt={cat.name} className="w-8 h-8 object-contain rounded-lg bg-white p-1 border border-gray-200 shrink-0" />
-                            ) : (
-                              <div className="w-8 h-8 rounded-lg bg-purple-100 text-purple-700 font-black text-xs flex items-center justify-center border border-purple-200 shrink-0 uppercase">
-                                {cat.name.slice(0, 2)}
+                      .map((cat) => {
+                        const isBeingEdited = editingCategory?.id === cat.id;
+                        return (
+                          <div
+                            key={cat.id}
+                            className={`flex items-center justify-between p-3 rounded-xl border transition-all ${
+                              isBeingEdited
+                                ? 'bg-purple-50 border-purple-400 ring-1 ring-purple-300'
+                                : 'bg-gray-50 hover:bg-purple-50/50 border-gray-200 hover:border-purple-200'
+                            }`}
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              {cat.logoUrl ? (
+                                <img src={cat.logoUrl} alt={cat.name} className="w-8 h-8 object-contain rounded-lg bg-white p-1 border border-gray-200 shrink-0" />
+                              ) : (
+                                <div className="w-8 h-8 rounded-lg bg-purple-100 text-purple-700 font-black text-xs flex items-center justify-center border border-purple-200 shrink-0 uppercase">
+                                  {cat.name.slice(0, 2)}
+                                </div>
+                              )}
+                              <div className="truncate">
+                                <span className="font-bold text-xs text-gray-900 block truncate">{cat.name}</span>
+                                <span className="text-[10px] text-gray-400 font-mono">ID: {cat.id.slice(-6)}</span>
                               </div>
-                            )}
-                            <div className="truncate">
-                              <span className="font-bold text-xs text-gray-900 block truncate">{cat.name}</span>
-                              <span className="text-[10px] text-gray-400 font-mono">ID: {cat.id.slice(-6)}</span>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleStartEditCategory(cat)}
+                                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-purple-50 hover:bg-[#5c0099] text-[#5c0099] hover:text-white border border-purple-200 hover:border-[#5c0099] font-bold text-xs transition-all cursor-pointer"
+                                title={`Edit brand ${cat.name}`}
+                              >
+                                <Pencil size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteCategory(cat.id, cat.name, cat.logoUrl)}
+                                disabled={isDeletingCats}
+                                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 hover:border-rose-600 font-bold text-xs transition-all cursor-pointer disabled:opacity-50"
+                                title={`Delete brand ${cat.name}`}
+                              >
+                                <Trash2 size={13} />
+                              </button>
                             </div>
                           </div>
-
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteCategory(cat.id, cat.name, cat.logoUrl)}
-                            disabled={isDeletingCats}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 hover:border-rose-600 font-bold text-xs transition-all cursor-pointer shrink-0 disabled:opacity-50"
-                            title={`Delete brand ${cat.name}`}
-                          >
-                            <Trash2 size={14} />
-                            <span>Delete</span>
-                          </button>
-                        </div>
-                      ))}
+                        );
+                      })}
                   </div>
                 )}
               </div>
@@ -5810,9 +5938,7 @@ export default function AdminInventory() {
                 type="button"
                 onClick={() => {
                   setCategoriesModalOpen(false);
-                  setNewCatName('');
-                  setNewCatImage(null);
-                  setNewCatImagePreview(null);
+                  handleCancelEditCategory();
                 }}
                 className="px-5 py-2 rounded-xl text-xs font-bold text-gray-700 bg-white border border-gray-200 hover:bg-gray-100 cursor-pointer transition-colors shadow-2xs"
               >

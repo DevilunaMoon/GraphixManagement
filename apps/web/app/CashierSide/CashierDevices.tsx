@@ -481,7 +481,7 @@ export default function CashierDevices() {
   };
 
   const fetchCategories = () => {
-    fetch('/api/categories?t=' + Date.now())
+    fetch('/api/categories?t=' + Date.now(), { cache: 'no-store' })
       .then(res => res.json())
       .then(data => {
         if (Array.isArray(data)) setCategories(data);
@@ -943,6 +943,56 @@ export default function CashierDevices() {
     }
   };
 
+  const [editingCategory, setEditingCategory] = useState<{ id: string; name: string; logoUrl?: string | null } | null>(null);
+  const [removeEditingCatLogo, setRemoveEditingCatLogo] = useState(false);
+
+  // Lock background page scroll while inventory modals are open
+  useEffect(() => {
+    const anyModalOpen = categoriesModalOpen || isAddModalOpen || isEditModalOpen;
+    if (anyModalOpen) {
+      document.body.style.overflow = 'hidden';
+      document.documentElement.style.overflow = 'hidden';
+      document.querySelectorAll('main, .overflow-y-auto').forEach((el) => {
+        if (!el.closest('.fixed.inset-0')) {
+          (el as HTMLElement).style.overflow = 'hidden';
+        }
+      });
+    } else {
+      document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
+      document.querySelectorAll('main, .overflow-y-auto').forEach((el) => {
+        if (!el.closest('.fixed.inset-0')) {
+          (el as HTMLElement).style.overflow = '';
+        }
+      });
+    }
+    return () => {
+      document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
+      document.querySelectorAll('main, .overflow-y-auto').forEach((el) => {
+        if (!el.closest('.fixed.inset-0')) {
+          (el as HTMLElement).style.overflow = '';
+        }
+      });
+    };
+  }, [categoriesModalOpen, isAddModalOpen, isEditModalOpen]);
+
+  const handleStartEditCategory = (cat: { id: string; name: string; logoUrl?: string | null }) => {
+    setEditingCategory(cat);
+    setNewCatName(cat.name);
+    setNewCatImage(null);
+    setNewCatImagePreview(cat.logoUrl || null);
+    setRemoveEditingCatLogo(false);
+  };
+
+  const handleCancelEditCategory = () => {
+    setEditingCategory(null);
+    setNewCatName('');
+    setNewCatImage(null);
+    setNewCatImagePreview(null);
+    setRemoveEditingCatLogo(false);
+  };
+
   const handleAddCategory = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!newCatName.trim()) {
@@ -953,6 +1003,36 @@ export default function CashierDevices() {
     const formData = new FormData();
     formData.append('categoryName', newCatName.trim());
     if (newCatImage) formData.append('categoryImage', newCatImage);
+
+    if (editingCategory) {
+      formData.append('id', editingCategory.id);
+      if (removeEditingCatLogo && !newCatImage) {
+        formData.append('removeLogo', 'true');
+      }
+      try {
+        const res = await fetch('/api/categories', {
+          method: 'PUT',
+          body: formData,
+        });
+        if (res.ok) {
+          const updatedCat = await res.json();
+          handleCancelEditCategory();
+          fetchCategories();
+          fetchProducts();
+          setSuccessModalContent({ title: 'Brand Updated', message: `Brand "${updatedCat.name}" has been updated.` });
+          setSuccessModalOpen(true);
+        } else {
+          const data = await res.json().catch(() => ({}));
+          alert(data.error || 'Failed to update brand');
+        }
+      } catch (err: any) {
+        console.error(err);
+        alert('Network error while updating brand');
+      } finally {
+        setIsAddingCat(false);
+      }
+      return;
+    }
 
     try {
       const res = await fetch('/api/categories', {
@@ -4209,44 +4289,105 @@ export default function CashierDevices() {
       {/* 9. MANAGE BRANDS MODAL                                    */}
       {/* ========================================================== */}
       {categoriesModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white rounded-2xl w-full max-w-xl max-h-[90vh] flex flex-col shadow-2xl border border-purple-100 animate-in zoom-in-95 overflow-hidden">
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in overscroll-contain"
+          onClick={() => {
+            setCategoriesModalOpen(false);
+            handleCancelEditCategory();
+          }}
+        >
+          <div
+            className="bg-white rounded-2xl w-full max-w-xl max-h-[90vh] flex flex-col shadow-2xl border border-purple-100 animate-in zoom-in-95 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="p-5 bg-gradient-to-r from-purple-800 to-indigo-800 text-white flex justify-between items-center shrink-0">
               <div className="flex items-center gap-2.5">
                 <Tag size={22} />
                 <h3 className="font-bold text-lg">Manage Brands / Categories</h3>
               </div>
-              <button onClick={() => setCategoriesModalOpen(false)} className="text-white/80 hover:text-white cursor-pointer">
+              <button
+                type="button"
+                onClick={() => {
+                  setCategoriesModalOpen(false);
+                  handleCancelEditCategory();
+                }}
+                className="text-white/80 hover:text-white cursor-pointer"
+              >
                 <X size={22} />
               </button>
             </div>
 
-            <div className="p-6 flex flex-col gap-6 overflow-y-auto flex-1">
-              {/* Add New Brand */}
-              <form onSubmit={handleAddCategory} className="bg-purple-50/70 p-4 rounded-xl border border-purple-200 flex flex-col gap-3">
-                <span className="text-xs font-bold text-purple-900 uppercase tracking-wider">Add New Brand</span>
+            <div className="p-6 flex flex-col gap-6 overflow-y-auto overscroll-contain flex-1">
+              {/* Add or Edit Brand Form */}
+              <form
+                onSubmit={handleAddCategory}
+                className={`p-4 rounded-xl border flex flex-col gap-3 transition-colors ${
+                  editingCategory ? 'bg-indigo-50/80 border-indigo-300' : 'bg-purple-50/70 border-purple-200'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-purple-900 uppercase tracking-wider">
+                    {editingCategory ? `Edit Brand: ${editingCategory.name}` : 'Add New Brand'}
+                  </span>
+                  {editingCategory && (
+                    <button
+                      type="button"
+                      onClick={handleCancelEditCategory}
+                      className="text-[11px] font-bold text-gray-500 hover:text-gray-800 underline bg-transparent border-none cursor-pointer p-0"
+                    >
+                      Cancel Edit
+                    </button>
+                  )}
+                </div>
                 <div className="flex items-center gap-3">
-                  <label className="w-12 h-12 rounded-xl border-2 border-dashed border-purple-300 flex items-center justify-center cursor-pointer hover:bg-purple-100 text-purple-600 shrink-0 overflow-hidden relative">
-                    {newCatImagePreview ? (
-                      <img src={newCatImagePreview} alt="Logo preview" className="w-full h-full object-cover" />
-                    ) : (
-                      <Upload size={18} />
+                  <div className="relative shrink-0">
+                    <label
+                      className="w-12 h-12 rounded-xl border-2 border-dashed border-purple-300 flex items-center justify-center cursor-pointer hover:bg-purple-100 text-purple-600 overflow-hidden bg-white"
+                      title="Upload or change brand logo"
+                    >
+                      {newCatImagePreview ? (
+                        <img src={newCatImagePreview} alt="Logo preview" className="w-full h-full object-contain p-1" />
+                      ) : (
+                        <Upload size={18} />
+                      )}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => {
+                          setRemoveEditingCatLogo(false);
+                          handleCatImageChange(e);
+                        }}
+                        className="hidden"
+                      />
+                    </label>
+                    {newCatImagePreview && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNewCatImage(null);
+                          setNewCatImagePreview(null);
+                          if (editingCategory) setRemoveEditingCatLogo(true);
+                        }}
+                        className="absolute -top-1.5 -right-1.5 w-4.5 h-4.5 rounded-full bg-rose-600 text-white flex items-center justify-center shadow-xs cursor-pointer border-none"
+                        title="Remove logo"
+                      >
+                        <X size={10} />
+                      </button>
                     )}
-                    <input type="file" accept="image/*" onChange={handleCatImageChange} className="hidden" />
-                  </label>
+                  </div>
                   <input
                     type="text"
                     placeholder="Brand name (e.g. Apple, Samsung, Vivo)..."
                     value={newCatName}
                     onChange={(e) => setNewCatName(e.target.value)}
-                    className="flex-1 border border-gray-300 rounded-xl px-3 py-2 text-sm font-bold outline-none focus:ring-2 focus:ring-purple-500 bg-white"
+                    className="flex-1 border border-gray-300 rounded-xl px-3 py-2 text-sm font-bold text-gray-900 outline-none focus:ring-2 focus:ring-purple-500 bg-white"
                   />
                   <button
                     type="submit"
                     disabled={isAddingCat || !newCatName.trim()}
-                    className="bg-[#5c0099] hover:bg-[#470077] text-white px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+                    className="bg-[#5c0099] hover:bg-[#470077] text-white px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
                   >
-                    {isAddingCat ? 'Adding...' : '+ Add'}
+                    {isAddingCat ? (editingCategory ? 'Saving...' : 'Adding...') : (editingCategory ? 'Save Changes' : '+ Add')}
                   </button>
                 </div>
               </form>
@@ -4254,28 +4395,49 @@ export default function CashierDevices() {
               {/* Brands List */}
               <div className="flex flex-col gap-2">
                 <span className="text-xs font-bold text-gray-600 uppercase tracking-wider">Existing Brands ({categories.length})</span>
-                <div className="grid grid-cols-2 gap-2.5 max-h-60 overflow-y-auto pr-1">
-                  {categories.map((cat) => (
-                    <div key={cat.id} className="flex items-center justify-between p-2.5 bg-gray-50 border border-gray-200 rounded-xl hover:border-purple-200 transition-colors">
-                      <div className="flex items-center gap-2 overflow-hidden">
-                        <div className="w-8 h-8 rounded-lg bg-white border border-gray-200 flex items-center justify-center shrink-0 overflow-hidden">
-                          {cat.logoUrl ? (
-                            <img src={cat.logoUrl} alt={cat.name} className="w-full h-full object-contain" />
-                          ) : (
-                            <span className="text-[10px] font-black text-gray-400">{cat.name.slice(0, 2).toUpperCase()}</span>
-                          )}
-                        </div>
-                        <span className="text-xs font-bold text-gray-800 truncate">{cat.name}</span>
-                      </div>
-                      <button
-                        onClick={() => handleDeleteCategory(cat.id, cat.name)}
-                        className="text-rose-500 hover:text-rose-700 p-1 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer shrink-0"
-                        title="Delete Brand"
+                <div className="grid grid-cols-2 gap-2.5 max-h-64 overflow-y-auto overscroll-contain pr-1">
+                  {categories.map((cat) => {
+                    const isBeingEdited = editingCategory?.id === cat.id;
+                    return (
+                      <div
+                        key={cat.id}
+                        className={`flex items-center justify-between p-2.5 border rounded-xl transition-colors ${
+                          isBeingEdited
+                            ? 'bg-purple-50 border-purple-400 ring-1 ring-purple-300'
+                            : 'bg-gray-50 border-gray-200 hover:border-purple-200'
+                        }`}
                       >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  ))}
+                        <div className="flex items-center gap-2 overflow-hidden min-w-0">
+                          <div className="w-8 h-8 rounded-lg bg-white border border-gray-200 flex items-center justify-center shrink-0 overflow-hidden">
+                            {cat.logoUrl ? (
+                              <img src={cat.logoUrl} alt={cat.name} className="w-full h-full object-contain" />
+                            ) : (
+                              <span className="text-[10px] font-black text-gray-400">{cat.name.slice(0, 2).toUpperCase()}</span>
+                            )}
+                          </div>
+                          <span className="text-xs font-bold text-gray-800 truncate">{cat.name}</span>
+                        </div>
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleStartEditCategory(cat)}
+                            className="text-purple-600 hover:text-purple-800 p-1 hover:bg-purple-100 rounded-lg transition-colors cursor-pointer"
+                            title="Edit Brand"
+                          >
+                            <Pencil size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCategory(cat.id, cat.name)}
+                            className="text-rose-500 hover:text-rose-700 p-1 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                            title="Delete Brand"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </div>
