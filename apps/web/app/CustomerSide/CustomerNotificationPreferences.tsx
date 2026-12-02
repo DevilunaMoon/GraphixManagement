@@ -112,14 +112,16 @@ export default function CustomerNotificationPreferences() {
               </div>
               <button
                 type="button"
+                role="switch"
+                aria-checked={preferences.orderUpdates}
                 onClick={() => togglePreference('orderUpdates')}
-                className={`w-12 h-6 rounded-full relative cursor-pointer transition-colors duration-200 ease-in-out shrink-0 border-none p-0 focus:outline-none ${
+                className={`w-12 h-6 rounded-full relative cursor-pointer transition-colors duration-300 ease-in-out shrink-0 border-none p-0 focus:outline-none focus:ring-2 focus:ring-purple-300 ${
                   preferences.orderUpdates ? 'bg-[#8b00cc]' : 'bg-gray-300'
                 }`}
               >
-                <div
-                  className={`w-5 h-5 rounded-full bg-white shadow-md absolute top-0.5 transition-all duration-200 ease-in-out ${
-                    preferences.orderUpdates ? 'left-6.5' : 'left-0.5'
+                <span
+                  className={`block w-5 h-5 rounded-full bg-white shadow-md absolute top-0.5 left-0.5 transition-transform duration-300 ease-in-out ${
+                    preferences.orderUpdates ? 'translate-x-6' : 'translate-x-0'
                   }`}
                 />
               </button>
@@ -140,14 +142,16 @@ export default function CustomerNotificationPreferences() {
               </div>
               <button
                 type="button"
+                role="switch"
+                aria-checked={preferences.deviceRepairStatus}
                 onClick={() => togglePreference('deviceRepairStatus')}
-                className={`w-12 h-6 rounded-full relative cursor-pointer transition-colors duration-200 ease-in-out shrink-0 border-none p-0 focus:outline-none ${
+                className={`w-12 h-6 rounded-full relative cursor-pointer transition-colors duration-300 ease-in-out shrink-0 border-none p-0 focus:outline-none focus:ring-2 focus:ring-purple-300 ${
                   preferences.deviceRepairStatus ? 'bg-[#8b00cc]' : 'bg-gray-300'
                 }`}
               >
-                <div
-                  className={`w-5 h-5 rounded-full bg-white shadow-md absolute top-0.5 transition-all duration-200 ease-in-out ${
-                    preferences.deviceRepairStatus ? 'left-6.5' : 'left-0.5'
+                <span
+                  className={`block w-5 h-5 rounded-full bg-white shadow-md absolute top-0.5 left-0.5 transition-transform duration-300 ease-in-out ${
+                    preferences.deviceRepairStatus ? 'translate-x-6' : 'translate-x-0'
                   }`}
                 />
               </button>
@@ -168,14 +172,16 @@ export default function CustomerNotificationPreferences() {
               </div>
               <button
                 type="button"
+                role="switch"
+                aria-checked={preferences.promotionsAndOffers}
                 onClick={() => togglePreference('promotionsAndOffers')}
-                className={`w-12 h-6 rounded-full relative cursor-pointer transition-colors duration-200 ease-in-out shrink-0 border-none p-0 focus:outline-none ${
+                className={`w-12 h-6 rounded-full relative cursor-pointer transition-colors duration-300 ease-in-out shrink-0 border-none p-0 focus:outline-none focus:ring-2 focus:ring-purple-300 ${
                   preferences.promotionsAndOffers ? 'bg-[#8b00cc]' : 'bg-gray-300'
                 }`}
               >
-                <div
-                  className={`w-5 h-5 rounded-full bg-white shadow-md absolute top-0.5 transition-all duration-200 ease-in-out ${
-                    preferences.promotionsAndOffers ? 'left-6.5' : 'left-0.5'
+                <span
+                  className={`block w-5 h-5 rounded-full bg-white shadow-md absolute top-0.5 left-0.5 transition-transform duration-300 ease-in-out ${
+                    preferences.promotionsAndOffers ? 'translate-x-6' : 'translate-x-0'
                   }`}
                 />
               </button>

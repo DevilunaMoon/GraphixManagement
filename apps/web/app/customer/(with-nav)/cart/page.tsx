@@ -55,6 +55,22 @@ export default function CartPage() {
     }
   };
 
+  const removeSelectedItems = async () => {
+    if (selectedItemIds.length === 0) return;
+    const idsToDelete = [...selectedItemIds];
+    setCartItems(prev => prev.filter(item => !idsToDelete.includes(item.id)));
+    setSelectedItemIds([]);
+    try {
+      await Promise.all(
+        idsToDelete.map(id => fetch(`/api/cart/${id}`, { method: 'DELETE' }))
+      );
+      window.dispatchEvent(new Event('cartUpdated'));
+    } catch (err) {
+      console.error('Failed to bulk delete cart items:', err);
+      fetchCart();
+    }
+  };
+
   const toggleSelect = (id: string) => {
     setSelectedItemIds(prev => 
       prev.includes(id) ? prev.filter(itemId => itemId !== id) : [...prev, id]
@@ -142,121 +158,243 @@ export default function CartPage() {
           </button>
         </div>
       ) : (
-        <div className="flex flex-col lg:flex-row gap-6 items-start">
-          <div className="flex-1 w-full bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-purple-100/90 flex flex-col gap-5">
-            <div className="flex items-center justify-between pb-3.5 border-b border-purple-100">
-              <label className="flex items-center gap-2.5 cursor-pointer select-none">
-                <input 
-                  type="checkbox" 
-                  checked={selectedItemIds.length === cartItems.length && cartItems.length > 0} 
-                  onChange={toggleSelectAll} 
-                  className="w-4.5 h-4.5 accent-[#8b00cc] cursor-pointer rounded" 
+        <div className="flex flex-col gap-4 w-full pb-6">
+          {/* Shopee-Style Desktop Column Header Bar */}
+          <div className="hidden md:grid grid-cols-12 items-center gap-4 bg-white rounded-2xl px-6 py-3.5 shadow-xs border border-purple-100/90 text-xs font-bold text-gray-500 uppercase tracking-wider">
+            <div className="col-span-5 flex items-center gap-3">
+              <input
+                type="checkbox"
+                checked={selectedItemIds.length === cartItems.length && cartItems.length > 0}
+                onChange={toggleSelectAll}
+                className="w-4.5 h-4.5 accent-[#8b00cc] cursor-pointer rounded"
+              />
+              <span className="text-gray-700">Product</span>
+            </div>
+            <div className="col-span-2 text-center">Unit Price</div>
+            <div className="col-span-2 text-center">Quantity</div>
+            <div className="col-span-2 text-center">Total Price</div>
+            <div className="col-span-1 text-center">Actions</div>
+          </div>
+
+          {/* Cart Items Card */}
+          <div className="w-full bg-white rounded-2xl shadow-xs border border-purple-100/90 overflow-hidden divide-y divide-purple-100/70">
+            {/* Store / Brand Group Header (Shopee-style) */}
+            <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 bg-purple-50/40">
+              <label className="flex items-center gap-3 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={selectedItemIds.length === cartItems.length && cartItems.length > 0}
+                  onChange={toggleSelectAll}
+                  className="w-4.5 h-4.5 accent-[#8b00cc] cursor-pointer rounded"
                 />
-                <span className="font-bold text-gray-900 text-sm">Select All ({cartItems.length} items)</span>
-              </label>
-              {selectedItemIds.length > 0 && (
-                <span className="text-xs font-bold text-[#8b00cc] bg-purple-50 px-2.5 py-1 rounded-full">
-                  {selectedItemIds.length} Selected
+                <span className="inline-flex items-center gap-1.5 bg-[#8b00cc] text-white text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider">
+                  GraphiX
                 </span>
-              )}
+                <span className="font-extrabold text-gray-900 text-sm">GraphiX Official Store</span>
+              </label>
+              <span className="text-xs font-semibold text-gray-500">
+                {cartItems.length} {cartItems.length === 1 ? 'item' : 'items'}
+              </span>
             </div>
 
-            <div className="flex flex-col gap-3.5">
-              {cartItems.map(item => {
-                const vars = item.variations ? JSON.parse(item.variations) : [];
-                const basePrice = vars.length > 0 ? vars.reduce((sum: number, v: any) => sum + (v.price || 0), 0) : item.device.price;
-                const maxStock = vars.length > 0 
-                  ? Math.min(...vars.map((v: any) => v.stock !== undefined ? v.stock : item.device.stock))
-                  : item.device.stock;
-                const isDiscountActive = Boolean(
-                  item.device.discount && 
-                  item.device.discount > 0 &&
-                  (!item.device.discountStartDate || new Date(item.device.discountStartDate) <= now) &&
-                  (!item.device.discountEndDate || new Date(item.device.discountEndDate) >= now)
-                );
-                const discountPercent = isDiscountActive ? item.device.discount : 0;
-                const effectiveUnitPrice = discountPercent > 0 ? (basePrice * (1 - discountPercent / 100)) : basePrice;
-                const img = item.device.images?.[0] || item.device.image;
+            {/* Individual Cart Rows */}
+            {cartItems.map(item => {
+              const vars = item.variations ? JSON.parse(item.variations) : [];
+              const basePrice = vars.length > 0 ? vars.reduce((sum: number, v: any) => sum + (v.price || 0), 0) : item.device.price;
+              const maxStock = vars.length > 0
+                ? Math.min(...vars.map((v: any) => v.stock !== undefined ? v.stock : item.device.stock))
+                : item.device.stock;
+              const isDiscountActive = Boolean(
+                item.device.discount &&
+                item.device.discount > 0 &&
+                (!item.device.discountStartDate || new Date(item.device.discountStartDate) <= now) &&
+                (!item.device.discountEndDate || new Date(item.device.discountEndDate) >= now)
+              );
+              const discountPercent = isDiscountActive ? item.device.discount : 0;
+              const effectiveUnitPrice = discountPercent > 0 ? (basePrice * (1 - discountPercent / 100)) : basePrice;
+              const img = item.device.images?.[0] || item.device.image;
+              const isChecked = selectedItemIds.includes(item.id);
 
-                return (
-                  <div key={item.id} className="flex flex-col sm:flex-row items-start sm:items-center gap-4 p-4 border border-purple-100/80 rounded-2xl bg-[#faf8fd] hover:border-purple-300 transition-colors shadow-2xs">
-                    <input 
-                      type="checkbox" 
-                      checked={selectedItemIds.includes(item.id)} 
-                      onChange={() => toggleSelect(item.id)} 
-                      className="w-4.5 h-4.5 accent-[#8b00cc] cursor-pointer shrink-0 mt-1 sm:mt-0 rounded" 
+              return (
+                <div
+                  key={item.id}
+                  className={`grid grid-cols-1 md:grid-cols-12 items-center gap-4 px-5 sm:px-6 py-4 transition-colors ${
+                    isChecked ? 'bg-purple-50/30' : 'bg-white hover:bg-gray-50/60'
+                  }`}
+                >
+                  {/* Product Info Column */}
+                  <div className="md:col-span-5 flex items-center gap-3.5 min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      onChange={() => toggleSelect(item.id)}
+                      className="w-4.5 h-4.5 accent-[#8b00cc] cursor-pointer shrink-0 rounded"
                     />
-                    
-                    <div className="w-20 h-20 bg-white rounded-xl overflow-hidden shrink-0 border border-purple-100 p-1.5 flex items-center justify-center relative">
+
+                    <div
+                      onClick={() => router.push(`/customer/product-info?id=${item.device.id}`)}
+                      className="w-20 h-20 bg-white rounded-xl overflow-hidden shrink-0 border border-purple-100 p-1.5 flex items-center justify-center relative cursor-pointer hover:border-purple-300 transition-colors"
+                    >
                       {discountPercent > 0 && (
                         <span className="absolute top-1 left-1 bg-rose-600 text-white text-[9px] font-black px-1.5 py-0.2 rounded shadow-2xs">
                           {discountPercent}% OFF
                         </span>
                       )}
-                      {img ? <img src={img} alt={item.device.name} className="w-full h-full object-contain mix-blend-multiply" /> : <span className="text-[10px] text-gray-400 font-bold">No Image</span>}
+                      {img ? (
+                        <img src={img} alt={item.device.name} className="w-full h-full object-contain mix-blend-multiply" />
+                      ) : (
+                        <span className="text-[10px] text-gray-400 font-bold">No Image</span>
+                      )}
                     </div>
 
-                    <div className="flex-1 flex flex-col gap-0.5">
-                      <h4 className="font-bold text-base text-gray-950 m-0 leading-snug">{item.device.name}</h4>
+                    <div className="flex-1 min-w-0 flex flex-col gap-1">
+                      <h4
+                        onClick={() => router.push(`/customer/product-info?id=${item.device.id}`)}
+                        className="font-bold text-sm sm:text-base text-gray-950 m-0 leading-snug truncate cursor-pointer hover:text-[#8b00cc] transition-colors"
+                      >
+                        {item.device.name}
+                      </h4>
                       {vars.length > 0 && (
-                        <span className="text-xs text-purple-700 font-semibold">
-                          {vars.map((v: any) => v.name).join(', ')}
-                        </span>
+                        <div className="flex flex-wrap gap-1">
+                          {vars.map((v: any, vIdx: number) => (
+                            <span
+                              key={vIdx}
+                              className="inline-block text-[11px] font-semibold text-purple-700 bg-purple-50 border border-purple-100 px-2 py-0.5 rounded-md"
+                            >
+                              {v.name}
+                            </span>
+                          ))}
+                        </div>
                       )}
-                      <div className="flex items-baseline gap-2 flex-wrap mt-0.5">
-                        <span className="text-[#8b00cc] font-black text-lg">₱ {(effectiveUnitPrice * item.quantity).toLocaleString()}</span>
+                      {/* Mobile-only price display */}
+                      <div className="flex md:hidden items-baseline gap-2 mt-0.5">
+                        <span className="text-[#8b00cc] font-black text-base">₱{(effectiveUnitPrice * item.quantity).toLocaleString()}</span>
                         {discountPercent > 0 && (
-                          <span className="text-xs text-gray-400 line-through font-semibold">₱ {(basePrice * item.quantity).toLocaleString()}</span>
+                          <span className="text-xs text-gray-400 line-through font-semibold">₱{(basePrice * item.quantity).toLocaleString()}</span>
                         )}
                       </div>
                     </div>
+                  </div>
 
-                    <div className="flex items-center gap-4 mt-2 sm:mt-0 w-full sm:w-auto justify-between sm:justify-end">
-                      <div className="flex items-center border border-purple-200/80 rounded-xl bg-white overflow-hidden p-0.5">
-                        <button onClick={() => updateQuantity(item.id, item.quantity - 1)} className="w-7 h-7 bg-transparent border-none text-gray-700 hover:bg-purple-50 hover:text-[#8b00cc] rounded-lg cursor-pointer disabled:opacity-30 flex items-center justify-center" disabled={item.quantity <= 1}><Minus size={13} strokeWidth={2.5} /></button>
-                        <span className="w-7 text-center font-black text-xs text-gray-900">{item.quantity}</span>
-                        <button onClick={() => updateQuantity(item.id, item.quantity + 1)} className="w-7 h-7 bg-transparent border-none text-gray-700 hover:bg-purple-50 hover:text-[#8b00cc] rounded-lg cursor-pointer disabled:opacity-30 flex items-center justify-center" disabled={item.quantity >= maxStock || maxStock <= 0}><Plus size={13} strokeWidth={2.5} /></button>
-                      </div>
-                      <button onClick={() => removeItem(item.id)} className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-xl cursor-pointer bg-transparent border-none transition-colors" title="Remove item">
-                        <Trash size={18} />
+                  {/* Unit Price Column (Desktop) */}
+                  <div className="hidden md:flex md:col-span-2 flex-col items-center justify-center">
+                    <span className="text-sm font-bold text-gray-800">₱{effectiveUnitPrice.toLocaleString()}</span>
+                    {discountPercent > 0 && (
+                      <span className="text-xs text-gray-400 line-through font-medium">₱{basePrice.toLocaleString()}</span>
+                    )}
+                  </div>
+
+                  {/* Quantity Column */}
+                  <div className="md:col-span-2 flex items-center justify-between md:justify-center gap-3 pl-8 md:pl-0">
+                    <div className="flex items-center border border-gray-200 rounded-lg bg-white overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => updateQuantity(item.id, item.quantity - 1)}
+                        className="w-8 h-8 bg-transparent border-none text-gray-700 hover:bg-purple-50 hover:text-[#8b00cc] cursor-pointer disabled:opacity-30 flex items-center justify-center transition-colors"
+                        disabled={item.quantity <= 1}
+                      >
+                        <Minus size={13} strokeWidth={2.5} />
+                      </button>
+                      <span className="w-9 text-center font-bold text-xs text-gray-900 border-x border-gray-200 py-1.5">
+                        {item.quantity}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => updateQuantity(item.id, item.quantity + 1)}
+                        className="w-8 h-8 bg-transparent border-none text-gray-700 hover:bg-purple-50 hover:text-[#8b00cc] cursor-pointer disabled:opacity-30 flex items-center justify-center transition-colors"
+                        disabled={item.quantity >= maxStock || maxStock <= 0}
+                      >
+                        <Plus size={13} strokeWidth={2.5} />
                       </button>
                     </div>
+
+                    {/* Mobile-only delete button */}
+                    <button
+                      type="button"
+                      onClick={() => removeItem(item.id)}
+                      className="md:hidden inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-gray-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer bg-transparent border-none transition-colors"
+                    >
+                      <Trash size={14} />
+                      <span>Delete</span>
+                    </button>
                   </div>
-                );
-              })}
-            </div>
+
+                  {/* Line Total Price Column (Desktop) */}
+                  <div className="hidden md:flex md:col-span-2 items-center justify-center">
+                    <span className="text-[#8b00cc] font-black text-base">
+                      ₱{(effectiveUnitPrice * item.quantity).toLocaleString()}
+                    </span>
+                  </div>
+
+                  {/* Actions Column (Desktop) */}
+                  <div className="hidden md:flex md:col-span-1 items-center justify-center">
+                    <button
+                      type="button"
+                      onClick={() => removeItem(item.id)}
+                      className="text-xs font-semibold text-gray-500 hover:text-rose-600 hover:underline cursor-pointer bg-transparent border-none transition-colors"
+                      title="Delete item"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
-          {/* Order Summary Sticky Card */}
-          <div className="w-full lg:w-[340px] bg-white rounded-3xl p-6 shadow-sm border border-purple-100/90 flex flex-col gap-4 sticky top-24">
-            <h3 className="font-black text-lg text-gray-950 m-0 border-b border-purple-100 pb-3">Order Summary</h3>
-            <div className="flex justify-between items-center text-gray-600 font-semibold text-xs sm:text-sm">
-              <span>Selected Items</span>
-              <span className="font-bold text-gray-900">{selectedItems.length}</span>
+          {/* Shopee-Style Sticky Bottom Order Summary / Checkout Bar */}
+          <div className="sticky bottom-3 z-30 w-full bg-white rounded-2xl border border-purple-200/90 shadow-[0_-6px_24px_rgba(92,0,153,0.08)] px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+            {/* Left Controls: Select All + Delete */}
+            <div className="flex items-center gap-4 sm:gap-6 flex-wrap">
+              <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={selectedItemIds.length === cartItems.length && cartItems.length > 0}
+                  onChange={toggleSelectAll}
+                  className="w-4.5 h-4.5 accent-[#8b00cc] cursor-pointer rounded"
+                />
+                <span className="font-bold text-gray-800 text-xs sm:text-sm">
+                  Select All ({cartItems.length})
+                </span>
+              </label>
+
+              <button
+                type="button"
+                onClick={removeSelectedItems}
+                disabled={selectedItemIds.length === 0}
+                className="text-xs sm:text-sm font-semibold text-gray-600 hover:text-rose-600 disabled:opacity-40 disabled:hover:text-gray-600 disabled:cursor-not-allowed cursor-pointer bg-transparent border-none transition-colors"
+              >
+                Delete
+              </button>
             </div>
-            {totalDiscountSaved > 0 && (
-              <>
-                <div className="flex justify-between items-center text-gray-500 font-medium text-xs sm:text-sm">
-                  <span>Subtotal</span>
-                  <span>₱ {subtotalOriginal.toLocaleString()}</span>
+
+            {/* Right Controls: Savings + Total + Check Out Button */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3 sm:gap-5">
+              <div className="flex flex-col items-end justify-center">
+                <div className="flex items-baseline gap-2 flex-wrap justify-end">
+                  <span className="text-xs sm:text-sm font-semibold text-gray-700">
+                    Total ({selectedItems.length} {selectedItems.length === 1 ? 'item' : 'items'}):
+                  </span>
+                  <span className="text-xl sm:text-2xl font-black text-[#8b00cc] tracking-tight">
+                    ₱{totalPrice.toLocaleString()}
+                  </span>
                 </div>
-                <div className="flex justify-between items-center text-rose-600 font-bold text-xs sm:text-sm">
-                  <span>Discount Savings</span>
-                  <span>- ₱ {totalDiscountSaved.toLocaleString()}</span>
-                </div>
-              </>
-            )}
-            <div className="flex justify-between items-center text-gray-900 font-black text-lg pt-3 border-t border-purple-100">
-              <span>Total</span>
-              <span className="text-[#8b00cc]">₱ {totalPrice.toLocaleString()}</span>
+                {totalDiscountSaved > 0 && (
+                  <span className="text-[11px] font-bold text-rose-600">
+                    Saved ₱{totalDiscountSaved.toLocaleString()}
+                  </span>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCheckout}
+                disabled={selectedItemIds.length === 0}
+                className="px-8 sm:px-10 py-3 bg-gradient-to-r from-[#8b00cc] via-[#9d00e6] to-[#bd00ff] hover:from-[#7a00b3] hover:to-[#a900e6] text-white font-black text-sm rounded-xl border-none cursor-pointer shadow-md shadow-purple-500/25 hover:shadow-lg transition-all active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
+              >
+                Check Out
+              </button>
             </div>
-            <button 
-              onClick={handleCheckout}
-              disabled={selectedItemIds.length === 0}
-              className="w-full py-3.5 mt-2 bg-gradient-to-r from-[#8b00cc] via-[#9d00e6] to-[#bd00ff] hover:from-[#7a00b3] hover:to-[#a900e6] text-white font-black text-sm rounded-xl border-none cursor-pointer shadow-md shadow-purple-500/25 hover:shadow-lg hover:-translate-y-0.5 transition-all uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Checkout ({selectedItems.length})
-            </button>
           </div>
         </div>
       )}
