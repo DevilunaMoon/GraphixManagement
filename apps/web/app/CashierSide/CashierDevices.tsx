@@ -1062,27 +1062,43 @@ export default function CashierDevices() {
     }
   };
 
-  const handleDeleteCategory = async (catId: string, catName: string) => {
-    if (!confirm(`Are you sure you want to delete brand "${catName}"?`)) return;
+  const [brandToDelete, setBrandToDelete] = useState<{ id: string; name: string; logoUrl?: string | null } | null>(null);
+  const [brandDeleteError, setBrandDeleteError] = useState<string | null>(null);
+
+  const handleDeleteCategory = (catId: string, catName: string, logoUrl?: string | null) => {
+    setBrandDeleteError(null);
+    setBrandToDelete({ id: catId, name: catName, logoUrl });
+  };
+
+  const handleConfirmDeleteBrand = async () => {
+    if (!brandToDelete) return;
     setIsDeletingCats(true);
+    setBrandDeleteError(null);
     try {
       const res = await fetch('/api/categories', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids: [catId] })
+        body: JSON.stringify({ ids: [brandToDelete.id] })
       });
       if (res.ok) {
+        const deletedName = brandToDelete.name;
+        const deletedId = brandToDelete.id;
+        setBrandToDelete(null);
+        if (editingCategory?.id === deletedId) {
+          handleCancelEditCategory();
+        }
         fetchCategories();
-        if (selectedCategory === catId) setSelectedCategory('All');
-        setSuccessModalContent({ title: 'Brand Deleted', message: `Brand "${catName}" has been removed.` });
+        fetchProducts();
+        if (selectedCategory === deletedId) setSelectedCategory('All');
+        setSuccessModalContent({ title: 'Brand Deleted', message: `Brand "${deletedName}" has been removed.` });
         setSuccessModalOpen(true);
       } else {
         const data = await res.json().catch(() => ({}));
-        alert(data.error || 'Failed to delete brand. It may be assigned to existing products.');
+        setBrandDeleteError(data.error || 'Failed to delete brand. Please try again.');
       }
     } catch (err: any) {
       console.error(err);
-      alert('Network error while deleting brand');
+      setBrandDeleteError('Network error while deleting brand.');
     } finally {
       setIsDeletingCats(false);
     }
@@ -4428,7 +4444,7 @@ export default function CashierDevices() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleDeleteCategory(cat.id, cat.name)}
+                            onClick={() => handleDeleteCategory(cat.id, cat.name, cat.logoUrl)}
                             className="text-rose-500 hover:text-rose-700 p-1 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
                             title="Delete Brand"
                           >
@@ -4440,6 +4456,76 @@ export default function CashierDevices() {
                   })}
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Custom Delete Brand Confirmation Modal */}
+      {brandToDelete && (
+        <div
+          className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in overscroll-contain"
+          onClick={() => {
+            if (!isDeletingCats) {
+              setBrandToDelete(null);
+              setBrandDeleteError(null);
+            }
+          }}
+        >
+          <div
+            className="bg-white rounded-2xl w-full max-w-sm p-6 text-center shadow-2xl border border-rose-100 animate-in zoom-in-95 flex flex-col items-center gap-3.5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-13 h-13 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shadow-2xs">
+              <Trash2 size={24} />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <h3 className="font-black text-lg text-gray-900 m-0">Delete Brand?</h3>
+              <p className="text-xs text-gray-500 font-medium m-0 leading-relaxed">
+                Are you sure you want to delete this brand? Any products linked to it will be unlinked safely.
+              </p>
+            </div>
+
+            {/* Brand Preview Pill */}
+            <div className="w-full flex items-center justify-center gap-2.5 bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5">
+              <div className="w-8 h-8 rounded-lg bg-white border border-gray-200 flex items-center justify-center shrink-0 overflow-hidden">
+                {brandToDelete.logoUrl ? (
+                  <img src={brandToDelete.logoUrl} alt={brandToDelete.name} className="w-full h-full object-contain p-0.5" />
+                ) : (
+                  <span className="text-[10px] font-black text-purple-700">{brandToDelete.name.slice(0, 2).toUpperCase()}</span>
+                )}
+              </div>
+              <span className="text-sm font-bold text-gray-900 truncate">{brandToDelete.name}</span>
+            </div>
+
+            {brandDeleteError && (
+              <div className="w-full p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold text-left">
+                {brandDeleteError}
+              </div>
+            )}
+
+            <div className="flex items-center gap-2.5 w-full pt-1">
+              <button
+                type="button"
+                disabled={isDeletingCats}
+                onClick={() => {
+                  setBrandToDelete(null);
+                  setBrandDeleteError(null);
+                }}
+                className="flex-1 py-2.5 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 font-bold text-xs sm:text-sm transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingCats}
+                onClick={handleConfirmDeleteBrand}
+                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1.5 border-none"
+              >
+                <Trash2 size={14} />
+                <span>{isDeletingCats ? 'Deleting...' : 'Delete Brand'}</span>
+              </button>
             </div>
           </div>
         </div>
