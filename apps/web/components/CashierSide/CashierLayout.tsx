@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
-import { List, X, LogOut, Paintbrush, ChevronLeft, ChevronRight, ShoppingCart, Smartphone, Bell, ReceiptText, ChevronDown, ChevronUp, User, Settings, KeyRound } from 'lucide-react';
+import { List, X, LogOut, Paintbrush, ChevronLeft, ChevronRight, ShoppingCart, Smartphone, Bell, ReceiptText, ChevronDown, ChevronUp, User, Settings, KeyRound, CreditCard } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { BranchProvider, useBranch } from '../../context/BranchContext';
 
@@ -15,6 +15,7 @@ function CashierLayoutContent({ children }: { children: React.ReactNode }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [pendingInstallmentsCount, setPendingInstallmentsCount] = useState(0);
   const [isOrderHistoryOpen, setIsOrderHistoryOpen] = useState(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
@@ -124,12 +125,32 @@ function CashierLayoutContent({ children }: { children: React.ReactNode }) {
     }
   }, [pathname]);
 
+  useEffect(() => {
+    const fetchPendingInstallments = async () => {
+      try {
+        const res = await fetch('/api/admin/installment-applications?limit=1', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          setPendingInstallmentsCount(data.pendingCount || 0);
+        }
+      } catch {}
+    };
+    fetchPendingInstallments();
+    const interval = setInterval(fetchPendingInstallments, 30000);
+    window.addEventListener('installmentsUpdated', fetchPendingInstallments);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('installmentsUpdated', fetchPendingInstallments);
+    };
+  }, [pathname]);
+
   const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);
   const toggleCollapse = () => setIsCollapsed(!isCollapsed);
 
   const navItems = [
     { href: '/cashier/dashboard', label: 'POS', icon: ShoppingCart },
     { href: '/cashier/devices', label: 'Product Inventory', icon: Smartphone },
+    { href: '/cashier/installments', label: 'Installments', icon: CreditCard },
     { href: '/cashier/notifications', label: 'Notifications', icon: Bell },
     { href: '/cashier/records', label: 'Order History', icon: ReceiptText },
     { href: '/cashier/profile', label: 'My Profile', icon: User },
@@ -392,6 +413,11 @@ function CashierLayoutContent({ children }: { children: React.ReactNode }) {
                   {item.label === 'Notifications' && unreadCount > 0 && (
                     <span className={`absolute bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center shadow-md ${isCollapsed ? 'top-[-8px] right-[4px] w-4 h-4' : 'top-1/2 -translate-y-1/2 right-4 w-5 h-5'}`}>
                       {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                  )}
+                  {item.label === 'Installments' && pendingInstallmentsCount > 0 && (
+                    <span className={`absolute bg-amber-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center shadow-md ${isCollapsed ? 'top-[-8px] right-[4px] w-4 h-4' : 'top-1/2 -translate-y-1/2 right-4 w-5 h-5'}`}>
+                      {pendingInstallmentsCount > 9 ? '9+' : pendingInstallmentsCount}
                     </span>
                   )}
                   {!isCollapsed && <span className={`text-[15px] tracking-wide ${isActive ? 'text-[#7e22ce] font-bold' : 'text-[#5b4a7a]'}`}>{item.label}</span>}

@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { Bell, Check, Clock, ShoppingCart, X, AlertTriangle, AlertCircle, Package, ArrowRight, CheckCheck, RotateCcw, RefreshCw, CheckCircle2, Wrench, FileText, CreditCard } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 
 interface Notification {
   id: string;
@@ -23,6 +24,7 @@ const formatDateTime = (dateStr: string) => {
 };
 
 export default function CashierNotifications() {
+  const router = useRouter();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -418,6 +420,18 @@ export default function CashierNotifications() {
                           </button>
                         )}
                       </>
+                    ) : isInstallment ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!notification.isRead) handleAction(notification.id, 'READ', false);
+                          router.push('/cashier/installments');
+                        }}
+                        className="shrink-0 px-4 py-2 bg-gradient-to-r from-[#8b00cc] to-[#bd00ff] hover:brightness-105 text-white font-bold text-xs rounded-xl shadow-sm transition-all flex items-center gap-1.5 cursor-pointer border-none"
+                      >
+                        <FileText size={14} />
+                        <span>Review Application &rarr;</span>
+                      </button>
                     ) : isCashReservation ? (
                       !isPaid && !isStockReleased && (
                         <>

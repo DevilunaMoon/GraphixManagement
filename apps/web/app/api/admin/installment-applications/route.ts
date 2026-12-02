@@ -19,8 +19,8 @@ export async function GET(req: Request) {
       select: { id: true, role: true, branch: true }
     });
 
-    if (!user || !['ADMIN', 'SUPER_ADMIN'].includes(user.role)) {
-      return NextResponse.json({ error: "Forbidden: Administrator access required" }, { status: 403 });
+    if (!user || !['ADMIN', 'SUPER_ADMIN', 'CASHIER'].includes(user.role)) {
+      return NextResponse.json({ error: "Forbidden: Staff access required" }, { status: 403 });
     }
 
     const { searchParams } = new URL(req.url);
@@ -35,8 +35,8 @@ export async function GET(req: Request) {
     const where: any = {};
 
     // 1. Strict Branch Access Isolation
-    if (user.role === 'ADMIN') {
-      // Branch Admin is HARD-LOCKED to their assigned branch
+    if (user.role === 'ADMIN' || user.role === 'CASHIER') {
+      // Branch Admin & Cashier are HARD-LOCKED to their assigned branch
       where.branch = user.branch || 'Tagoloan';
     } else if (user.role === 'SUPER_ADMIN') {
       // Super Admin can monitor all or filter by requested branch
