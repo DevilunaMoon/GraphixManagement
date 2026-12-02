@@ -229,6 +229,13 @@ function CustomerProductInfoContent() {
     return entry ? entry[1] : null;
   }, [selectedVariations]);
 
+  const selectedColorVar = useMemo(() => {
+    const entry = Object.entries(selectedVariations).find(
+      ([sec]) => sec.toLowerCase() === 'color'
+    );
+    return entry ? entry[1] : null;
+  }, [selectedVariations]);
+
   const hasPerStorageColorMap = Object.keys(variantColorStock).length > 0;
 
   const getEffectiveOptionStock = (section: string, v: any): number => {
@@ -236,6 +243,11 @@ function CustomerProductInfoContent() {
       const colorMap = variantColorStock[selectedStorageVar.id];
       const rawCount = colorMap ? (colorMap[(v.name || '').trim().toLowerCase()] ?? 0) : 0;
       return Math.min(selectedStorageVar.stock ?? rawCount, rawCount);
+    }
+    if (section.toLowerCase() !== 'color' && selectedColorVar && v?.id && hasPerStorageColorMap) {
+      const colorMap = variantColorStock[v.id];
+      const rawCount = colorMap ? (colorMap[(selectedColorVar.name || '').trim().toLowerCase()] ?? 0) : 0;
+      return Math.min(v.stock ?? rawCount, rawCount);
     }
     return v.stock ?? 0;
   };
@@ -966,6 +978,15 @@ function CustomerProductInfoContent() {
                                               updated[colorKey] = availColors[0];
                                             }
                                           }
+                                        }
+                                      }
+                                      // If Color changed, clear any incompatible Storage selection
+                                      if (section.toLowerCase() === 'color' && hasPerStorageColorMap) {
+                                        const storageKey = Object.keys(variationGroups || {}).find((k) => k.toLowerCase() !== 'color');
+                                        if (storageKey && updated[storageKey]?.id) {
+                                          const cMap = variantColorStock[updated[storageKey].id];
+                                          const sCount = cMap ? (cMap[(v.name || '').trim().toLowerCase()] ?? 0) : 0;
+                                          if (sCount <= 0) delete updated[storageKey];
                                         }
                                       }
                                     }
