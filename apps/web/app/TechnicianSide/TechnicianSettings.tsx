@@ -7,6 +7,7 @@ import {
   Building2, 
   FileText, 
   HelpCircle, 
+  Settings,
   ChevronRight, 
   ChevronLeft, 
   Lock, 
@@ -109,46 +110,46 @@ export default function TechnicianSettings() {
       
       {/* 1. Main Settings List Menu */}
       {activeSection === 'menu' && (
-        <div className="flex flex-col gap-5 sm:gap-6 w-full pb-10 animate-in fade-in duration-150">
-          <div>
-            <h2 className="text-xl sm:text-2xl md:text-3xl font-black text-gray-900 m-0 tracking-tight">
-              Technician Settings
-            </h2>
-            <p className="text-xs sm:text-sm text-gray-500 font-medium m-0 mt-1 leading-relaxed">
-              Manage your technician credentials, branch assignment, security preferences, and store policies.
-            </p>
+        <section className="bg-white rounded-3xl p-6 sm:p-8 md:p-10 shadow-sm border border-purple-100/90 flex flex-col w-full animate-in fade-in duration-150">
+          <div className="flex items-center gap-3 border-b border-purple-100/80 pb-5 mb-6">
+            <div className="w-11 h-11 rounded-2xl flex items-center justify-center bg-purple-50 text-[#8b00cc] border border-purple-100/80 shadow-sm shrink-0">
+              <Settings size={22} />
+            </div>
+            <div>
+              <h2 className="text-xl sm:text-2xl font-black text-gray-900 uppercase tracking-wide m-0 border-none">
+                Technician Settings
+              </h2>
+              <p className="text-xs sm:text-sm text-gray-500 font-medium m-0 mt-0.5">
+                Manage your technician credentials, branch assignment, security preferences, and store policies
+              </p>
+            </div>
           </div>
 
-          {/* Settings Card */}
-          <div className="bg-white/95 backdrop-blur-md rounded-2xl border border-purple-200/80 shadow-xs py-2 sm:py-3 w-full overflow-hidden">
-            <ul className="flex flex-col list-none m-0 p-0">
-              
-              <SettingsItem 
-                icon={<Building2 className="text-[#BF00FF] w-6 h-6 sm:w-7 sm:h-7" />}
-                label="Branch Information"
-                sublabel="View your assigned store branch location, address, and contact details"
-                onClick={() => setActiveSection('branch')}
-              />
+          <ul className="flex flex-col gap-3.5 list-none m-0 p-0">
+            <SettingsItem 
+              icon={<Building2 size={22} className="text-[#8b00cc] group-hover:text-white transition-colors" />}
+              label="Branch Information"
+              sublabel="View your assigned store branch location, address, and contact details"
+              onClick={() => setActiveSection('branch')}
+            />
 
-              <SettingsItem 
-                icon={<FileText className="text-[#BF00FF] w-6 h-6 sm:w-7 sm:h-7" />}
-                label="Terms & Privacy Policies"
-                badge="View Only"
-                sublabel="View store repair policies, service warranties, and privacy guidelines"
-                onClick={() => setActiveSection('terms')}
-              />
+            <SettingsItem 
+              icon={<FileText size={22} className="text-[#8b00cc] group-hover:text-white transition-colors" />}
+              label="Terms & Privacy Policies"
+              badge="View Only"
+              sublabel="View store repair policies, service warranties, and privacy guidelines"
+              onClick={() => setActiveSection('terms')}
+            />
 
-              <SettingsItem 
-                icon={<HelpCircle className="text-[#BF00FF] w-6 h-6 sm:w-7 sm:h-7" />}
-                label="Frequently Asked Questions & Support"
-                badge="View Only"
-                sublabel="View repair intake FAQs, diagnostic procedures, and help contacts"
-                onClick={() => setActiveSection('faqs')}
-              />
-
-            </ul>
-          </div>
-        </div>
+            <SettingsItem 
+              icon={<HelpCircle size={22} className="text-[#8b00cc] group-hover:text-white transition-colors" />}
+              label="Frequently Asked Questions & Support"
+              badge="View Only"
+              sublabel="View repair intake FAQs, diagnostic procedures, and help contacts"
+              onClick={() => setActiveSection('faqs')}
+            />
+          </ul>
+        </section>
       )}
 
       {/* 3. Branch Information Sub-View */}
@@ -386,32 +387,30 @@ function SettingsItem({
   return (
     <li 
       onClick={onClick}
-      className="flex justify-between items-center px-4 sm:px-6 md:px-8 py-3.5 sm:py-4.5 md:py-5 hover:bg-purple-50/50 transition-colors cursor-pointer group border-b border-gray-100 last:border-b-0 gap-3"
+      className="flex items-center p-4 sm:p-5 rounded-2xl border border-purple-100/90 hover:border-purple-300 hover:shadow-md transition-all group bg-white cursor-pointer w-full text-left"
     >
-      <div className="flex items-center gap-3.5 sm:gap-5 md:gap-6 flex-1 min-w-0">
-        <div className="shrink-0">{icon}</div>
-        <div className="flex flex-col min-w-0 flex-1">
-          <div className="flex items-center gap-2 flex-wrap min-w-0">
-            <span className="text-sm sm:text-[1.05rem] md:text-[1.1rem] font-bold text-gray-900 group-hover:text-[#BF00FF] transition-colors leading-snug">
-              {label}
-            </span>
-            {badge && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-purple-50 text-[#bd00ff] font-extrabold text-[10px] sm:text-[11px] rounded-full border border-purple-200 shrink-0 whitespace-nowrap shadow-2xs">
-                <Lock size={10} className="text-[#bd00ff]" />
-                {badge}
-              </span>
-            )}
-          </div>
-          {sublabel && (
-            <span className="text-xs text-gray-500 font-normal mt-0.5 line-clamp-2 leading-relaxed">
-              {sublabel}
+      <div className="w-12 h-12 rounded-2xl bg-purple-50 border border-purple-100/80 flex justify-center items-center mr-4 sm:mr-5 shrink-0 group-hover:bg-gradient-to-r group-hover:from-[#8b00cc] group-hover:to-[#bd00ff] transition-all shadow-xs">
+        {icon}
+      </div>
+      <div className="flex flex-col flex-1 min-w-0">
+        <div className="flex items-center gap-2 flex-wrap min-w-0">
+          <span className="text-sm sm:text-base font-bold text-gray-900 group-hover:text-[#8b00cc] transition-colors leading-snug truncate">
+            {label}
+          </span>
+          {badge && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-purple-50 text-[#8b00cc] font-extrabold text-[10px] sm:text-[11px] rounded-full border border-purple-200 shrink-0 whitespace-nowrap shadow-2xs">
+              <Lock size={10} className="text-[#8b00cc]" />
+              {badge}
             </span>
           )}
         </div>
+        {sublabel && (
+          <span className="text-xs sm:text-sm text-gray-500 font-medium mt-0.5 line-clamp-2 leading-relaxed">
+            {sublabel}
+          </span>
+        )}
       </div>
-      <div className="shrink-0">
-        <ChevronRight className="w-5 h-5 text-gray-400 group-hover:text-[#BF00FF] group-hover:translate-x-1 transition-all" />
-      </div>
+      <ChevronRight size={20} className="text-gray-400 group-hover:text-[#8b00cc] group-hover:translate-x-1 transition-all shrink-0 ml-2" />
     </li>
   );
 }
