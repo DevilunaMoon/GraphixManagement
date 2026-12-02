@@ -160,7 +160,7 @@ export default function CashierSettings({ initialUser }: { initialUser?: any }) 
     'Graphix values customer privacy and is committed to protecting personal data. We collect customer information including name, email, phone number, and branch preferences solely for account authentication, order fulfillment, repair tracking, and service notifications. We do not sell or disclose personal data to unauthorized third parties.';
 
   return (
-    <div className="flex flex-col gap-6 max-w-5xl mx-auto w-full font-['Inter']">
+    <div className="flex flex-col gap-6 w-full font-['Inter']">
       {/* 1. Main Settings Navigation Menu */}
       {activeSection === 'menu' && (
         <>

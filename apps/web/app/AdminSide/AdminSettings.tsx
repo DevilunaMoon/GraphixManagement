@@ -10,7 +10,7 @@ export default function AdminSettings() {
   const { isSuperAdmin } = useBranch();
 
   return (
-    <div className="flex flex-col gap-5 sm:gap-6 max-w-7xl mx-auto w-full pb-10">
+    <div className="flex flex-col gap-5 sm:gap-6 w-full pb-10">
       <div className="mb-1 sm:mb-2">
         <h2 className="text-xl sm:text-2xl md:text-3xl font-black text-gray-900 m-0 tracking-tight">Admin Settings</h2>
         <p className="text-xs sm:text-sm text-gray-500 font-medium m-0 mt-1 leading-relaxed">

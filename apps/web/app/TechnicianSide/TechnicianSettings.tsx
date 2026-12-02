@@ -105,7 +105,7 @@ export default function TechnicianSettings() {
     'Graphix values customer privacy and is committed to protecting personal data stored on submitted devices. Technicians must safeguard all customer information and are strictly prohibited from accessing, copying, or modifying personal files on customer devices.';
 
   return (
-    <main className="flex-1 p-3.5 sm:p-6 md:p-8 flex flex-col max-w-7xl w-full mx-auto font-['Inter']">
+    <main className="flex-1 p-3.5 sm:p-6 md:p-8 flex flex-col w-full font-['Inter']">
       
       {/* 1. Main Settings List Menu */}
       {activeSection === 'menu' && (
