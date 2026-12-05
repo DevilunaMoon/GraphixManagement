@@ -231,13 +231,40 @@ export async function POST(req: Request) {
       }
     }
 
+    // Resolve active branch technician(s) for customer repair requests
+    let resolvedTechnician = technician || null;
+    let assignedTechnicianDisplay = technician || `${operatingBranch} Branch Technician`;
+
+    if (isCustomer && !resolvedTechnician) {
+      try {
+        const branchTechnicians = await prisma.user.findMany({
+          where: {
+            role: 'TECHNICIAN',
+            branch: { equals: operatingBranch, mode: 'insensitive' },
+            status: 'Active'
+          },
+          select: { name: true },
+          orderBy: { createdAt: 'asc' }
+        });
+        const techNames = branchTechnicians
+          .map((t) => (t.name || '').trim())
+          .filter(Boolean);
+        if (techNames.length > 0) {
+          resolvedTechnician = techNames.join(', ');
+          assignedTechnicianDisplay = resolvedTechnician;
+        }
+      } catch (techErr) {
+        console.warn('Failed to resolve branch technicians:', techErr);
+      }
+    }
+
     const request = await prisma.repairRequest.create({
       data: {
         deviceName,
         ownerName: ownerName || null,
         progress,
         cause: cause || null,
-        technician: technician || null,
+        technician: resolvedTechnician,
         repairCost: repairCost || null,
         downpayment: downpayment || null,
         materials: materials || null,
@@ -323,7 +350,10 @@ export async function POST(req: Request) {
       });
     }
 
-    return NextResponse.json(request, { status: 201 });
+    return NextResponse.json(
+      { ...request, assignedTechnician: assignedTechnicianDisplay },
+      { status: 201 }
+    );
   } catch (error) {
     console.error('Error creating repair request:', error);
     return NextResponse.json({ error: 'Failed to create repair request' }, { status: 500 });

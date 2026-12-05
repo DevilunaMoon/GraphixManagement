@@ -130,6 +130,7 @@ export default function CustomerRepairRequestModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
+  const [assignedTechnician, setAssignedTechnician] = useState<string>('');
 
   useEffect(() => {
     if (!isOpen) return;
@@ -375,6 +376,10 @@ export default function CustomerRepairRequestModal({
         throw new Error(errorData.error || 'Failed to submit repair request');
       }
 
+      const created = await res.json().catch(() => ({}));
+      setAssignedTechnician(
+        created.assignedTechnician || created.technician || `${branch} Branch Technician`
+      );
       setIsSuccessModalOpen(true);
     } catch (err: any) {
       console.error(err);
@@ -386,6 +391,7 @@ export default function CustomerRepairRequestModal({
 
   const handleSuccessClose = () => {
     setIsSuccessModalOpen(false);
+    setAssignedTechnician('');
     // Reset form
     setDeviceName('');
     setBrand('Apple');
@@ -1000,7 +1006,7 @@ export default function CustomerRepairRequestModal({
             <div className="w-full bg-purple-50 border border-purple-200 rounded-2xl p-4 mb-6 text-left text-xs text-purple-900 flex flex-col gap-1">
               <div><strong>Status:</strong> <span className="text-amber-600 font-bold">Pending Review</span></div>
               <div><strong>Selected Branch:</strong> {branch} Branch</div>
-              <div><strong>Assigned To:</strong> Branch Admin & Cashier</div>
+              <div><strong>Assigned To:</strong> {assignedTechnician || `${branch} Branch Technician`}</div>
             </div>
             <button
               type="button"
