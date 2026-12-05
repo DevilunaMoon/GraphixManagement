@@ -539,3 +539,10 @@ model BranchReport {
   @@index([status])
   @@index([createdAt])
 }
+
+model SystemSetting {
+  key       String   @id
+  value     String
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+}
