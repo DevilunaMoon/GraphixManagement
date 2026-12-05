@@ -19,8 +19,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       select: { id: true, role: true, branch: true }
     });
 
-    if (!user || !['ADMIN', 'SUPER_ADMIN'].includes(user.role)) {
-      return NextResponse.json({ error: "Forbidden: Administrator access required" }, { status: 403 });
+    if (!user || !['ADMIN', 'SUPER_ADMIN', 'CASHIER'].includes(user.role)) {
+      return NextResponse.json({ error: "Forbidden: Staff access required" }, { status: 403 });
     }
 
     const { id } = await params;
@@ -36,8 +36,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       return NextResponse.json({ error: "Installment application not found" }, { status: 404 });
     }
 
-    // Branch Admin can only edit applications belonging to their assigned branch
-    if (user.role === 'ADMIN' && existing.branch !== user.branch) {
+    // Branch Admin & Cashier can only edit applications belonging to their assigned branch
+    if ((user.role === 'ADMIN' || user.role === 'CASHIER') && existing.branch !== user.branch) {
       return NextResponse.json({ error: "Forbidden: You cannot modify records for other branches" }, { status: 403 });
     }
 
@@ -49,6 +49,42 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       where: { id },
       data: updateData
     });
+
+    // Notify the customer whenever their installment application status changes
+    if (status && status !== existing.status && existing.customerId) {
+      try {
+        const provider = existing.provider || 'Installment';
+        const deviceName = existing.deviceName || 'your device';
+        const branchName = existing.branch || 'GraphiX';
+
+        let title = `${provider} Installment Update — ${deviceName}`;
+        let message = `Your ${provider} installment application for "${deviceName}" at ${branchName} Branch has been updated to ${status}.`;
+
+        if (status === 'Approved') {
+          title = `${provider} Installment Approved — ${deviceName}`;
+          message = `Congratulations! Your ${provider} installment application for "${deviceName}" at ${branchName} Branch has been APPROVED. Please visit ${branchName} Branch with your valid ID to finalize and claim your device.`;
+        } else if (status === 'Declined') {
+          title = `${provider} Installment Declined — ${deviceName}`;
+          message = `Your ${provider} installment application for "${deviceName}" at ${branchName} Branch was declined. Please contact ${branchName} Branch for more details or to re-submit requirements.`;
+        } else if (status === 'Contacted') {
+          title = `${provider} Installment Under Review — ${deviceName}`;
+          message = `Our ${branchName} Branch staff has reviewed your ${provider} installment requirements for "${deviceName}" and will contact you shortly.`;
+        }
+
+        await prisma.notification.create({
+          data: {
+            userId: existing.customerId,
+            title,
+            message,
+            branch: branchName,
+            type: 'INSTALLMENT_STATUS',
+            isRead: false
+          }
+        });
+      } catch (notifErr) {
+        console.warn("Failed to send customer installment status notification:", notifErr);
+      }
+    }
 
     return NextResponse.json({ success: true, application: updated });
   } catch (error: any) {

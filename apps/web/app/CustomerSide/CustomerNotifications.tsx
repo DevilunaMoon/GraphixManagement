@@ -128,6 +128,37 @@ const parseNotification = (notif: Notification): ParsedNotification => {
     };
   }
 
+  // 1b. Installment Application Status Updates (Skyro / Home Credit)
+  if (
+    type === 'INSTALLMENT_STATUS' ||
+    title.toLowerCase().includes('installment approved') ||
+    title.toLowerCase().includes('installment declined') ||
+    title.toLowerCase().includes('installment under review') ||
+    title.toLowerCase().includes('installment update')
+  ) {
+    const isApproved = title.toLowerCase().includes('approved');
+    const isDeclined = title.toLowerCase().includes('declined');
+    return {
+      category: isApproved ? 'Installment Approved' : isDeclined ? 'Installment Declined' : 'Installment Update',
+      categoryBadgeClass: isApproved
+        ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+        : isDeclined
+          ? 'bg-rose-100 text-rose-800 border-rose-200'
+          : 'bg-blue-100 text-blue-800 border-blue-200',
+      iconBgClass: isApproved
+        ? 'bg-emerald-100 text-emerald-700'
+        : isDeclined
+          ? 'bg-rose-100 text-rose-700'
+          : 'bg-blue-100 text-blue-700',
+      iconType: 'order',
+      actionLabel: 'View Installment Status',
+      actionUrl: '/customer/digital-receipt?tab=installments',
+      claimCode: null,
+      orderId: null,
+      cleanMessage,
+    };
+  }
+
   // 2. Repair Monitoring
   if (type === 'REPAIR' || type === 'REPAIR_REQUEST' || title.toLowerCase().includes('repair')) {
     return {

@@ -3,7 +3,8 @@
 import React, { useState } from 'react';
 import { 
   X, User, Phone, MapPin, Calendar, Briefcase, Hash, Smartphone, 
-  Building2, Eye, Lock, ShieldCheck, AlertCircle, ExternalLink, FileText 
+  Building2, Eye, Lock, ShieldCheck, AlertCircle, ExternalLink, FileText,
+  Download, CheckCircle2, XCircle
 } from 'lucide-react';
 
 interface InstallmentApplicant {
@@ -45,8 +46,35 @@ export default function InstallmentApplicantDetailsModal({
 }: InstallmentApplicantDetailsModalProps) {
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [lightboxTitle, setLightboxTitle] = useState<string>('Document Image');
+  const [downloadingSide, setDownloadingSide] = useState<string | null>(null);
 
   if (!isOpen || !applicant) return null;
+
+  const handleDownloadImage = async (url: string, side: string) => {
+    setDownloadingSide(side);
+    try {
+      const safeProvider = (applicant.provider || 'Installment').replace(/[^a-zA-Z0-9]+/g, '_');
+      const safeCustomer = (applicant.customerName || 'Applicant').replace(/[^a-zA-Z0-9]+/g, '_');
+      const filename = `${safeProvider}_ID_${side}_${safeCustomer}.jpg`;
+
+      const res = await fetch(url, { mode: 'cors' });
+      if (!res.ok) throw new Error('Fetch failed');
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+    } catch {
+      // Fallback: open direct URL in new tab for manual save
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } finally {
+      setDownloadingSide(null);
+    }
+  };
 
   // Helper parser for notes string (e.g. "ID: PhilSys • Income: Business • Address: Purok 2 • Ref: 1234")
   const parseNotes = (notesStr?: string | null) => {
@@ -184,9 +212,18 @@ export default function InstallmentApplicantDetailsModal({
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between text-[11px] font-bold text-gray-600">
                     <span>Front of Valid ID</span>
-                    <span className="text-[10px] text-purple-700 font-semibold flex items-center gap-1">
-                      <Eye size={11} /> Click to enlarge
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadImage(applicant.validIdUrl, 'Front')}
+                        disabled={downloadingSide === 'Front'}
+                        className="inline-flex items-center gap-1 text-[10px] font-bold text-[#690099] hover:text-white bg-purple-100 hover:bg-[#690099] px-2 py-0.5 rounded-md transition-colors cursor-pointer border-none disabled:opacity-50"
+                        title="Download Front ID Image"
+                      >
+                        <Download size={10} />
+                        <span>{downloadingSide === 'Front' ? 'Saving...' : 'Download'}</span>
+                      </button>
+                    </div>
                   </div>
                   <div 
                     onClick={() => openLightbox(applicant.validIdUrl, `${applicant.customerName}'s Valid ID (Front)`)}
@@ -212,9 +249,16 @@ export default function InstallmentApplicantDetailsModal({
                   <div className="flex items-center justify-between text-[11px] font-bold text-gray-600">
                     <span>Back of Valid ID</span>
                     {applicant.validIdBackUrl && (
-                      <span className="text-[10px] text-purple-700 font-semibold flex items-center gap-1">
-                        <Eye size={11} /> Click to enlarge
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadImage(applicant.validIdBackUrl!, 'Back')}
+                        disabled={downloadingSide === 'Back'}
+                        className="inline-flex items-center gap-1 text-[10px] font-bold text-[#690099] hover:text-white bg-purple-100 hover:bg-[#690099] px-2 py-0.5 rounded-md transition-colors cursor-pointer border-none disabled:opacity-50"
+                        title="Download Back ID Image"
+                      >
+                        <Download size={10} />
+                        <span>{downloadingSide === 'Back' ? 'Saving...' : 'Download'}</span>
+                      </button>
                     )}
                   </div>
                   {applicant.validIdBackUrl ? (
@@ -393,27 +437,51 @@ export default function InstallmentApplicantDetailsModal({
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   {onStatusChange ? (
-                    <select
-                      value={applicant.status}
-                      disabled={isUpdatingStatus}
-                      onChange={(e) => onStatusChange(applicant.id, e.target.value)}
-                      className={`text-xs font-black px-3.5 py-2 rounded-xl border outline-none cursor-pointer transition-colors ${
-                        applicant.status === 'Pending'
-                          ? 'bg-amber-50 text-amber-900 border-amber-300'
-                          : applicant.status === 'Contacted'
-                            ? 'bg-blue-50 text-blue-900 border-blue-300'
-                            : applicant.status === 'Approved'
-                              ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
-                              : 'bg-rose-50 text-rose-900 border-rose-300'
-                      }`}
-                    >
-                      <option value="Pending">Pending Review</option>
-                      <option value="Contacted">Contacted Applicant</option>
-                      <option value="Approved">Approved</option>
-                      <option value="Declined">Declined</option>
-                    </select>
+                    <>
+                      {applicant.status !== 'Approved' && (
+                        <button
+                          type="button"
+                          disabled={isUpdatingStatus}
+                          onClick={() => onStatusChange(applicant.id, 'Approved')}
+                          className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs cursor-pointer border-none transition-colors disabled:opacity-50"
+                        >
+                          <CheckCircle2 size={14} />
+                          <span>Approve</span>
+                        </button>
+                      )}
+                      {applicant.status !== 'Declined' && (
+                        <button
+                          type="button"
+                          disabled={isUpdatingStatus}
+                          onClick={() => onStatusChange(applicant.id, 'Declined')}
+                          className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 hover:border-rose-600 font-bold text-xs cursor-pointer transition-colors disabled:opacity-50"
+                        >
+                          <XCircle size={14} />
+                          <span>Decline</span>
+                        </button>
+                      )}
+                      <select
+                        value={applicant.status}
+                        disabled={isUpdatingStatus}
+                        onChange={(e) => onStatusChange(applicant.id, e.target.value)}
+                        className={`text-xs font-black px-3 py-2 rounded-xl border outline-none cursor-pointer transition-colors ${
+                          applicant.status === 'Pending'
+                            ? 'bg-amber-50 text-amber-900 border-amber-300'
+                            : applicant.status === 'Contacted'
+                              ? 'bg-blue-50 text-blue-900 border-blue-300'
+                              : applicant.status === 'Approved'
+                                ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
+                                : 'bg-rose-50 text-rose-900 border-rose-300'
+                        }`}
+                      >
+                        <option value="Pending">Pending Review</option>
+                        <option value="Contacted">Contacted</option>
+                        <option value="Approved">Approved</option>
+                        <option value="Declined">Declined</option>
+                      </select>
+                    </>
                   ) : (
                     <span className={`px-3 py-1 rounded-xl text-xs font-black uppercase tracking-wider border ${
                       applicant.status === 'Pending'
@@ -471,11 +539,22 @@ export default function InstallmentApplicantDetailsModal({
             <img 
               src={lightboxUrl} 
               alt={lightboxTitle} 
-              className="max-w-full max-h-[82vh] object-contain rounded-2xl shadow-2xl border border-white/10" 
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-full max-h-[78vh] object-contain rounded-2xl shadow-2xl border border-white/10" 
             />
-            <span className="text-white text-xs font-semibold bg-black/60 px-3 py-1 rounded-full border border-white/20">
-              {lightboxTitle}
-            </span>
+            <div className="flex items-center gap-3" onClick={(e) => e.stopPropagation()}>
+              <span className="text-white text-xs font-semibold bg-black/60 px-3 py-1.5 rounded-full border border-white/20">
+                {lightboxTitle}
+              </span>
+              <button
+                type="button"
+                onClick={() => handleDownloadImage(lightboxUrl, lightboxTitle.includes('Back') ? 'Back' : 'Front')}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white text-gray-900 hover:bg-purple-100 font-bold text-xs shadow-md cursor-pointer border-none transition-colors"
+              >
+                <Download size={13} />
+                <span>Download Image</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

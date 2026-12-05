@@ -5,6 +5,27 @@ import { ensureInstallmentTableExists } from '../../../../lib/installment';
 
 export const dynamic = 'force-dynamic';
 
+export async function GET() {
+  try {
+    await ensureInstallmentTableExists();
+    const session = await getSession();
+
+    if (!session?.userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const applications = await (prisma as any).installmentApplication.findMany({
+      where: { customerId: session.userId },
+      orderBy: { createdAt: 'desc' }
+    });
+
+    return NextResponse.json({ applications }, { status: 200 });
+  } catch (error: any) {
+    console.error("Error fetching customer installment applications:", error);
+    return NextResponse.json({ error: error?.message || "Failed to fetch installment applications" }, { status: 500 });
+  }
+}
+
 export async function POST(req: Request) {
   try {
     await ensureInstallmentTableExists();

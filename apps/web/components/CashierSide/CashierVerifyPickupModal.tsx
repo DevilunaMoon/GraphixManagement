@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Search, CheckCircle2, Clock, AlertCircle, Phone, User, Package, ShieldCheck, Loader2, ChevronLeft, ChevronRight, Smartphone, Eye, ZoomIn, XCircle, FileText, Check, Calendar, Building2, CalendarDays } from 'lucide-react';
 import CashierImeiPromptModal from './CashierImeiPromptModal';
+import DatePicker from '../ui/DatePicker';
 import { isIPhoneProduct } from '../../lib/imei';
 import { useBranch } from '../../context/BranchContext';
 
@@ -552,30 +553,18 @@ export default function CashierVerifyPickupModal({
               </button>
             </div>
 
-            {/* Native Date Picker */}
+            {/* Branded Calendar Date Picker */}
             <div className="flex items-center gap-1.5 ml-auto">
-              <div className="relative flex items-center">
-                <input
-                  type="date"
-                  value={selectedDate}
-                  onChange={(e) => {
-                    setSelectedDate(e.target.value);
-                    setCurrentPage(1);
-                  }}
-                  className="px-2.5 py-1 bg-white border border-purple-200 rounded-lg text-[11px] sm:text-xs font-semibold text-gray-800 focus:outline-none focus:border-[#bd00ff] shadow-xs cursor-pointer"
-                  title="Filter by specific date"
-                />
-              </div>
-              {selectedDate && (
-                <button
-                  type="button"
-                  onClick={() => { setSelectedDate(''); setCurrentPage(1); }}
-                  className="p-1 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-md border border-gray-200 transition-colors cursor-pointer"
-                  title="Clear date filter"
-                >
-                  <X size={13} />
-                </button>
-              )}
+              <DatePicker
+                value={selectedDate}
+                onChange={(val) => {
+                  setSelectedDate(val);
+                  setCurrentPage(1);
+                }}
+                placeholder="Pick a date"
+                clearable
+                className="px-3 py-1.5 bg-white border border-purple-200 hover:border-[#bd00ff] rounded-xl text-[11px] sm:text-xs font-semibold text-gray-800 shadow-2xs min-w-[145px]"
+              />
             </div>
           </div>
 

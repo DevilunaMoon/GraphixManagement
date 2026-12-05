@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { Pencil, Receipt, ChevronDown, ChevronLeft, ChevronRight, UserCircle2, User, Sparkles, FileText, Calendar, Building2, ShoppingBag, ArrowUpDown, QrCode } from 'lucide-react';
+import { Pencil, Receipt, ChevronDown, ChevronLeft, ChevronRight, UserCircle2, User, Sparkles, FileText, Calendar, Building2, ShoppingBag, ArrowUpDown, QrCode, CreditCard, CheckCircle2, Clock, XCircle, Phone } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { resolveDisplayUniqueId } from '../../lib/unique-id';
 
@@ -28,6 +28,10 @@ export default function CustomerDigitalReceipt({ user }: { user?: any }) {
   const router = useRouter();
   const navigate = router.push;
   
+  const [activeTab, setActiveTab] = useState<'orders' | 'installments'>('orders');
+  const [installmentApps, setInstallmentApps] = useState<any[]>([]);
+  const [isInstallmentsLoading, setIsInstallmentsLoading] = useState(false);
+
   const [isSortOpen, setIsSortOpen] = useState(false);
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
   const [currentPage, setCurrentPage] = useState(1);
@@ -36,6 +40,30 @@ export default function CustomerDigitalReceipt({ user }: { user?: any }) {
   const itemsPerPage = 5;
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('tab') === 'installments') {
+        setActiveTab('installments');
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    setIsInstallmentsLoading(true);
+    fetch('/api/customer/installment-requirements', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.applications)) {
+          setInstallmentApps(data.applications);
+        } else {
+          setInstallmentApps([]);
+        }
+      })
+      .catch(() => setInstallmentApps([]))
+      .finally(() => setIsInstallmentsLoading(false));
+  }, []);
 
   useEffect(() => {
     setIsLoading(true);
@@ -170,62 +198,215 @@ export default function CustomerDigitalReceipt({ user }: { user?: any }) {
         <section className="flex-1 bg-white rounded-3xl p-6 sm:p-8 md:p-10 shadow-sm border border-purple-100/90 flex flex-col min-h-[500px]">
           
           {/* Header */}
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-purple-100 pb-5 mb-6 gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-2xl sm:text-3xl font-black text-gray-950 m-0 tracking-tight">Order History</h2>
-                <Sparkles size={20} className="text-[#bd00ff]" />
+          <div className="flex flex-col gap-4 border-b border-purple-100 pb-5 mb-6">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-2xl sm:text-3xl font-black text-gray-950 m-0 tracking-tight">
+                    {activeTab === 'orders' ? 'Order History' : 'Installment Applications'}
+                  </h2>
+                  <Sparkles size={20} className="text-[#bd00ff]" />
+                </div>
+                <p className="text-gray-500 m-0 mt-1 font-medium text-xs sm:text-sm">
+                  {activeTab === 'orders'
+                    ? 'View and download your official transaction receipts and order history.'
+                    : 'Track your Skyro & Home Credit installment requirements and approval status.'}
+                </p>
               </div>
-              <p className="text-gray-500 m-0 mt-1 font-medium text-xs sm:text-sm">
-                View and download your official transaction receipts and order history.
-              </p>
+
+              {/* Top Toolbar / Sort Controls */}
+              {activeTab === 'orders' ? (
+                <div className="flex items-center gap-2.5 w-full sm:w-auto justify-between sm:justify-end">
+                  <span className="text-xs font-bold text-purple-700 bg-purple-50 border border-purple-100 px-3 py-1.5 rounded-xl">
+                    {totalCount} {totalCount === 1 ? 'Order' : 'Orders'}
+                  </span>
+
+                  {/* Custom Sort Dropdown */}
+                  <div className="relative">
+                    <button 
+                      onClick={() => setIsSortOpen(!isSortOpen)}
+                      className="flex items-center gap-2 px-3.5 py-1.5 border border-purple-200/80 rounded-xl bg-purple-50/60 text-gray-800 font-bold text-xs cursor-pointer hover:border-[#8b00cc] hover:bg-purple-50 transition-colors"
+                    >
+                      <ArrowUpDown size={13} className="text-[#8b00cc]" />
+                      <span>{sortOrder === 'newest' ? 'Newest First' : 'Oldest First'}</span>
+                      <ChevronDown size={14} className={`transition-transform duration-200 text-gray-500 ${isSortOpen ? 'rotate-180' : ''}`} />
+                    </button>
+                    
+                    {isSortOpen && (
+                      <ul className="absolute top-full right-0 w-[140px] mt-1.5 bg-white border border-purple-100 rounded-2xl shadow-xl list-none p-1.5 m-0 overflow-hidden z-20 animate-in fade-in zoom-in-95">
+                        <li 
+                          onClick={() => { setSortOrder('newest'); setIsSortOpen(false); setCurrentPage(1); }}
+                          className={`px-3 py-2 cursor-pointer font-bold text-xs rounded-xl transition-colors ${
+                            sortOrder === 'newest' 
+                              ? 'bg-purple-50 text-[#8b00cc]' 
+                              : 'text-gray-700 hover:bg-purple-50/60 hover:text-[#8b00cc]'
+                          }`}
+                        >
+                          Newest First
+                        </li>
+                        <li 
+                          onClick={() => { setSortOrder('oldest'); setIsSortOpen(false); setCurrentPage(1); }}
+                          className={`px-3 py-2 cursor-pointer font-bold text-xs rounded-xl transition-colors ${
+                            sortOrder === 'oldest' 
+                              ? 'bg-purple-50 text-[#8b00cc]' 
+                              : 'text-gray-700 hover:bg-purple-50/60 hover:text-[#8b00cc]'
+                          }`}
+                        >
+                          Oldest First
+                        </li>
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <span className="text-xs font-bold text-purple-700 bg-purple-50 border border-purple-100 px-3 py-1.5 rounded-xl">
+                  {installmentApps.length} {installmentApps.length === 1 ? 'Application' : 'Applications'}
+                </span>
+              )}
             </div>
 
-            {/* Top Toolbar / Sort Controls */}
-            <div className="flex items-center gap-2.5 w-full sm:w-auto justify-between sm:justify-end">
-              <span className="text-xs font-bold text-purple-700 bg-purple-50 border border-purple-100 px-3 py-1.5 rounded-xl">
-                {totalCount} {totalCount === 1 ? 'Order' : 'Orders'}
-              </span>
-
-              {/* Custom Sort Dropdown */}
-              <div className="relative">
-                <button 
-                  onClick={() => setIsSortOpen(!isSortOpen)}
-                  className="flex items-center gap-2 px-3.5 py-1.5 border border-purple-200/80 rounded-xl bg-purple-50/60 text-gray-800 font-bold text-xs cursor-pointer hover:border-[#8b00cc] hover:bg-purple-50 transition-colors"
-                >
-                  <ArrowUpDown size={13} className="text-[#8b00cc]" />
-                  <span>{sortOrder === 'newest' ? 'Newest First' : 'Oldest First'}</span>
-                  <ChevronDown size={14} className={`transition-transform duration-200 text-gray-500 ${isSortOpen ? 'rotate-180' : ''}`} />
-                </button>
-                
-                {isSortOpen && (
-                  <ul className="absolute top-full right-0 w-[140px] mt-1.5 bg-white border border-purple-100 rounded-2xl shadow-xl list-none p-1.5 m-0 overflow-hidden z-20 animate-in fade-in zoom-in-95">
-                    <li 
-                      onClick={() => { setSortOrder('newest'); setIsSortOpen(false); setCurrentPage(1); }}
-                      className={`px-3 py-2 cursor-pointer font-bold text-xs rounded-xl transition-colors ${
-                        sortOrder === 'newest' 
-                          ? 'bg-purple-50 text-[#8b00cc]' 
-                          : 'text-gray-700 hover:bg-purple-50/60 hover:text-[#8b00cc]'
-                      }`}
-                    >
-                      Newest First
-                    </li>
-                    <li 
-                      onClick={() => { setSortOrder('oldest'); setIsSortOpen(false); setCurrentPage(1); }}
-                      className={`px-3 py-2 cursor-pointer font-bold text-xs rounded-xl transition-colors ${
-                        sortOrder === 'oldest' 
-                          ? 'bg-purple-50 text-[#8b00cc]' 
-                          : 'text-gray-700 hover:bg-purple-50/60 hover:text-[#8b00cc]'
-                      }`}
-                    >
-                      Oldest First
-                    </li>
-                  </ul>
-                )}
-              </div>
+            {/* Tab Switcher: Order History | Installments (Skyro / Home Credit) */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setActiveTab('orders')}
+                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                  activeTab === 'orders'
+                    ? 'bg-gradient-to-r from-[#8b00cc] to-[#bd00ff] text-white border-transparent shadow-sm'
+                    : 'bg-white text-gray-700 border-purple-100 hover:bg-purple-50'
+                }`}
+              >
+                <Receipt size={14} />
+                <span>Order History ({totalCount})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('installments')}
+                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                  activeTab === 'installments'
+                    ? 'bg-gradient-to-r from-[#8b00cc] to-[#bd00ff] text-white border-transparent shadow-sm'
+                    : 'bg-white text-gray-700 border-purple-100 hover:bg-purple-50'
+                }`}
+              >
+                <CreditCard size={14} />
+                <span>Installments ({installmentApps.length})</span>
+              </button>
             </div>
           </div>
 
+          {activeTab === 'installments' ? (
+            <div className="flex flex-col gap-3.5 flex-1">
+              {isInstallmentsLoading ? (
+                <div className="flex flex-col items-center justify-center py-20 gap-3 my-auto">
+                  <div className="w-9 h-9 border-3 border-purple-100 border-t-[#8b00cc] rounded-full animate-spin"></div>
+                  <p className="text-gray-500 font-semibold text-xs">Loading your installment applications...</p>
+                </div>
+              ) : installmentApps.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-16 text-center gap-3 bg-purple-50/40 rounded-2xl border border-dashed border-purple-200 my-auto">
+                  <div className="w-14 h-14 rounded-full bg-white flex items-center justify-center text-[#8b00cc] shadow-sm border border-purple-100">
+                    <CreditCard size={24} />
+                  </div>
+                  <h3 className="text-base font-bold text-gray-800 m-0">No installment applications yet</h3>
+                  <p className="text-xs text-gray-500 m-0 max-w-xs">
+                    You can apply for Skyro or Home Credit installment plans directly from any product page.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/customer/products')}
+                    className="mt-1 px-5 py-2 rounded-xl bg-gradient-to-r from-[#8b00cc] to-[#bd00ff] text-white font-bold text-xs border-none cursor-pointer shadow-sm"
+                  >
+                    Browse Products
+                  </button>
+                </div>
+              ) : (
+                installmentApps.map((app) => {
+                  const isSkyro = String(app.provider || '').toLowerCase().includes('skyro');
+                  const isApproved = app.status === 'Approved';
+                  const isDeclined = app.status === 'Declined';
+                  const isContacted = app.status === 'Contacted';
+                  return (
+                    <div
+                      key={app.id}
+                      className={`p-4 sm:p-5 rounded-2xl border flex flex-col gap-3 transition-all ${
+                        isApproved
+                          ? 'bg-emerald-50/40 border-emerald-200 shadow-xs'
+                          : isDeclined
+                            ? 'bg-rose-50/30 border-rose-200'
+                            : 'bg-white border-purple-100/90 hover:border-purple-200'
+                      }`}
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-black text-gray-950 text-base">{app.deviceName}</span>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider border ${
+                              isSkyro
+                                ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                : 'bg-rose-50 text-rose-700 border-rose-200'
+                            }`}
+                          >
+                            {app.provider}
+                          </span>
+                        </div>
+
+                        {isApproved ? (
+                          <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-emerald-600 text-white shadow-xs w-fit">
+                            <CheckCircle2 size={13} />
+                            Approved
+                          </span>
+                        ) : isDeclined ? (
+                          <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-rose-100 text-rose-700 border border-rose-200 w-fit">
+                            <XCircle size={13} />
+                            Declined
+                          </span>
+                        ) : isContacted ? (
+                          <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-blue-100 text-blue-700 border border-blue-200 w-fit">
+                            <Phone size={13} />
+                            Contacted
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-amber-100 text-amber-800 border border-amber-200 w-fit">
+                            <Clock size={13} />
+                            Pending Review
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-4 flex-wrap text-xs text-gray-500 font-semibold">
+                        <span className="inline-flex items-center gap-1">
+                          <Building2 size={13} className="text-[#8b00cc]" />
+                          {app.branch} Branch
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar size={13} className="text-gray-400" />
+                          Submitted {new Date(app.createdAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+                        </span>
+                      </div>
+
+                      {isApproved && (
+                        <div className="p-3 rounded-xl bg-emerald-100/70 border border-emerald-200 text-emerald-900 text-xs font-bold flex items-start gap-2">
+                          <CheckCircle2 size={16} className="text-emerald-700 shrink-0 mt-0.5" />
+                          <span>
+                            Your {app.provider} installment application is APPROVED! Please visit {app.branch} Branch with your valid ID to finalize and claim your {app.deviceName}.
+                          </span>
+                        </div>
+                      )}
+
+                      {isDeclined && (
+                        <div className="p-3 rounded-xl bg-rose-100/60 border border-rose-200 text-rose-900 text-xs font-semibold flex items-start gap-2">
+                          <XCircle size={16} className="text-rose-600 shrink-0 mt-0.5" />
+                          <span>
+                            Your application was declined. Please contact {app.branch} Branch for details or to submit updated requirements.
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          ) : (
+          <>
           {/* Receipts List */}
           <div className="flex flex-col gap-3.5 flex-1">
             {isLoading ? (
@@ -344,6 +525,8 @@ export default function CustomerDigitalReceipt({ user }: { user?: any }) {
                 <ChevronRight size={16} />
               </button>
             </div>
+          )}
+          </>
           )}
 
         </section>

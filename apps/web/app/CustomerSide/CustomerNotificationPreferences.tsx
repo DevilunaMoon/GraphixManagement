@@ -64,7 +64,7 @@ export default function CustomerNotificationPreferences() {
 
   return (
     <main className="flex-1 p-4 sm:p-6 md:p-8 font-['Inter'] flex justify-center w-full overflow-y-auto">
-      <div className="w-full max-w-4xl flex flex-col gap-6">
+      <div className="w-full max-w-7xl flex flex-col gap-6">
 
         {/* Top Header Card */}
         <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-purple-100/90 flex flex-col gap-6 w-full">

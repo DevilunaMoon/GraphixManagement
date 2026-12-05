@@ -73,43 +73,57 @@ export default function DatePicker({
           onClick={() => setIsOpen(false)}
         >
           <div 
-            className="bg-white rounded-3xl shadow-2xl p-4 sm:p-6 relative animate-in zoom-in-95 duration-200 flex flex-col items-center max-w-[94vw] overflow-hidden"
+            className="bg-white rounded-3xl shadow-2xl border border-purple-100 p-4 sm:p-5 relative animate-in zoom-in-95 duration-200 flex flex-col items-center max-w-[94vw] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <button 
+              type="button"
               onClick={() => setIsOpen(false)}
-              className="absolute top-4 right-4 p-2 bg-gray-50 hover:bg-gray-100 rounded-full text-gray-500 transition-colors z-10 border-none cursor-pointer"
+              className="absolute top-3.5 right-3.5 p-2 bg-purple-50 hover:bg-purple-100 rounded-full text-purple-700 transition-colors z-10 border-none cursor-pointer"
+              aria-label="Close calendar"
             >
-              <X size={18} />
+              <X size={16} />
             </button>
             
-            <div className="mb-3 pr-8 w-full text-left">
-              <h3 className="text-base sm:text-lg font-bold text-gray-900 m-0">Select Date</h3>
+            <div className="mb-3 pr-10 w-full flex items-center gap-2.5 text-left pb-2.5 border-b border-purple-100">
+              <div className="w-8 h-8 rounded-xl bg-purple-100 text-[#8b00cc] flex items-center justify-center shrink-0">
+                <CalendarIcon size={16} />
+              </div>
+              <div>
+                <h3 className="text-sm sm:text-base font-black text-gray-900 m-0 leading-tight">Select Date</h3>
+                <p className="text-[11px] text-gray-500 font-medium m-0">
+                  {selectedDate ? format(selectedDate, 'MMMM d, yyyy') : 'Choose a date to filter'}
+                </p>
+              </div>
             </div>
 
             <style dangerouslySetInnerHTML={{__html: `
               .react-datepicker { border: none !important; font-family: 'Inter', sans-serif !important; }
               .react-datepicker__header { background-color: transparent !important; border-bottom: none !important; padding-top: 0 !important; }
-              .react-datepicker__day--selected, .react-datepicker__day--keyboard-selected { background-color: #bd00ff !important; color: white !important; border-radius: 12px !important; font-weight: bold; }
-              .react-datepicker__day:hover:not(.react-datepicker__day--selected) { background-color: #f3e8ff !important; border-radius: 12px !important; }
-              .react-datepicker__day { border-radius: 12px !important; margin: 0.2rem !important; width: 2.5rem !important; line-height: 2.5rem !important; }
-              .react-datepicker__day-name { margin: 0.2rem !important; width: 2.5rem !important; font-weight: bold; color: #6b7280; }
+              .react-datepicker__day--selected, .react-datepicker__day--keyboard-selected { background: linear-gradient(135deg, #8b00cc, #bd00ff) !important; color: white !important; border-radius: 10px !important; font-weight: 800 !important; box-shadow: 0 2px 8px rgba(139, 0, 204, 0.25); }
+              .react-datepicker__day--today:not(.react-datepicker__day--selected) { border: 1.5px solid #bd00ff !important; color: #8b00cc !important; font-weight: 800 !important; border-radius: 10px !important; }
+              .react-datepicker__day:hover:not(.react-datepicker__day--selected) { background-color: #f3e8ff !important; color: #6b21a8 !important; border-radius: 10px !important; }
+              .react-datepicker__day { border-radius: 10px !important; margin: 0.18rem !important; width: 2.35rem !important; line-height: 2.35rem !important; font-size: 0.8rem !important; font-weight: 600 !important; color: #374151 !important; }
+              .react-datepicker__day--outside-month { color: #cbd5e1 !important; font-weight: 500 !important; }
+              .react-datepicker__day-name { margin: 0.18rem !important; width: 2.35rem !important; font-weight: 800 !important; font-size: 0.72rem !important; color: #7e22ce !important; text-transform: uppercase; }
               .react-datepicker__current-month { display: none; }
-              .react-datepicker__month-dropdown-container, .react-datepicker__year-dropdown-container { margin: 0 5px !important; }
+              .react-datepicker__month-dropdown-container, .react-datepicker__year-dropdown-container { margin: 0 4px !important; }
               .react-datepicker__month-select, .react-datepicker__year-select { 
-                padding: 6px 10px; 
-                border-radius: 8px; 
-                border: 2px solid #e5e7eb; 
-                background: white; 
-                font-weight: bold; 
-                color: #111827; 
+                padding: 5px 10px; 
+                border-radius: 10px; 
+                border: 1.5px solid #e9d5ff; 
+                background: #faf5ff; 
+                font-weight: 700; 
+                font-size: 0.8rem;
+                color: #581c87; 
                 outline: none; 
                 cursor: pointer;
                 transition: all 0.2s;
               }
-              .react-datepicker__month-select:focus, .react-datepicker__year-select:focus { border-color: #bd00ff; }
-              .react-datepicker__navigation { top: 12px !important; }
-              .react-datepicker__header__dropdown { margin-bottom: 12px; }
+              .react-datepicker__month-select:focus, .react-datepicker__year-select:focus { border-color: #8b00cc; background: white; }
+              .react-datepicker__navigation { top: 10px !important; }
+              .react-datepicker__navigation-icon::before { border-color: #7e22ce !important; }
+              .react-datepicker__header__dropdown { margin-bottom: 10px; }
             `}} />
             
             <ReactDatePicker
@@ -122,6 +136,23 @@ export default function DatePicker({
               minDate={new Date(1950, 0, 1)}
               maxDate={new Date(2030, 11, 31)}
             />
+
+            <div className="w-full flex items-center justify-between gap-2 pt-3 mt-2 border-t border-purple-100">
+              <button
+                type="button"
+                onClick={() => handleSelect(null)}
+                className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-gray-600 hover:text-rose-600 hover:bg-rose-50 bg-transparent border border-gray-200 transition-colors cursor-pointer"
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelect(new Date())}
+                className="px-4 py-1.5 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-[#8b00cc] to-[#bd00ff] hover:brightness-105 border-none shadow-xs transition-all cursor-pointer"
+              >
+                Today
+              </button>
+            </div>
           </div>
         </div>
       )}

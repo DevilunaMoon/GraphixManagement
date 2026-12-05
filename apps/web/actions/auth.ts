@@ -15,15 +15,27 @@ const MAX_ATTEMPTS = 5;
 const LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
 
 export async function register(formData: FormData) {
-  const name = formData.get("name") as string;
-  const email = formData.get("email") as string;
-  const phone = formData.get("phone") as string;
+  const name = ((formData.get("name") as string) || "").trim();
+  const rawEmail = ((formData.get("email") as string) || "").trim();
+  const email = rawEmail.toLowerCase();
+  const rawPhone = ((formData.get("phone") as string) || "").trim();
+  const phone = rawPhone.replace(/\D/g, "");
   const password = formData.get("password") as string;
   const confirmPassword = formData.get("confirmPassword") as string;
   const acceptTerms = formData.get("acceptTerms");
 
   if (!email || !password || !name) {
     return { error: "Missing required fields" };
+  }
+
+  // Email format check
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { error: "Please enter a valid email address." };
+  }
+
+  // PH mobile number format check (11 digits starting with 09, no SMS sent)
+  if (!/^09\d{9}$/.test(phone)) {
+    return { error: "Please enter a valid 11-digit Philippine mobile number starting with 09 (e.g. 09171234567)." };
   }
 
   // 1. Password Policy Validation
@@ -42,8 +54,10 @@ export async function register(formData: FormData) {
   }
 
   try {
-    const existingUser = await prisma.user.findUnique({
-      where: { email },
+    const existingUser = await prisma.user.findFirst({
+      where: {
+        email: { equals: email, mode: "insensitive" },
+      },
     });
 
     if (existingUser) {
