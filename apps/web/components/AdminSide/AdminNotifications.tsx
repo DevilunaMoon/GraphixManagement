@@ -5,7 +5,6 @@ import { Bell, Check, Clock, ShoppingCart, X, AlertTriangle, AlertCircle, Packag
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useBranch } from '../../context/BranchContext';
-import RepairRequestReviewModal from '../Repair/RepairRequestReviewModal';
 
 interface Notification {
   id: string;
@@ -104,31 +103,6 @@ export default function AdminNotifications() {
       }
     } catch (error) {
       console.error('Failed to mark all notifications as read:', error);
-    }
-  };
-
-  const [selectedRepairRequest, setSelectedRepairRequest] = useState<any>(null);
-  const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
-
-  const openRepairRequest = async (notif: Notification) => {
-    try {
-      handleAction(notif.id, 'READ', false);
-      const branchParam = isSuperAdmin ? (selectedBranch || 'all') : 'all';
-      const res = await fetch(`/api/monitoring?limit=50&branch=${encodeURIComponent(branchParam)}`);
-      const data = await res.json();
-      const reqList = Array.isArray(data) ? data : (data?.requests || []);
-      
-      const matched = reqList.find((r: any) => 
-        (r.ownerName && notif.message.includes(r.ownerName)) || 
-        (r.deviceName && notif.message.includes(r.deviceName))
-      ) || reqList[0];
-
-      if (matched) {
-        setSelectedRepairRequest(matched);
-        setIsReviewModalOpen(true);
-      }
-    } catch (err) {
-      console.error('Error opening repair request from notification:', err);
     }
   };
 
@@ -267,7 +241,10 @@ export default function AdminNotifications() {
                       router.push('/admin/reports');
                       return;
                     }
-                    if (isRepairRequest) openRepairRequest(notification);
+                    if (isRepairRequest) {
+                      if (!notification.isRead) handleAction(notification.id, 'READ', false);
+                      router.push('/admin/monitoring');
+                    }
                   }}
                   className={`p-6 flex flex-col sm:flex-row sm:items-center gap-4 transition-colors ${(isRepairRequest || isSparePartUsed || isReportSubmitted) ? 'cursor-pointer' : ''} ${
                     isRepairAccepted
@@ -425,12 +402,13 @@ export default function AdminNotifications() {
                       </Link>
                     )}
                     {isRepairRequest && (
-                      <button 
-                        onClick={() => openRepairRequest(notification)}
-                        className="shrink-0 px-3.5 py-2 bg-[#bd00ff] hover:bg-[#9c00d6] text-white font-bold text-xs rounded-lg transition-all shadow-sm flex items-center gap-1.5 cursor-pointer border-none"
+                      <Link 
+                        href="/admin/monitoring"
+                        onClick={() => handleAction(notification.id, 'READ', false)}
+                        className="shrink-0 px-3.5 py-2 bg-[#bd00ff] hover:bg-[#9c00d6] text-white font-bold text-xs rounded-lg transition-all shadow-sm flex items-center gap-1.5 no-underline"
                       >
-                        <Wrench size={14} /> Review Request
-                      </button>
+                        <Wrench size={14} /> View in Gadget Repair
+                      </Link>
                     )}
                     {isStockAlert && (
                       <Link 
@@ -455,16 +433,6 @@ export default function AdminNotifications() {
           </div>
         )}
       </div>
-
-      {/* Repair Request Review Modal */}
-      <RepairRequestReviewModal
-        isOpen={isReviewModalOpen}
-        onClose={() => setIsReviewModalOpen(false)}
-        request={selectedRepairRequest}
-        onStatusChange={() => {
-          fetchNotifications(page);
-        }}
-      />
 
       {/* Pagination Controls */}
       {totalPages > 1 && (

@@ -12,7 +12,6 @@ import imageCompression from 'browser-image-compression';
 import MaterialBreakdownEditor, { MaterialItem, PaymentDetails } from '../../components/Repair/MaterialBreakdownEditor';
 import DeviceRepairIntakeSheetModal from '../../components/Repair/DeviceRepairIntakeSheetModal';
 import DiscardChangesModal from '../../components/Common/DiscardChangesModal';
-import RepairRequestReviewModal from '../../components/Repair/RepairRequestReviewModal';
 import RepairPriorityBanner from '../../components/Repair/RepairPriorityBanner';
 import CustomerDetailsModal from '../../components/Common/CustomerDetailsModal';
 import { useBranch } from '../../context/BranchContext';
@@ -341,9 +340,6 @@ export default function AdminMonitoring() {
   const activeDevices = devices.filter(d => d.status !== 'Completed');
   const paginatedDevices = devices;
 
-  const [reviewRequestModalOpen, setReviewRequestModalOpen] = useState(false);
-  const [requestToReview, setRequestToReview] = useState<DeviceProgress | null>(null);
-
   // Lock background scrolling when any modal is open
   useEffect(() => {
     const isAnyModalOpen = Boolean(
@@ -353,7 +349,6 @@ export default function AdminMonitoring() {
       addModalOpen ||
       viewDetailsOpen ||
       editModalOpen ||
-      reviewRequestModalOpen ||
       customerDetailsTarget
     );
 
@@ -373,7 +368,6 @@ export default function AdminMonitoring() {
     addModalOpen,
     viewDetailsOpen,
     editModalOpen,
-    reviewRequestModalOpen,
     customerDetailsTarget
   ]);
 
@@ -1111,19 +1105,6 @@ export default function AdminMonitoring() {
                         </td>
                         <td className="py-4 px-5 align-middle">
                           <div className="flex gap-2 justify-center items-center">
-                            {device.progress?.toLowerCase() === 'pending' && (
-                              <button 
-                                onClick={() => {
-                                  setRequestToReview(device);
-                                  setReviewRequestModalOpen(true);
-                                }}
-                                className="px-3 py-1.5 bg-[#9333EA] hover:bg-[#7e22ce] text-white rounded-xl font-semibold text-xs shadow-xs flex items-center gap-1.5 cursor-pointer border-none transition-all hover:shadow"
-                                title="Review Customer Repair Request"
-                              >
-                                <Eye size={13} />
-                                <span>Review</span>
-                              </button>
-                            )}
                             <button 
                               onClick={() => {
                                 setDeviceToView(device);
@@ -1211,19 +1192,6 @@ export default function AdminMonitoring() {
 
                     {/* Action Buttons Section */}
                     <div className="flex flex-col gap-2 pt-1 border-t border-[#F3E8FF]">
-                      {device.progress?.toLowerCase() === 'pending' && (
-                        <button 
-                          onClick={() => {
-                            setRequestToReview(device);
-                            setReviewRequestModalOpen(true);
-                          }}
-                          className="w-full py-2.5 px-3 bg-[#9333EA] hover:bg-[#7e22ce] text-white rounded-xl font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 cursor-pointer border-none transition-all active:scale-[0.98]"
-                          title="Review Customer Repair Request"
-                        >
-                          <Eye size={14} />
-                          <span>Review Customer Request</span>
-                        </button>
-                      )}
                       <div className="flex items-center gap-2">
                         <button 
                           onClick={() => {
@@ -2650,19 +2618,6 @@ export default function AdminMonitoring() {
           />
         );
       })()}
-
-      {/* Repair Request Review Modal */}
-      <RepairRequestReviewModal
-        isOpen={reviewRequestModalOpen}
-        onClose={() => {
-          setReviewRequestModalOpen(false);
-          setRequestToReview(null);
-        }}
-        request={requestToReview as any}
-        onStatusChange={() => {
-          fetchMonitoring();
-        }}
-      />
 
       {/* Complete Customer Details Modal */}
       {customerDetailsTarget && (
