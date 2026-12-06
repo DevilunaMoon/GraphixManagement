@@ -489,15 +489,6 @@ function TechnicianLayoutContent({ children }: { children: React.ReactNode }) {
               </button>
               {isProfileMenuOpen && renderProfileDropdown()}
             </div>
-
-            {/* Logout Button */}
-            <button 
-              onClick={() => setIsLogoutModalOpen(true)}
-              title="Log Out"
-              className="text-white hover:scale-110 transition-transform p-2 cursor-pointer bg-transparent border-none outline-none flex items-center justify-center"
-            >
-              <LogOut size={22} />
-            </button>
           </div>
         </header>
 
