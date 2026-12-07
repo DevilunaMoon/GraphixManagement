@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import AccordionGallery from "../components/ui/AccordionGallery";
+import SpecularButton from "../components/ui/SpecularButton";
 
 interface FacebookBranch {
   id: string;
@@ -1049,13 +1050,23 @@ export default function HomePage() {
             <p className="text-base sm:text-xl text-purple-100 font-normal mb-8 max-w-2xl mx-auto leading-relaxed">
               Experience the easiest way to browse products and track your repairs safely across all Graphix branches.
             </p>
-            <button
+            <SpecularButton
+              size="lg"
+              radius={18}
+              tint="#e9d5ff"
+              tintOpacity={0.1}
+              surfaceColor="rgba(20, 8, 38, 0.78)"
+              textColor="#ffffff"
+              lineColor="#ffffff"
+              baseColor="rgba(255, 255, 255, 0.28)"
+              intensity={1}
+              idleIntensity={0.55}
+              shineSize={140}
               onClick={() => router.push('/login')}
-              className="bg-white hover:bg-gray-50 text-[#8b00cc] px-10 py-4 rounded-2xl font-black text-base sm:text-lg transition-all shadow-xl hover:shadow-2xl hover:scale-105 active:scale-100 inline-flex items-center gap-2 cursor-pointer border-none"
             >
               <span>{isLoggedIn ? "Go to Dashboard" : "Sign In to Get Started"}</span>
-              <ArrowRight size={20} />
-            </button>
+              <ArrowRight size={20} className="transition-transform duration-300 group-hover:translate-x-1" />
+            </SpecularButton>
           </div>
         </motion.div>
       </section>
