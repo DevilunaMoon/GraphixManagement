@@ -3991,9 +3991,11 @@ export default function AdminInventory() {
               <span className="text-xs font-bold text-purple-900 uppercase tracking-wide shrink-0">+ Register New IMEI:</span>
               <input
                 type="text"
-                placeholder="15-digit IMEI (e.g. 861234567890123)"
+                inputMode="numeric"
+                maxLength={16}
+                placeholder="14-16 digit IMEI (e.g. 861234567890123)"
                 value={newImeiInput}
-                onChange={(e) => setNewImeiInput(e.target.value)}
+                onChange={(e) => setNewImeiInput(e.target.value.replace(/\D/g, '').slice(0, 16))}
                 className="border border-purple-300 rounded-xl px-3 py-1.5 text-xs font-mono font-bold flex-1 min-w-[200px] outline-none focus:ring-2 focus:ring-purple-500"
                 required
               />
@@ -4420,16 +4422,24 @@ export default function AdminInventory() {
                                 <div className="grid grid-cols-2 gap-1.5">
                                   <input
                                     type="text"
+                                    inputMode="numeric"
+                                    maxLength={16}
                                     value={detail.imei || ''}
                                     onChange={(e) => {
+                                      const cleanImei = e.target.value.replace(/\D/g, '').slice(0, 16);
                                       const updated = [...addVariants];
                                       const details = [...(updated[idx]!.unitDetails || [])];
-                                      details[uIdx] = { ...(details[uIdx] || {}), imei: e.target.value };
+                                      details[uIdx] = { ...(details[uIdx] || {}), imei: cleanImei };
                                       updated[idx]!.unitDetails = details;
                                       setAddVariants(updated);
+                                      if (addInvalidUnitFields.includes(`imei-${idx}-${uIdx}`)) {
+                                        setAddInvalidUnitFields(prev => prev.filter(k => k !== `imei-${idx}-${uIdx}`));
+                                      }
                                     }}
-                                    className="w-full bg-white border border-gray-300 rounded-md px-2 py-1 text-xs font-mono text-gray-900 outline-none focus:border-purple-500"
-                                    placeholder="IMEI (optional)"
+                                    className={`w-full bg-white border rounded-md px-2 py-1 text-xs font-mono text-gray-900 outline-none focus:border-purple-500 ${
+                                      addInvalidUnitFields.includes(`imei-${idx}-${uIdx}`) ? 'border-rose-400 bg-rose-50/90' : 'border-gray-300'
+                                    }`}
+                                    placeholder="Required: 14-16 digit IMEI"
                                   />
                                   <input
                                     type="text"
@@ -4648,11 +4658,14 @@ export default function AdminInventory() {
                                               }`}>IMEI <span className="text-rose-500">*</span></span>
                                               <input
                                                 type="text"
+                                                inputMode="numeric"
+                                                maxLength={16}
                                                 value={detail.imei || ''}
                                                 onChange={(e) => {
+                                                  const cleanImei = e.target.value.replace(/\D/g, '').slice(0, 16);
                                                   const updated = [...addVariants];
                                                   const details = [...(updated[idx]!.unitDetails || [])];
-                                                  details[uIdx] = { ...(details[uIdx] || {}), imei: e.target.value };
+                                                  details[uIdx] = { ...(details[uIdx] || {}), imei: cleanImei };
                                                   updated[idx]!.unitDetails = details;
                                                   setAddVariants(updated);
                                                   if (addInvalidUnitFields.includes(`imei-${idx}-${uIdx}`)) {
@@ -5169,16 +5182,24 @@ export default function AdminInventory() {
                                       <div className="grid grid-cols-2 gap-2 pt-1 border-t border-gray-100">
                                         <input
                                           type="text"
+                                          inputMode="numeric"
+                                          maxLength={16}
                                           value={detail.imei || ''}
                                           onChange={(e) => {
+                                            const cleanImei = e.target.value.replace(/\D/g, '').slice(0, 16);
                                             const updated = [...editVariants];
                                             const details = [...(updated[idx]!.unitDetails || [])];
-                                            details[uIdx] = { ...(details[uIdx] || {}), imei: e.target.value };
+                                            details[uIdx] = { ...(details[uIdx] || {}), imei: cleanImei };
                                             updated[idx]!.unitDetails = details;
                                             setEditVariants(updated);
+                                            if (editInvalidUnitFields.includes(`imei-${idx}-${uIdx}`)) {
+                                              setEditInvalidUnitFields(prev => prev.filter(k => k !== `imei-${idx}-${uIdx}`));
+                                            }
                                           }}
-                                          className="text-xs font-mono font-semibold text-gray-900 outline-none bg-transparent placeholder-gray-400"
-                                          placeholder="14-16 digit IMEI"
+                                          className={`text-xs font-mono font-semibold text-gray-900 outline-none placeholder-gray-400 rounded ${
+                                            editInvalidUnitFields.includes(`imei-${idx}-${uIdx}`) ? 'bg-rose-50/90 px-1.5 ring-1 ring-rose-400' : 'bg-transparent'
+                                          }`}
+                                          placeholder="Required: 14-16 digit IMEI"
                                         />
                                         <input
                                           type="text"
@@ -5407,11 +5428,14 @@ export default function AdminInventory() {
                                                   }`}>IMEI <span className="text-rose-500">*</span></span>
                                                   <input
                                                     type="text"
+                                                    inputMode="numeric"
+                                                    maxLength={16}
                                                     value={detail.imei || ''}
                                                     onChange={(e) => {
+                                                      const cleanImei = e.target.value.replace(/\D/g, '').slice(0, 16);
                                                       const updated = [...editVariants];
                                                       const details = [...(updated[idx]!.unitDetails || [])];
-                                                      details[uIdx] = { ...(details[uIdx] || {}), imei: e.target.value };
+                                                      details[uIdx] = { ...(details[uIdx] || {}), imei: cleanImei };
                                                       updated[idx]!.unitDetails = details;
                                                       setEditVariants(updated);
                                                       if (editInvalidUnitFields.includes(`imei-${idx}-${uIdx}`)) {

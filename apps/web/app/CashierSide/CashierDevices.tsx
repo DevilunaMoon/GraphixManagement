@@ -3369,9 +3369,11 @@ export default function CashierDevices() {
               <div className="flex-1 min-w-[200px]">
                 <input
                   type="text"
-                  placeholder="Enter 15-Digit IMEI Number..."
+                  inputMode="numeric"
+                  maxLength={16}
+                  placeholder="Enter 14-16 Digit IMEI Number..."
                   value={newImeiInput}
-                  onChange={(e) => setNewImeiInput(e.target.value)}
+                  onChange={(e) => setNewImeiInput(e.target.value.replace(/\D/g, '').slice(0, 16))}
                   className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-mono font-bold outline-none focus:ring-2 focus:ring-purple-500 bg-white"
                   required
                 />
@@ -3786,11 +3788,14 @@ export default function CashierDevices() {
                                               }`}>IMEI <span className="text-rose-500">*</span></span>
                                               <input
                                                 type="text"
+                                                inputMode="numeric"
+                                                maxLength={16}
                                                 value={detail.imei || ''}
                                                 onChange={(e) => {
+                                                  const cleanImei = e.target.value.replace(/\D/g, '').slice(0, 16);
                                                   const updated = [...addVariants];
                                                   const details = [...(updated[idx]!.unitDetails || [])];
-                                                  details[uIdx] = { ...(details[uIdx] || {}), imei: e.target.value };
+                                                  details[uIdx] = { ...(details[uIdx] || {}), imei: cleanImei };
                                                   updated[idx]!.unitDetails = details;
                                                   setAddVariants(updated);
                                                   if (addInvalidUnitFields.includes(`imei-${idx}-${uIdx}`)) {
@@ -4184,11 +4189,14 @@ export default function CashierDevices() {
                                                 }`}>IMEI <span className="text-rose-500">*</span></span>
                                                 <input
                                                   type="text"
+                                                  inputMode="numeric"
+                                                  maxLength={16}
                                                   value={detail.imei || ''}
                                                   onChange={(e) => {
+                                                    const cleanImei = e.target.value.replace(/\D/g, '').slice(0, 16);
                                                     const updated = [...editVariants];
                                                     const details = [...(updated[idx]!.unitDetails || [])];
-                                                    details[uIdx] = { ...(details[uIdx] || {}), imei: e.target.value };
+                                                    details[uIdx] = { ...(details[uIdx] || {}), imei: cleanImei };
                                                     updated[idx]!.unitDetails = details;
                                                     setEditVariants(updated);
                                                     if (editInvalidUnitFields.includes(`imei-${idx}-${uIdx}`)) {
