@@ -1,13 +1,12 @@
 "use client";
 
 import React, { useRef, useState } from 'react';
-import { Check, Download, Receipt, Printer, Copy, FileText, Lock } from 'lucide-react';
+import { Download, Receipt, Printer, Lock } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { formatDisplayInvoiceId, getBranchCode } from '../../lib/invoice';
 import { isIPhoneProduct } from '../../lib/imei';
 import { resolveDisplayUniqueId } from '../../lib/unique-id';
-import { copyToClipboard } from '../../lib/clipboard';
 
 export interface ReceiptCartItem {
   id?: string;
@@ -56,7 +55,6 @@ export default function CustomerDigitalReceiptCard({
   onDownload,
   onReturnToDashboard
 }: CustomerDigitalReceiptCardProps) {
-  const [copied, setCopied] = useState(false);
   const [isExportingPDF, setIsExportingPDF] = useState(false);
 
   // 1. Dynamic Branch Location: Default to Tagoloan Branch
@@ -273,20 +271,7 @@ export default function CustomerDigitalReceiptCard({
   receiptText += `Thank you for shopping at GraphiX Store!\nKeep this receipt for warranty claims.\n`;
   receiptText += `${doubleSeparator}\n`;
 
-  // Action 1: Copy Receipt
-  const handleCopyReceipt = async () => {
-    try {
-      const ok = await copyToClipboard(receiptText);
-      if (ok) {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2500);
-      }
-    } catch (err) {
-      console.error('Failed to copy receipt:', err);
-    }
-  };
-
-  // Action 2: Print Receipt
+  // Action 1: Print Receipt
   const handlePrint = () => {
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
@@ -324,16 +309,6 @@ export default function CustomerDigitalReceiptCard({
     }, 300);
   };
 
-  // Action 3: Download .txt
-  const handleDownloadText = () => {
-    const blob = new Blob([receiptText], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `GraphiX_Receipt_${shortTransId.replace('#', '')}.txt`;
-    link.click();
-    URL.revokeObjectURL(url);
-  };
   const receiptRef = useRef<HTMLDivElement>(null);
 
   // Action 4: Download 80mm styled native vector PDF matching the on-screen receipt exactly
@@ -752,18 +727,10 @@ export default function CustomerDigitalReceiptCard({
         </div>
       </div>
 
-      {/* 2. Action Toolbar: Retain Copy, Print, Download .txt, and ADD primary Download PDF */}
+      {/* 2. Action Toolbar: Print Receipt and Download PDF */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-purple-50/50 p-3 rounded-2xl border border-purple-100">
         <span className="text-xs font-bold text-purple-900">Receipt Actions:</span>
         <div className="flex items-center gap-2 flex-wrap">
-          <button
-            type="button"
-            onClick={handleCopyReceipt}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-purple-100 text-[#bd00ff] rounded-xl text-xs font-bold border border-purple-200 transition-colors cursor-pointer shadow-2xs"
-          >
-            {copied ? <Check size={14} className="text-green-600" /> : <Copy size={14} />}
-            {copied ? 'Copied to Clipboard!' : 'Copy Receipt'}
-          </button>
           <button
             type="button"
             onClick={handlePrint}
@@ -771,14 +738,6 @@ export default function CustomerDigitalReceiptCard({
           >
             <Printer size={14} />
             Print Receipt
-          </button>
-          <button
-            type="button"
-            onClick={handleDownloadText}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-purple-50 text-gray-700 rounded-xl text-xs font-bold border border-gray-200 transition-colors cursor-pointer shadow-2xs"
-          >
-            <FileText size={14} />
-            Download .txt
           </button>
           {isLocked ? (
             <button
