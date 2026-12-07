@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { Bell, CheckCheck, Clock, Wrench, RefreshCw, CheckCircle2, ChevronLeft, ChevronRight, MapPin } from 'lucide-react';
+import { Bell, CheckCheck, Clock, Wrench, RefreshCw, CheckCircle2, MapPin } from 'lucide-react';
 import Link from 'next/link';
+import { AppPagination } from '../../components/ui/pagination';
 
 interface NotificationItem {
   id: string;
@@ -206,31 +207,11 @@ export default function TechnicianNotifications() {
             Showing <span className="text-gray-900 font-bold">{totalCount === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1}</span> to <span className="text-gray-900 font-bold">{Math.min(currentPage * itemsPerPage, totalCount)}</span> of <span className="text-gray-900 font-bold">{totalCount}</span> notifications
           </span>
 
-          {totalPages > 1 && (
-            <div className="flex items-center gap-3 bg-[#FAF7FF] px-3.5 py-1.5 rounded-xl border border-[#E9D8FD]">
-              <button
-                onClick={() => handlePageChange(Math.max(currentPage - 1, 1))}
-                disabled={currentPage === 1 || loading}
-                className="w-8 h-8 rounded-lg bg-white border border-[#E9D8FD] text-[#5b4a7a] hover:text-[#9333EA] hover:border-[#9333EA] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-[#5b4a7a] disabled:hover:border-[#E9D8FD] flex justify-center items-center cursor-pointer transition-all shadow-2xs"
-                title="Previous Page"
-              >
-                <ChevronLeft size={16} />
-              </button>
-
-              <span className="font-semibold text-xs text-[#5b4a7a] px-1">
-                Page <span className="text-[#1F1728] font-bold">{currentPage}</span> of <span className="text-[#1F1728] font-bold">{totalPages}</span>
-              </span>
-
-              <button
-                onClick={() => handlePageChange(Math.min(currentPage + 1, totalPages))}
-                disabled={currentPage === totalPages || loading}
-                className="w-8 h-8 rounded-lg bg-white border border-[#E9D8FD] text-[#5b4a7a] hover:text-[#9333EA] hover:border-[#9333EA] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-[#5b4a7a] disabled:hover:border-[#E9D8FD] flex justify-center items-center cursor-pointer transition-all shadow-2xs"
-                title="Next Page"
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
-          )}
+          <AppPagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={handlePageChange}
+          />
         </div>
       )}
     </main>

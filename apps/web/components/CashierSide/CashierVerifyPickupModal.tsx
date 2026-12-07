@@ -5,6 +5,7 @@ import { X, Search, CheckCircle2, Clock, AlertCircle, Phone, User, Package, Shie
 import DatePicker from '../ui/DatePicker';
 import { isIPhoneProduct } from '../../lib/imei';
 import { useBranch } from '../../context/BranchContext';
+import { AppPagination } from '../ui/pagination';
 
 interface PickupReservation {
   id: string;
@@ -1193,44 +1194,11 @@ export default function CashierVerifyPickupModal({
                         Showing <strong className="text-gray-900">{startIndex + 1}</strong> to <strong className="text-gray-900">{Math.min(endIndex, filteredReservations.length)}</strong> of <strong className="text-gray-900">{filteredReservations.length}</strong> reservations
                       </span>
 
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                          disabled={safeCurrentPage === 1}
-                          className="px-2.5 sm:px-3 py-1.5 rounded-xl border border-purple-200 bg-white text-xs font-bold text-purple-700 hover:bg-purple-50 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer shadow-2xs flex items-center gap-1"
-                        >
-                          <ChevronLeft size={14} />
-                          <span className="hidden xs:inline">Previous</span>
-                        </button>
-
-                        <div className="flex items-center gap-1">
-                          {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
-                            <button
-                              key={pageNum}
-                              type="button"
-                              onClick={() => setCurrentPage(pageNum)}
-                              className={`w-7 h-7 rounded-lg text-xs font-bold transition-all border-none cursor-pointer flex items-center justify-center ${
-                                safeCurrentPage === pageNum
-                                  ? 'bg-[#bd00ff] text-white shadow-sm'
-                                  : 'bg-gray-100 text-gray-700 hover:bg-purple-100 hover:text-purple-900'
-                              }`}
-                            >
-                              {pageNum}
-                            </button>
-                          ))}
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                          disabled={safeCurrentPage === totalPages}
-                          className="px-2.5 sm:px-3 py-1.5 rounded-xl border border-purple-200 bg-white text-xs font-bold text-purple-700 hover:bg-purple-50 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer shadow-2xs flex items-center gap-1"
-                        >
-                          <span className="hidden xs:inline">Next</span>
-                          <ChevronRight size={14} />
-                        </button>
-                      </div>
+                      <AppPagination
+                        currentPage={safeCurrentPage}
+                        totalPages={totalPages}
+                        onPageChange={(p) => setCurrentPage(p)}
+                      />
                     </div>
                   )}
                 </>

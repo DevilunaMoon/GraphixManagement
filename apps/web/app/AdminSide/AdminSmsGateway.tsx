@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { detectTelcoNetwork, normalizePhilippineNumber } from '../../lib/sms-utils';
 import { useBranch } from '../../context/BranchContext';
+import { AppPagination } from '../../components/ui/pagination';
 
 export default function AdminSmsGateway() {
   const { isSuperAdmin } = useBranch();
@@ -937,24 +938,11 @@ export default function AdminSmsGateway() {
             {historyTotalPages > 1 && (
               <div className="p-4 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
                 <span>Page {historyPage} of {historyTotalPages}</span>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setHistoryPage(p => Math.max(1, p - 1))}
-                    disabled={historyPage === 1}
-                    className="p-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 cursor-pointer"
-                  >
-                    <ChevronLeft size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setHistoryPage(p => Math.min(historyTotalPages, p + 1))}
-                    disabled={historyPage === historyTotalPages}
-                    className="p-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 cursor-pointer"
-                  >
-                    <ChevronRight size={14} />
-                  </button>
-                </div>
+                <AppPagination
+                  currentPage={historyPage}
+                  totalPages={historyTotalPages}
+                  onPageChange={(p) => setHistoryPage(p)}
+                />
               </div>
             )}
           </div>

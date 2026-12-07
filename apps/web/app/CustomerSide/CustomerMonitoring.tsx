@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useRef, useEffect } from 'react';
-import { ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Search, Wrench, Plus, Lock, ArrowRight, PhoneCall, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, ChevronLeft, Search, Wrench, Plus, Lock, ArrowRight, PhoneCall, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import CustomerRepairRequestModal from '../../components/CustomerSide/CustomerRepairRequestModal';
+import { AppPagination } from '../../components/ui/pagination';
 
 interface MonitoringDevice {
   id: string;
@@ -355,27 +356,13 @@ export default function CustomerMonitoring({ initialUser }: CustomerMonitoringPr
         </div>
 
         {/* Pagination */}
-        {totalCount > 0 && (
+        {totalCount > 0 && totalPages > 1 && (
           <div className="flex justify-center w-full mt-6">
-            <div className="flex items-center justify-center gap-6 bg-white px-8 py-3 rounded-full shadow-sm border border-purple-100 mx-auto">
-              <button 
-                onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                disabled={currentPage === 1}
-                className="bg-transparent border-none text-gray-600 cursor-pointer hover:text-[#8b00cc] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-gray-600 flex justify-center items-center p-0 transition-colors"
-              >
-                <ChevronLeft size={22} />
-              </button>
-              <span className="font-bold text-base sm:text-lg text-gray-800">
-                {currentPage} / {totalPages}
-              </span>
-              <button 
-                onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                disabled={currentPage === totalPages}
-                className="bg-transparent border-none text-gray-600 cursor-pointer hover:text-[#8b00cc] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-gray-600 flex justify-center items-center p-0 transition-colors"
-              >
-                <ChevronRight size={22} />
-              </button>
-            </div>
+            <AppPagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={setCurrentPage}
+            />
           </div>
         )}
 

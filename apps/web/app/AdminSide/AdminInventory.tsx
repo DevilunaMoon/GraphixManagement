@@ -17,6 +17,7 @@ import { generateProductInventoryPDF } from '../../lib/inventory-pdf';
 import { generateUniqueDeviceId } from '../../lib/unique-id';
 import { isAccessoryProduct, validateRequiredPhoneUnits } from '../../lib/imei';
 import InstallmentApplicantDetailsModal from '../../components/AdminSide/InstallmentApplicantDetailsModal';
+import { AppPagination } from '../../components/ui/pagination';
 
 type VariantData = {
   id?: string;
@@ -3372,53 +3373,11 @@ export default function AdminInventory() {
           <span className="w-full sm:w-auto text-gray-500 font-medium text-center sm:text-left">
             Showing <span className="font-bold text-gray-900">{startItem}</span> to <span className="font-bold text-gray-900">{endItem}</span> of <span className="font-bold text-gray-900">{totalCount}</span> products
           </span>
-          <div className="w-full sm:w-auto flex items-center justify-center gap-1.5">
-            <button 
-              onClick={prevPage}
-              disabled={currentPage === 1}
-              className="w-9 h-9 sm:w-auto sm:px-3 rounded-xl border border-gray-200 bg-white hover:bg-purple-50 hover:text-purple-700 hover:border-purple-200 disabled:opacity-30 disabled:pointer-events-none transition-all text-xs font-semibold text-gray-700 flex items-center justify-center gap-1 cursor-pointer shadow-xs active:scale-95"
-              title="Previous Page"
-            >
-              <ChevronLeft size={15} />
-              <span className="hidden sm:inline">Prev</span>
-            </button>
-
-            <div className="flex items-center gap-1.5">
-              {getPageNumbers().map((p, idx) => {
-                if (p === '...') {
-                  return (
-                    <span key={`dots-${idx}`} className="w-7 h-9 flex items-center justify-center text-xs text-gray-400 font-bold select-none">
-                      ...
-                    </span>
-                  );
-                }
-                const isCurrent = p === currentPage;
-                return (
-                  <button
-                    key={p}
-                    onClick={() => setCurrentPage(p as number)}
-                    className={`w-9 h-9 rounded-xl text-xs font-bold transition-all flex items-center justify-center cursor-pointer active:scale-95 ${
-                      isCurrent
-                        ? 'bg-gradient-to-r from-purple-700 to-indigo-700 text-white shadow-sm shadow-purple-500/25 ring-2 ring-purple-400/30'
-                        : 'bg-white hover:bg-purple-50 text-gray-700 hover:text-purple-700 border border-gray-200/90 hover:border-purple-200'
-                    }`}
-                  >
-                    {p}
-                  </button>
-                );
-              })}
-            </div>
-
-            <button 
-              onClick={nextPage}
-              disabled={currentPage === totalPages || totalPages === 0}
-              className="w-9 h-9 sm:w-auto sm:px-3 rounded-xl border border-gray-200 bg-white hover:bg-purple-50 hover:text-purple-700 hover:border-purple-200 disabled:opacity-30 disabled:pointer-events-none transition-all text-xs font-semibold text-gray-700 flex items-center justify-center gap-1 cursor-pointer shadow-xs active:scale-95"
-              title="Next Page"
-            >
-              <span className="hidden sm:inline">Next</span>
-              <ChevronRight size={15} />
-            </button>
-          </div>
+          <AppPagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={(p) => setCurrentPage(p)}
+          />
         </div>
       </div>
 
@@ -3970,56 +3929,13 @@ export default function AdminInventory() {
                 Showing <strong className="text-gray-900">{movements.length === 0 ? 0 : (historyPage - 1) * HISTORY_ITEMS_PER_PAGE + 1}</strong> to <strong className="text-gray-900">{Math.min(historyPage * HISTORY_ITEMS_PER_PAGE, historyTotalCount)}</strong> of <strong className="text-gray-900">{historyTotalCount}</strong> movements
               </span>
 
-              <div className="flex items-center gap-1.5">
-                {!isHistoryLoading && historyTotalPages > 1 && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => setHistoryPage(p => Math.max(1, p - 1))}
-                      disabled={historyPage === 1}
-                      className="px-3 py-1.5 rounded-xl bg-white border border-gray-200 text-gray-700 hover:bg-purple-50 hover:text-[#5c0099] hover:border-purple-200 disabled:opacity-40 disabled:cursor-not-allowed font-bold text-xs cursor-pointer transition-all"
-                    >
-                      Previous
-                    </button>
-
-                    {(() => {
-                      const range = [];
-                      const maxVisible = 5;
-                      let start = Math.max(1, historyPage - 2);
-                      let end = Math.min(historyTotalPages, start + maxVisible - 1);
-                      if (end - start < maxVisible - 1) {
-                        start = Math.max(1, end - maxVisible + 1);
-                      }
-                      for (let i = start; i <= end; i++) {
-                        range.push(i);
-                      }
-                      return range.map(pageNum => (
-                        <button
-                          key={pageNum}
-                          type="button"
-                          onClick={() => setHistoryPage(pageNum)}
-                          className={`w-8 h-8 rounded-xl flex items-center justify-center font-bold text-xs transition-all border cursor-pointer ${
-                            historyPage === pageNum
-                              ? 'bg-gradient-to-r from-[#5c0099] to-[#9b1fe8] text-white border-transparent shadow-xs'
-                              : 'bg-white border-gray-200 text-gray-700 hover:border-purple-300 hover:text-[#5c0099]'
-                          }`}
-                        >
-                          {pageNum}
-                        </button>
-                      ));
-                    })()}
-
-                    <button
-                      type="button"
-                      onClick={() => setHistoryPage(p => Math.min(historyTotalPages, p + 1))}
-                      disabled={historyPage === historyTotalPages}
-                      className="px-3 py-1.5 rounded-xl bg-white border border-gray-200 text-gray-700 hover:bg-purple-50 hover:text-[#5c0099] hover:border-purple-200 disabled:opacity-40 disabled:cursor-not-allowed font-bold text-xs cursor-pointer transition-all"
-                    >
-                      Next
-                    </button>
-                  </>
-                )}
-              </div>
+              {!isHistoryLoading && (
+                <AppPagination
+                  currentPage={historyPage}
+                  totalPages={historyTotalPages}
+                  onPageChange={(p) => setHistoryPage(p)}
+                />
+              )}
             </div>
           </div>
         </div>
@@ -7203,58 +7119,12 @@ export default function AdminInventory() {
               </span>
 
               {/* Pagination Controls */}
-              {installmentTotalPages > 1 && (
-                <div className="flex items-center justify-center gap-1.5 order-1 sm:order-2">
-                  <button 
-                    type="button"
-                    onClick={prevInstallmentPage}
-                    disabled={installmentCurrentPage <= 1}
-                    className="h-8 px-2.5 rounded-xl border border-gray-200 bg-white hover:bg-purple-50 hover:text-purple-700 hover:border-purple-200 disabled:opacity-30 disabled:pointer-events-none transition-all text-xs font-semibold text-gray-700 flex items-center justify-center gap-1 cursor-pointer shadow-2xs active:scale-95"
-                    title="Previous Page"
-                  >
-                    <ChevronLeft size={14} />
-                    <span className="hidden sm:inline">Prev</span>
-                  </button>
-
-                  <div className="flex items-center gap-1">
-                    {getInstallmentPageNumbers().map((p, idx) => {
-                      if (p === '...') {
-                        return (
-                          <span key={`inst-dots-${idx}`} className="w-6 h-8 flex items-center justify-center text-xs text-gray-400 font-bold select-none">
-                            ...
-                          </span>
-                        );
-                      }
-                      const isCurrent = p === installmentCurrentPage;
-                      return (
-                        <button
-                          key={p}
-                          type="button"
-                          onClick={() => goToInstallmentPage(p as number)}
-                          className={`w-8 h-8 rounded-xl text-xs font-bold transition-all flex items-center justify-center cursor-pointer active:scale-95 ${
-                            isCurrent
-                              ? 'bg-gradient-to-r from-purple-700 to-indigo-700 text-white shadow-xs ring-2 ring-purple-400/30'
-                              : 'bg-white hover:bg-purple-50 text-gray-700 hover:text-purple-700 border border-gray-200 hover:border-purple-200'
-                          }`}
-                        >
-                          {p}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <button 
-                    type="button"
-                    onClick={nextInstallmentPage}
-                    disabled={installmentCurrentPage >= installmentTotalPages}
-                    className="h-8 px-2.5 rounded-xl border border-gray-200 bg-white hover:bg-purple-50 hover:text-purple-700 hover:border-purple-200 disabled:opacity-30 disabled:pointer-events-none transition-all text-xs font-semibold text-gray-700 flex items-center justify-center gap-1 cursor-pointer shadow-2xs active:scale-95"
-                    title="Next Page"
-                  >
-                    <span className="hidden sm:inline">Next</span>
-                    <ChevronRight size={14} />
-                  </button>
-                </div>
-              )}
+              <AppPagination
+                currentPage={installmentCurrentPage}
+                totalPages={installmentTotalPages}
+                onPageChange={(p) => goToInstallmentPage(p)}
+                className="order-1 sm:order-2"
+              />
 
               <button
                 type="button"

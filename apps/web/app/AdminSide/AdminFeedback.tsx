@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { useBranch } from '../../context/BranchContext';
 import DatePicker from '../../components/ui/DatePicker';
+import { AppPagination } from '../../components/ui/pagination';
 
 interface FeedbackItem {
   id: string;
@@ -480,25 +481,11 @@ export default function AdminFeedback() {
               Showing {(currentPage - 1) * ITEMS_PER_PAGE + 1} - {Math.min(currentPage * ITEMS_PER_PAGE, totalCount)} of {totalCount} reviews
             </span>
             
-            <div className="flex items-center gap-2">
-              <button 
-                onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                disabled={currentPage === 1}
-                className="w-9 h-9 rounded-xl border border-gray-200 hover:border-[#BF00FF] hover:bg-purple-50 text-gray-700 hover:text-[#BF00FF] disabled:opacity-40 disabled:hover:border-gray-200 disabled:hover:bg-transparent disabled:hover:text-gray-700 disabled:cursor-not-allowed transition-all flex items-center justify-center cursor-pointer shadow-2xs"
-              >
-                <ChevronLeft size={16} />
-              </button>
-              <span className="text-xs sm:text-sm font-bold text-gray-800 px-2">
-                Page {currentPage} of {totalPages}
-              </span>
-              <button 
-                onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                disabled={currentPage === totalPages}
-                className="w-9 h-9 rounded-xl border border-gray-200 hover:border-[#BF00FF] hover:bg-purple-50 text-gray-700 hover:text-[#BF00FF] disabled:opacity-40 disabled:hover:border-gray-200 disabled:hover:bg-transparent disabled:hover:text-gray-700 disabled:cursor-not-allowed transition-all flex items-center justify-center cursor-pointer shadow-2xs"
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
+            <AppPagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={(p) => setCurrentPage(p)}
+            />
           </div>
         )}
 

@@ -18,6 +18,7 @@ import DiscardChangesModal from '../../components/Common/DiscardChangesModal';
 import RepairDssAdvisor from '../../components/TechnicianSide/RepairDssAdvisor';
 import RepairPriorityBanner from '../../components/Repair/RepairPriorityBanner';
 import imageCompression from 'browser-image-compression';
+import { AppPagination } from '../../components/ui/pagination';
 
 const BRAND_OPTIONS = [
   'Apple',
@@ -1460,25 +1461,11 @@ export default function TechnicianMonitoring() {
         {/* Pagination Controls */}
         {totalPages > 1 && (
           <div className="flex justify-center w-full pt-2">
-            <div className="flex items-center justify-center gap-4 bg-[#FAF7FF] px-4 py-2 rounded-xl border border-[#E9D8FD]">
-              <button 
-                onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                disabled={currentPage === 1}
-                className="w-8 h-8 rounded-lg bg-white border border-[#E9D8FD] text-[#5b4a7a] hover:text-[#9333EA] hover:border-[#9333EA] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-[#5b4a7a] disabled:hover:border-[#E9D8FD] flex justify-center items-center cursor-pointer transition-all shadow-2xs"
-              >
-                <ChevronLeft size={16} />
-              </button>
-              <span className="font-semibold text-xs text-[#5b4a7a] px-2">
-                Page <span className="text-[#1F1728] font-bold">{currentPage}</span> of <span className="text-[#1F1728] font-bold">{totalPages}</span>
-              </span>
-              <button 
-                onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                disabled={currentPage === totalPages}
-                className="w-8 h-8 rounded-lg bg-white border border-[#E9D8FD] text-[#5b4a7a] hover:text-[#9333EA] hover:border-[#9333EA] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-[#5b4a7a] disabled:hover:border-[#E9D8FD] flex justify-center items-center cursor-pointer transition-all shadow-2xs"
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
+            <AppPagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={setCurrentPage}
+            />
           </div>
         )}
 

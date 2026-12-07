@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useBranch } from '../../context/BranchContext';
 import DatePicker from '../../components/ui/DatePicker';
+import { AppPagination } from '../../components/ui/pagination';
 
 interface ActivityLogItem {
   id: string;
@@ -391,53 +392,11 @@ export default function AdminActivityLogs() {
               <span className="font-bold text-gray-900">{totalLogs}</span> activity logs
             </span>
 
-            <div className="w-full sm:w-auto flex items-center justify-center gap-1.5 flex-wrap">
-              <button 
-                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-                disabled={currentPage === 1}
-                className="h-9 px-3 rounded-xl border border-gray-200 bg-white hover:bg-purple-50 hover:text-purple-700 hover:border-purple-200 disabled:opacity-30 disabled:pointer-events-none transition-all text-xs font-semibold text-gray-700 flex items-center justify-center gap-1 cursor-pointer shadow-xs active:scale-95"
-                title="Previous Page"
-              >
-                <ChevronLeft size={15} />
-                <span className="hidden sm:inline">Prev</span>
-              </button>
-
-              <div className="flex items-center gap-1">
-                {getPageNumbers().map((p, idx) => {
-                  if (p === '...') {
-                    return (
-                      <span key={`dots-${idx}`} className="w-7 h-9 flex items-center justify-center text-xs text-gray-400 font-bold select-none">
-                        ...
-                      </span>
-                    );
-                  }
-                  const isCurrent = p === currentPage;
-                  return (
-                    <button
-                      key={p}
-                      onClick={() => setCurrentPage(p as number)}
-                      className={`w-9 h-9 rounded-xl text-xs font-bold transition-all flex items-center justify-center cursor-pointer active:scale-95 ${
-                        isCurrent
-                          ? 'bg-gradient-to-r from-purple-700 to-indigo-700 text-white shadow-sm shadow-purple-500/25 ring-2 ring-purple-400/30'
-                          : 'bg-white hover:bg-purple-50 text-gray-700 hover:text-purple-700 border border-gray-200/90 hover:border-purple-200'
-                      }`}
-                    >
-                      {p}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <button 
-                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-                disabled={currentPage === totalPages || totalPages === 0}
-                className="h-9 px-3 rounded-xl border border-gray-200 bg-white hover:bg-purple-50 hover:text-purple-700 hover:border-purple-200 disabled:opacity-30 disabled:pointer-events-none transition-all text-xs font-semibold text-gray-700 flex items-center justify-center gap-1 cursor-pointer shadow-xs active:scale-95"
-                title="Next Page"
-              >
-                <span className="hidden sm:inline">Next</span>
-                <ChevronRight size={15} />
-              </button>
-            </div>
+            <AppPagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={(p) => setCurrentPage(p)}
+            />
           </div>
         )}
       </div>

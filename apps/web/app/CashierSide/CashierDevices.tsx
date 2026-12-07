@@ -18,6 +18,7 @@ import { generateProductInventoryPDF } from '../../lib/inventory-pdf';
 import { generateUniqueDeviceId } from '../../lib/unique-id';
 import { isAccessoryProduct, validateRequiredPhoneUnits } from '../../lib/imei';
 import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdown';
+import { AppPagination } from '../../components/ui/pagination';
 
 const DEVICE_TYPE_OPTIONS: DropdownOption[] = [
   { value: 'all', label: 'All Types', icon: Box },
@@ -2636,23 +2637,11 @@ export default function CashierDevices() {
           <span className="text-xs font-semibold text-gray-500">
             Page {currentPage} of {totalPages}
           </span>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-              disabled={currentPage === 1}
-              className="p-1.5 sm:p-2 border border-gray-300 rounded-lg hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
-            >
-              <ChevronLeft size={16} />
-            </button>
-            <span className="text-xs font-bold text-gray-700 px-1.5 sm:px-2">{currentPage} / {totalPages}</span>
-            <button
-              onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-              disabled={currentPage === totalPages}
-              className="p-1.5 sm:p-2 border border-gray-300 rounded-lg hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
-            >
-              <ChevronRight size={16} />
-            </button>
-          </div>
+          <AppPagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={(p) => setCurrentPage(p)}
+          />
         </div>
       </div>
 
@@ -3348,49 +3337,11 @@ export default function CashierDevices() {
                 <span className="text-xs font-semibold text-gray-500">
                   Showing {movements.length === 0 ? 0 : (historyPage - 1) * HISTORY_ITEMS_PER_PAGE + 1} to {Math.min(historyPage * HISTORY_ITEMS_PER_PAGE, historyTotalCount)} of {historyTotalCount} movements
                 </span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    onClick={() => setHistoryPage(p => Math.max(1, p - 1))}
-                    disabled={historyPage === 1}
-                    className="px-3 py-1.5 rounded-lg bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed font-bold text-xs cursor-pointer shadow-sm"
-                  >
-                    Previous
-                  </button>
-                  
-                  {(() => {
-                    const range = [];
-                    const maxVisible = 5;
-                    let start = Math.max(1, historyPage - 2);
-                    let end = Math.min(historyTotalPages, start + maxVisible - 1);
-                    if (end - start < maxVisible - 1) {
-                      start = Math.max(1, end - maxVisible + 1);
-                    }
-                    for (let i = start; i <= end; i++) {
-                      range.push(i);
-                    }
-                    return range.map(pageNum => (
-                      <button
-                        key={pageNum}
-                        onClick={() => setHistoryPage(pageNum)}
-                        className={`w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs transition-all border shadow-sm cursor-pointer ${
-                          historyPage === pageNum
-                            ? 'bg-gradient-to-r from-purple-700 to-indigo-700 text-white border-transparent'
-                            : 'bg-white border-gray-200 text-gray-700 hover:border-purple-500 hover:text-purple-700'
-                        }`}
-                      >
-                        {pageNum}
-                      </button>
-                    ));
-                  })()}
-
-                  <button
-                    onClick={() => setHistoryPage(p => Math.min(historyTotalPages, p + 1))}
-                    disabled={historyPage === historyTotalPages}
-                    className="px-3 py-1.5 rounded-lg bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed font-bold text-xs cursor-pointer shadow-sm"
-                  >
-                    Next
-                  </button>
-                </div>
+                <AppPagination
+                  currentPage={historyPage}
+                  totalPages={historyTotalPages}
+                  onPageChange={(p) => setHistoryPage(p)}
+                />
               </div>
             )}
           </div>

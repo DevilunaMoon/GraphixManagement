@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useBranch } from '../../context/BranchContext';
 import InstallmentApplicantDetailsModal from '../../components/AdminSide/InstallmentApplicantDetailsModal';
+import { AppPagination } from '../../components/ui/pagination';
 
 interface InstallmentApplication {
   id: string;
@@ -399,29 +400,11 @@ export default function CashierInstallments() {
             <span className="text-xs font-semibold text-gray-500">
               Showing {(currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, totalCount)} of {totalCount} applications
             </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-purple-100 bg-white text-gray-700 font-bold text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:bg-purple-50"
-              >
-                <ChevronLeft size={14} />
-                <span>Back</span>
-              </button>
-              <span className="px-3 py-1.5 rounded-xl bg-purple-50 text-purple-900 font-bold text-xs border border-purple-100">
-                Page {currentPage} of {totalPages}
-              </span>
-              <button
-                type="button"
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                disabled={currentPage >= totalPages}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-purple-100 bg-white text-gray-700 font-bold text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:bg-purple-50"
-              >
-                <span>Next</span>
-                <ChevronRight size={14} />
-              </button>
-            </div>
+            <AppPagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={(p) => setCurrentPage(p)}
+            />
           </div>
         )}
       </div>

@@ -30,6 +30,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { generateSalesBreakdownPDF } from '../../lib/analytics-pdf';
+import { AppPagination } from '../ui/pagination';
 
 const formatCurrency = (val: number) =>
   '₱' +
@@ -864,25 +865,11 @@ export default function SalesBreakdownModal({
                           Showing <span className="font-bold text-gray-900">{txData.items.length}</span> of{' '}
                           <span className="font-bold text-gray-900">{txData.totalFiltered}</span> records
                         </span>
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => setPage((p) => Math.max(1, p - 1))}
-                            disabled={txData.page <= 1}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-gray-200 font-bold text-gray-700 disabled:opacity-40 cursor-pointer hover:bg-gray-50"
-                          >
-                            <ChevronLeft size={14} /> Prev
-                          </button>
-                          <span className="font-bold text-gray-700">
-                            Page {txData.page} / {txData.totalPages}
-                          </span>
-                          <button
-                            onClick={() => setPage((p) => Math.min(txData.totalPages, p + 1))}
-                            disabled={txData.page >= txData.totalPages}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-gray-200 font-bold text-gray-700 disabled:opacity-40 cursor-pointer hover:bg-gray-50"
-                          >
-                            Next <ChevronRight size={14} />
-                          </button>
-                        </div>
+                        <AppPagination
+                          currentPage={txData.page}
+                          totalPages={txData.totalPages}
+                          onPageChange={(p) => setPage(p)}
+                        />
                       </div>
                     </div>
                   )}

@@ -28,6 +28,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { generateRepairBreakdownPDF } from '../../lib/analytics-pdf';
+import { AppPagination } from '../ui/pagination';
 
 const formatCurrency = (val: number) =>
   '₱' +
@@ -844,25 +845,11 @@ export default function RepairBreakdownModal({
                           Showing <span className="font-bold text-gray-900">{recordData.items.length}</span> of{' '}
                           <span className="font-bold text-gray-900">{recordData.totalFiltered}</span> records
                         </span>
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => setPage((p) => Math.max(1, p - 1))}
-                            disabled={recordData.page <= 1}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-gray-200 font-bold text-gray-700 disabled:opacity-40 cursor-pointer hover:bg-gray-50"
-                          >
-                            <ChevronLeft size={14} /> Prev
-                          </button>
-                          <span className="font-bold text-gray-700">
-                            Page {recordData.page} / {recordData.totalPages}
-                          </span>
-                          <button
-                            onClick={() => setPage((p) => Math.min(recordData.totalPages, p + 1))}
-                            disabled={recordData.page >= recordData.totalPages}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-gray-200 font-bold text-gray-700 disabled:opacity-40 cursor-pointer hover:bg-gray-50"
-                          >
-                            Next <ChevronRight size={14} />
-                          </button>
-                        </div>
+                        <AppPagination
+                          currentPage={recordData.page}
+                          totalPages={recordData.totalPages}
+                          onPageChange={(p) => setPage(p)}
+                        />
                       </div>
                     </div>
                   )}
