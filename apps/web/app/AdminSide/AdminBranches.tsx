@@ -23,6 +23,7 @@ import {
   Mail
 } from 'lucide-react';
 import { useBranch } from '../../context/BranchContext';
+import { FadeArc } from '../../components/ui/FadeArc';
 import DiscardChangesModal from '../../components/Common/DiscardChangesModal';
 
 interface BranchMetricItem {
@@ -332,7 +333,7 @@ export default function AdminBranches() {
       {/* Branch Cards Grid */}
       {loading ? (
         <div className="flex justify-center items-center py-20">
-          <div className="w-10 h-10 border-4 border-purple-200 border-t-[#bd00ff] rounded-full animate-spin"></div>
+          <FadeArc className="w-10 h-10 text-[#8b00cc]" />
         </div>
       ) : filteredBranches.length === 0 ? (
         <div className="bg-white rounded-2xl sm:rounded-3xl p-8 sm:p-12 text-center border border-gray-100">

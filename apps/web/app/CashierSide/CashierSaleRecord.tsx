@@ -12,6 +12,7 @@ import CustomerDetailsModal from '../../components/Common/CustomerDetailsModal';
 import { formatDisplayInvoiceId } from '../../lib/invoice';
 import { isIPhoneProduct } from '../../lib/imei';
 import { AppPagination } from '../../components/ui/pagination';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 interface Transaction {
   id: string;
@@ -235,7 +236,7 @@ export default function CashierSaleRecord({ type = "full" }: { type?: "full" | "
   if (loading) {
     return (
       <main className="flex-1 flex flex-col p-5 gap-5 border-2 border-[#bd00ff] mx-3 my-3 rounded-xl bg-white justify-center items-center h-[70vh]">
-        <div className="w-12 h-12 border-4 border-purple-200 border-t-purple-600 rounded-full animate-spin"></div>
+        <FadeArc className="w-12 h-12 text-[#8b00cc]" />
         <p className="text-gray-500 font-medium tracking-wide">Loading Sale Records...</p>
       </main>
     );

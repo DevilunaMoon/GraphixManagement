@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { ChevronLeft, Scale } from 'lucide-react';
 
 import { Suspense } from 'react';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 function PolicyContent() {
   const searchParams = useSearchParams();
@@ -66,7 +67,7 @@ function PolicyContent() {
         <div className="p-8 md:p-12">
           {isLoading ? (
              <div className="flex justify-center items-center py-20">
-               <div className="w-10 h-10 border-4 border-purple-200 border-t-[#bd00ff] rounded-full animate-spin"></div>
+               <FadeArc className="w-10 h-10 text-[#8b00cc]" />
              </div>
           ) : (
             <div className="max-w-none text-gray-800 font-['Inter'] leading-loose whitespace-pre-wrap text-lg">
@@ -85,7 +86,7 @@ function PolicyContent() {
 
 export default function PolicyPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><div className="w-12 h-12 border-4 border-purple-100 border-t-[#bd00ff] rounded-full animate-spin"></div></div>}>
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><FadeArc className="w-12 h-12 text-[#8b00cc]" /></div>}>
       <PolicyContent />
     </Suspense>
   );

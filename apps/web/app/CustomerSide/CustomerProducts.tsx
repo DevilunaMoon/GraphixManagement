@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Clock, Flame, Percent } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import CountdownTimer from '../../components/Common/CountdownTimer';
 import CustomDropdown from '../../components/ui/CustomDropdown';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 import { Suspense } from 'react';
 
@@ -515,7 +516,7 @@ function CustomerProductsContent() {
           <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-5 md:gap-6">
             {isLoading ? (
               <div className="col-span-full py-20 flex flex-col items-center justify-center gap-4">
-                <div className="w-12 h-12 border-4 border-purple-100 border-t-[#8b00cc] rounded-full animate-spin"></div>
+                <FadeArc className="w-12 h-12 text-[#8b00cc]" />
                 <p className="text-gray-500 font-semibold animate-pulse text-base">Loading products...</p>
               </div>
             ) : sortedProducts.length > 0 ? (
@@ -642,7 +643,7 @@ function CustomerProductsContent() {
 
 export default function CustomerProducts() {
   return (
-    <Suspense fallback={<div className="flex-1 flex justify-center items-center h-screen"><div className="w-12 h-12 border-4 border-purple-100 border-t-[#bd00ff] rounded-full animate-spin"></div></div>}>
+    <Suspense fallback={<div className="flex-1 flex justify-center items-center h-screen"><FadeArc className="w-12 h-12 text-[#8b00cc]" /></div>}>
       <CustomerProductsContent />
     </Suspense>
   );

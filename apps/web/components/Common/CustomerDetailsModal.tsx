@@ -8,6 +8,7 @@ import {
   Sparkles, Building2, UserCircle2, ArrowUpRight, Hash, Award
 } from 'lucide-react';
 import StandardDigitalReceipt from './StandardDigitalReceipt';
+import { FadeArc } from '../ui/FadeArc';
 
 interface CustomerDetailsModalProps {
   isOpen: boolean;
@@ -202,7 +203,7 @@ export default function CustomerDetailsModal({
         {/* Modal Body */}
         {loading ? (
           <div className="flex-1 flex flex-col items-center justify-center py-24 gap-3">
-            <div className="w-10 h-10 border-4 border-purple-200 border-t-purple-600 rounded-full animate-spin"></div>
+            <FadeArc className="w-10 h-10 text-[#8b00cc]" />
             <p className="text-gray-500 font-semibold text-sm">Loading customer information...</p>
           </div>
         ) : error ? (

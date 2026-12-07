@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Upload, Trash2, CheckCircle2, AlertCircle, Wrench, Building2, Smartphone, HelpCircle, ShieldCheck, Camera, Eye, RefreshCw } from 'lucide-react';
 import imageCompression from 'browser-image-compression';
+import { FadeArc } from '../ui/FadeArc';
 
 interface CustomerRepairRequestModalProps {
   isOpen: boolean;
@@ -944,7 +945,7 @@ export default function CustomerRepairRequestModal({
               >
                 {isSubmitting ? (
                   <>
-                    <div className="w-5 h-5 border-2 border-white/40 border-t-white rounded-full animate-spin"></div>
+                    <FadeArc className="w-5 h-5 text-white" />
                     <span>Submitting Request...</span>
                   </>
                 ) : (

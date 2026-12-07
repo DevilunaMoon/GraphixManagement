@@ -19,6 +19,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useBranch } from '../../context/BranchContext';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 interface BranchReportItem {
   id: string;
@@ -272,7 +273,7 @@ export default function AdminReports() {
         <div className="bg-white rounded-2xl border border-purple-100 shadow-sm overflow-hidden">
           {loading ? (
             <div className="py-16 flex flex-col items-center justify-center gap-3 text-gray-400">
-              <div className="w-10 h-10 border-3 border-purple-200 border-t-[#5c0099] rounded-full animate-spin" />
+              <FadeArc className="w-10 h-10 text-[#8b00cc]" />
               <span className="text-xs font-bold uppercase tracking-wider">Loading submitted reports...</span>
             </div>
           ) : reports.length === 0 ? (

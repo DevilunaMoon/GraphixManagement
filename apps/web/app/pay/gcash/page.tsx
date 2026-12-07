@@ -4,6 +4,7 @@ import { useEffect, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Copy, Check, ExternalLink, ArrowLeft, ShieldCheck, Smartphone, QrCode } from 'lucide-react';
 import Link from 'next/link';
+import { FadeArc } from '../../../components/ui/FadeArc';
 
 function GcashPayRedirectContent() {
   const searchParams = useSearchParams();
@@ -157,7 +158,7 @@ export default function GcashPayRedirect() {
   return (
     <Suspense fallback={
       <div className="min-h-screen bg-blue-600 flex items-center justify-center">
-        <div className="w-10 h-10 border-4 border-white/30 border-t-white rounded-full animate-spin"></div>
+        <FadeArc className="w-10 h-10 text-white" />
       </div>
     }>
       <GcashPayRedirectContent />

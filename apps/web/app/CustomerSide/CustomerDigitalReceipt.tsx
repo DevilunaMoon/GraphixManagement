@@ -5,6 +5,7 @@ import { Pencil, Receipt, ChevronDown, UserCircle2, User, Sparkles, FileText, Ca
 import { useRouter } from 'next/navigation';
 import { resolveDisplayUniqueId } from '../../lib/unique-id';
 import { AppPagination } from '../../components/ui/pagination';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 interface ReceiptItem {
   id: string;
@@ -299,7 +300,7 @@ export default function CustomerDigitalReceipt({ user }: { user?: any }) {
             <div className="flex flex-col gap-3.5 flex-1">
               {isInstallmentsLoading ? (
                 <div className="flex flex-col items-center justify-center py-20 gap-3 my-auto">
-                  <div className="w-9 h-9 border-3 border-purple-100 border-t-[#8b00cc] rounded-full animate-spin"></div>
+                  <FadeArc className="w-9 h-9 text-[#8b00cc]" />
                   <p className="text-gray-500 font-semibold text-xs">Loading your installment applications...</p>
                 </div>
               ) : installmentApps.length === 0 ? (
@@ -412,7 +413,7 @@ export default function CustomerDigitalReceipt({ user }: { user?: any }) {
           <div className="flex flex-col gap-3.5 flex-1">
             {isLoading ? (
               <div className="flex flex-col items-center justify-center py-20 gap-3 my-auto">
-                <div className="w-9 h-9 border-3 border-purple-100 border-t-[#8b00cc] rounded-full animate-spin"></div>
+                <FadeArc className="w-9 h-9 text-[#8b00cc]" />
                 <p className="text-gray-500 font-semibold text-xs">Fetching your receipts...</p>
               </div>
             ) : receipts.map(item => (

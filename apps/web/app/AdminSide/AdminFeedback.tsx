@@ -23,6 +23,7 @@ import {
 import { useBranch } from '../../context/BranchContext';
 import DatePicker from '../../components/ui/DatePicker';
 import { AppPagination } from '../../components/ui/pagination';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 interface FeedbackItem {
   id: string;
@@ -318,7 +319,7 @@ export default function AdminFeedback() {
         
         {isLoading ? (
           <div className="py-24 flex flex-col items-center justify-center gap-4">
-            <div className="w-12 h-12 border-4 border-purple-100 border-t-[#BF00FF] rounded-full animate-spin"></div>
+            <FadeArc className="w-12 h-12 text-[#8b00cc]" />
             <p className="text-gray-500 font-bold animate-pulse text-base">Loading verified customer feedback...</p>
           </div>
         ) : feedbacks.length > 0 ? (
@@ -554,7 +555,7 @@ export default function AdminFeedback() {
                 >
                   {isSubmittingReply ? (
                     <>
-                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                      <FadeArc className="w-4 h-4 text-white" />
                       <span>Sending...</span>
                     </>
                   ) : (

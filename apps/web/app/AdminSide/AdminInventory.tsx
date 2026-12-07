@@ -5,7 +5,7 @@ import {
   Search, Filter, ChevronDown, ChevronUp, Trash2, ChevronLeft, ChevronRight, 
   X, Plus, Pencil, Upload, AlertCircle, AlertTriangle, Trash, CheckCircle2, FileText, 
   ArrowRightLeft, ArrowRight, RefreshCw, History, Smartphone, Building2, Package, Layers, ShieldCheck, MoreVertical,
-  Image as ImageIcon, Sparkles, Percent, Clock, Tag, Flame, QrCode, ExternalLink, Eye, Phone, User, Loader2,
+  Image as ImageIcon, Sparkles, Percent, Clock, Tag, Flame, QrCode, ExternalLink, Eye, Phone, User,
   Laptop, Tablet, Tv, Speaker, Headphones, Box, MapPin
 } from 'lucide-react';
 import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdown';
@@ -18,6 +18,7 @@ import { generateUniqueDeviceId } from '../../lib/unique-id';
 import { isAccessoryProduct, validateRequiredPhoneUnits } from '../../lib/imei';
 import InstallmentApplicantDetailsModal from '../../components/AdminSide/InstallmentApplicantDetailsModal';
 import { AppPagination } from '../../components/ui/pagination';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 type VariantData = {
   id?: string;
@@ -2423,7 +2424,7 @@ export default function AdminInventory() {
                 <tr>
                   <td colSpan={isSuperAdmin ? 8 : 6} className="py-16 text-center">
                     <div className="flex flex-col items-center justify-center gap-3">
-                      <div className="w-10 h-10 border-4 border-purple-200 border-t-[#5c0099] rounded-full animate-spin"></div>
+                      <FadeArc className="w-10 h-10 text-[#8b00cc]" />
                       <span className="text-gray-500 font-semibold animate-pulse">Loading {isSuperAdmin ? 'multi-branch' : userBranch} inventory...</span>
                     </div>
                   </td>
@@ -2877,7 +2878,7 @@ export default function AdminInventory() {
                                                   {/* Units Table */}
                                                   {isLoadingUnits ? (
                                                     <div className="py-8 text-center text-xs font-semibold text-gray-500 flex items-center justify-center gap-2">
-                                                      <RefreshCw size={14} className="animate-spin text-[#5c0099]" />
+                                                      <FadeArc size={14} className="text-[#8b00cc]" />
                                                       Loading phone units & IMEIs...
                                                     </div>
                                                   ) : units.length > 0 ? (
@@ -2976,7 +2977,7 @@ export default function AdminInventory() {
           {isLoading ? (
             <div className="py-16 text-center">
               <div className="flex flex-col items-center justify-center gap-3">
-                <div className="w-10 h-10 border-4 border-purple-200 border-t-[#5c0099] rounded-full animate-spin"></div>
+                <FadeArc className="w-10 h-10 text-[#8b00cc]" />
                 <span className="text-gray-500 font-semibold animate-pulse text-xs">
                   Loading {isSuperAdmin ? 'multi-branch' : userBranch} inventory...
                 </span>
@@ -3315,7 +3316,7 @@ export default function AdminInventory() {
 
                                 {isLoadingUnits ? (
                                   <div className="py-4 text-center text-[11px] text-gray-500 font-semibold flex items-center justify-center gap-1.5">
-                                    <RefreshCw size={12} className="animate-spin text-[#5c0099]" /> Loading units...
+                                    <FadeArc size={12} className="text-[#8b00cc]" /> Loading units...
                                   </div>
                                 ) : units.length > 0 ? (
                                   <div className="flex flex-col gap-2">
@@ -3728,7 +3729,7 @@ export default function AdminInventory() {
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 bg-[#faf9fc]">
               {isHistoryLoading ? (
                 <div className="py-16 text-center text-gray-500 font-semibold flex flex-col items-center justify-center gap-2.5">
-                  <div className="w-10 h-10 border-3 border-purple-200 border-t-[#5c0099] rounded-full animate-spin" />
+                  <FadeArc className="w-10 h-10 text-[#8b00cc]" />
                   <span className="text-xs font-bold tracking-wider uppercase text-gray-400">Loading movements log...</span>
                 </div>
               ) : movements.length > 0 ? (
@@ -6045,7 +6046,7 @@ export default function AdminInventory() {
               >
                 {isDeletingCats ? (
                   <>
-                    <Loader2 size={16} className="animate-spin" />
+                    <FadeArc size={16} className="text-white" />
                     <span>Deleting...</span>
                   </>
                 ) : (
@@ -6513,7 +6514,7 @@ export default function AdminInventory() {
             <div className="flex-1 overflow-y-auto p-6">
               {isDiscountsLoading ? (
                 <div className="py-16 text-center flex flex-col items-center gap-3">
-                  <div className="w-8 h-8 border-3 border-purple-200 border-t-[#5c0099] rounded-full animate-spin"></div>
+                  <FadeArc className="w-8 h-8 text-[#8b00cc]" />
                   <span className="text-xs text-gray-500 font-bold">Loading discount records...</span>
                 </div>
               ) : discountsList.length === 0 ? (
@@ -6846,7 +6847,7 @@ export default function AdminInventory() {
             <div className="flex-1 p-4 sm:p-5 overflow-y-auto bg-[#faf9fc] flex flex-col gap-3">
               {isInstallmentLoading ? (
                 <div className="py-16 flex flex-col items-center justify-center gap-3 text-gray-400">
-                  <div className="w-10 h-10 border-3 border-purple-200 border-t-[#5c0099] rounded-full animate-spin" />
+                  <FadeArc className="w-10 h-10 text-[#8b00cc]" />
                   <span className="text-xs font-bold tracking-wider uppercase">Loading applications...</span>
                 </div>
               ) : installmentApplications.length === 0 ? (

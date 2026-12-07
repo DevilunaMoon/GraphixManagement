@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, useEffect, useMemo } from 'react';
-import { Search, Trash2, Loader2, ShieldCheck, ShoppingCart, Plus, Minus, X, ChevronRight } from 'lucide-react';
+import { Search, Trash2, ShieldCheck, ShoppingCart, Plus, Minus, X, ChevronRight } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import CashierVerifyPickupModal from '../../components/CashierSide/CashierVerifyPickupModal';
 import { useBranch } from '../../context/BranchContext';
 import { AppPagination } from '../../components/ui/pagination';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 interface Product {
   id: string;
@@ -395,7 +396,7 @@ export default function CashierDashboard() {
                 <tr>
                   <td colSpan={4} className="py-20 text-center border border-[#bd00ff]/20">
                     <div className="flex flex-col justify-center items-center gap-3">
-                      <Loader2 className="w-9 h-9 text-[#bd00ff] animate-spin" />
+                      <FadeArc className="w-9 h-9 text-[#bd00ff]" />
                       <span className="text-gray-500 font-semibold animate-pulse text-sm">Loading devices...</span>
                     </div>
                   </td>
@@ -487,7 +488,7 @@ export default function CashierDashboard() {
           {isLoading ? (
             <div className="py-16 text-center border-2 border-dashed border-[#bd00ff]/20 rounded-2xl bg-purple-50/30">
               <div className="flex flex-col justify-center items-center gap-3">
-                <Loader2 className="w-8 h-8 text-[#bd00ff] animate-spin" />
+                <FadeArc className="w-8 h-8 text-[#bd00ff]" />
                 <span className="text-gray-500 font-medium text-xs">Loading devices...</span>
               </div>
             </div>

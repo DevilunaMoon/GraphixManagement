@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { QrCode as QrIcon } from 'lucide-react';
+import { FadeArc } from '../ui/FadeArc';
 
 interface QRCodeDisplayProps {
   value: string;
@@ -94,7 +95,7 @@ export default function QRCodeDisplay({
       style={{ width: `${size}px`, height: `${size}px` }}
     >
       {isGenerating ? (
-        <div className="w-8 h-8 border-3 border-blue-200 border-t-[#005ce6] rounded-full animate-spin"></div>
+        <FadeArc className="w-8 h-8 text-[#005ce6]" />
       ) : (
         <QrIcon size={size * 0.5} className="text-[#005ce6] opacity-60" />
       )}

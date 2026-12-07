@@ -13,6 +13,7 @@ import CashierImeiPromptModal from '../../components/CashierSide/CashierImeiProm
 import { formatDisplayInvoiceId } from '../../lib/invoice';
 import { isIPhoneProduct } from '../../lib/imei';
 import { AppPagination } from '../../components/ui/pagination';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 interface Transaction {
   id: string;
@@ -343,7 +344,7 @@ export default function AdminTransactions({ type = "full" }: { type?: "full" | "
 
         {loading ? (
           <div className="py-20 flex justify-center items-center">
-            <div className="w-10 h-10 border-4 border-purple-200 border-t-purple-600 rounded-full animate-spin"></div>
+            <FadeArc className="w-10 h-10 text-[#8b00cc]" />
           </div>
         ) : filteredTransactions.length === 0 ? (
           <div className="py-20 flex flex-col items-center justify-center text-gray-400">

@@ -26,7 +26,6 @@ import {
   RefreshCw,
   Eye,
   FileUp,
-  Loader2,
   HelpCircle,
   Camera,
   ArrowDown,
@@ -36,6 +35,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import imageCompression from 'browser-image-compression';
 import QRCodeDisplay from '../../components/Common/QRCodeDisplay';
 import { getBranchCode, formatDisplayInvoiceId } from '../../lib/invoice';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 interface BranchData {
   id: string;
@@ -898,7 +898,7 @@ function CustomerPaymentContent() {
                   {/* Compressing State Indicator */}
                   {isCompressingReceipt && (
                     <div className="bg-blue-50/80 border border-blue-200 rounded-2xl p-4 flex items-center justify-center gap-2.5 text-xs text-[#005ce6] font-bold animate-pulse shadow-2xs">
-                      <Loader2 size={16} className="animate-spin text-[#005ce6]" />
+                      <FadeArc size={16} className="text-[#005ce6]" />
                       <span>Compressing & optimizing receipt image...</span>
                     </div>
                   )}
@@ -1211,12 +1211,12 @@ function CustomerPaymentContent() {
                   >
                     {submitting ? (
                       <>
-                        <Loader2 size={18} className="animate-spin" />
+                        <FadeArc size={18} className="text-white" />
                         <span>Processing Order...</span>
                       </>
                     ) : checkingAvailability ? (
                       <>
-                        <Loader2 size={18} className="animate-spin" />
+                        <FadeArc size={18} className="text-white" />
                         <span>Checking Stock Availability...</span>
                       </>
                     ) : !hasAnyAvailableBranch ? (
@@ -1793,7 +1793,7 @@ export default function CustomerPayment() {
   return (
     <Suspense fallback={
       <div className="flex justify-center items-center h-screen bg-[#f8fafc]">
-        <div className="w-12 h-12 border-4 border-purple-100 border-t-[#bd00ff] rounded-full animate-spin"></div>
+        <FadeArc className="w-12 h-12 text-[#8b00cc]" />
       </div>
     }>
       <CustomerPaymentContent />

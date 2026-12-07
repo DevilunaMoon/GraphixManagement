@@ -13,6 +13,7 @@ import {
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import AccordionGallery from "../components/ui/AccordionGallery";
 import SpecularButton from "../components/ui/SpecularButton";
+import { FadeArc } from "../components/ui/FadeArc";
 
 interface FacebookBranch {
   id: string;
@@ -661,7 +662,7 @@ export default function HomePage() {
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-6">
             {isLoadingProducts ? (
               <div className="col-span-2 sm:col-span-3 md:col-span-4 lg:col-span-5 flex flex-col justify-center items-center py-24 gap-3">
-                <div className="w-12 h-12 border-4 border-purple-100 border-t-[#8b00cc] rounded-full animate-spin" />
+                <FadeArc className="w-12 h-12 text-[#8b00cc]" />
                 <span className="text-xs font-bold text-gray-400">Loading catalog...</span>
               </div>
             ) : products.length > 0 ? products.map((product, prodIdx) => (
@@ -1288,7 +1289,7 @@ export default function HomePage() {
             <div className="p-6 sm:p-8 overflow-y-auto">
               {loadingPolicy ? (
                 <div className="flex justify-center items-center py-20">
-                  <div className="w-10 h-10 border-4 border-purple-200 border-t-[#8b00cc] rounded-full animate-spin" />
+                  <FadeArc className="w-10 h-10 text-[#8b00cc]" />
                 </div>
               ) : (
                 <div className="text-gray-700 text-sm sm:text-base leading-relaxed whitespace-pre-wrap font-normal">

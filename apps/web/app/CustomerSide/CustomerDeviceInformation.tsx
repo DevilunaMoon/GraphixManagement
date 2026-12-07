@@ -27,6 +27,7 @@ import {
 import { useRouter } from 'next/navigation';
 import RepairServiceReceiptModal from '../../components/Repair/RepairServiceReceiptModal';
 import MaterialBreakdownEditor from '../../components/Repair/MaterialBreakdownEditor';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 interface CustomerDeviceInformationProps {
   deviceId?: string;
@@ -211,7 +212,7 @@ export default function CustomerDeviceInformation({ deviceId }: CustomerDeviceIn
           
           {isLoading ? (
             <div className="py-20 sm:py-24 flex flex-col items-center justify-center gap-3">
-              <div className="w-10 h-10 border-4 border-purple-100 border-t-[#8b00cc] rounded-full animate-spin"></div>
+              <FadeArc className="w-10 h-10 text-[#8b00cc]" />
               <p className="text-gray-500 font-semibold text-xs animate-pulse">Loading device information...</p>
             </div>
           ) : !device ? (

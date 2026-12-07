@@ -19,6 +19,7 @@ import { generateUniqueDeviceId } from '../../lib/unique-id';
 import { isAccessoryProduct, validateRequiredPhoneUnits } from '../../lib/imei';
 import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdown';
 import { AppPagination } from '../../components/ui/pagination';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 const DEVICE_TYPE_OPTIONS: DropdownOption[] = [
   { value: 'all', label: 'All Types', icon: Box },
@@ -1881,7 +1882,7 @@ export default function CashierDevices() {
                 <tr>
                   <td colSpan={6} className="py-16 text-center">
                     <div className="flex flex-col items-center justify-center gap-3">
-                      <div className="w-10 h-10 border-4 border-purple-200 border-t-[#5c0099] rounded-full animate-spin"></div>
+                      <FadeArc className="w-10 h-10 text-[#5c0099]" />
                       <span className="text-gray-500 font-semibold animate-pulse">Loading cashier inventory...</span>
                     </div>
                   </td>
@@ -2239,7 +2240,7 @@ export default function CashierDevices() {
                                                     {/* Units Table */}
                                                     {isLoadingUnits ? (
                                                       <div className="py-8 text-center text-xs font-semibold text-gray-500 flex items-center justify-center gap-2">
-                                                        <RefreshCw size={14} className="animate-spin text-[#5c0099]" />
+                                                        <FadeArc size={14} className="text-[#5c0099]" />
                                                         Loading phone units & IMEIs...
                                                       </div>
                                                     ) : units.length > 0 ? (
@@ -2341,7 +2342,7 @@ export default function CashierDevices() {
         <div className="block md:hidden">
           {isLoading ? (
             <div className="py-16 text-center flex flex-col items-center justify-center gap-3">
-              <div className="w-10 h-10 border-4 border-purple-200 border-t-[#5c0099] rounded-full animate-spin"></div>
+              <FadeArc className="w-10 h-10 text-[#5c0099]" />
               <span className="text-gray-500 font-semibold animate-pulse text-sm">Loading cashier inventory...</span>
             </div>
           ) : products.length > 0 ? (
@@ -3196,7 +3197,7 @@ export default function CashierDevices() {
             <div className="flex-1 overflow-y-auto p-3 sm:p-4">
               {isHistoryLoading ? (
                 <div className="py-16 text-center text-gray-500 font-semibold flex flex-col items-center justify-center gap-2">
-                  <RefreshCw size={24} className="animate-spin text-purple-600" />
+                  <FadeArc size={24} className="text-purple-600" />
                   <span>Loading stock history...</span>
                 </div>
               ) : movements.length > 0 ? (

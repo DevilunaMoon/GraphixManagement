@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import MaterialBreakdownEditor, { MaterialItem, PaymentDetails } from '../../components/Repair/MaterialBreakdownEditor';
 
 import { Suspense } from 'react';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 function CashierEditProgressContent() {
   const router = useRouter();
@@ -171,7 +172,7 @@ function CashierEditProgressContent() {
   if (isLoading) {
     return (
       <main className="flex-1 p-6 md:p-10 font-['Inter'] flex justify-center items-center h-screen">
-        <div className="w-12 h-12 border-4 border-purple-100 border-t-[#bd00ff] rounded-full animate-spin"></div>
+        <FadeArc className="w-12 h-12 text-[#8b00cc]" />
       </main>
     );
   }
@@ -311,7 +312,7 @@ function CashierEditProgressContent() {
 
 export default function CashierEditProgress() {
   return (
-    <Suspense fallback={<div className="flex-1 flex justify-center items-center h-screen"><div className="w-12 h-12 border-4 border-purple-100 border-t-[#bd00ff] rounded-full animate-spin"></div></div>}>
+    <Suspense fallback={<div className="flex-1 flex justify-center items-center h-screen"><FadeArc className="w-12 h-12 text-[#8b00cc]" /></div>}>
       <CashierEditProgressContent />
     </Suspense>
   );

@@ -5,6 +5,7 @@ import { Check, Download } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 interface PurchaseDetails {
   id: string;
@@ -104,7 +105,7 @@ function CustomerDownpaymentConfirmedContent() {
   if (loading) {
     return (
       <div className="min-h-screen bg-[#f4f5f7] flex flex-col justify-center items-center p-6 font-['Inter'] gap-3">
-        <div className="w-12 h-12 border-4 border-purple-200 border-t-[#bd00ff] rounded-full animate-spin"></div>
+        <FadeArc className="w-12 h-12 text-[#8b00cc]" />
         <p className="text-gray-500 font-semibold">Generating downpayment invoice...</p>
       </div>
     );
@@ -347,7 +348,7 @@ export default function CustomerDownpaymentConfirmed() {
   return (
     <Suspense fallback={
       <div className="min-h-screen bg-[#f4f5f7] flex justify-center items-center p-6 font-['Inter']">
-        <div className="w-12 h-12 border-4 border-purple-200 border-t-[#bd00ff] rounded-full animate-spin"></div>
+        <FadeArc className="w-12 h-12 text-[#8b00cc]" />
       </div>
     }>
       <CustomerDownpaymentConfirmedContent />

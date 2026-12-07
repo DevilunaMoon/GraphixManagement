@@ -11,9 +11,9 @@ import {
   RefreshCw,
   Send,
   KeyRound,
-  Loader2,
 } from "lucide-react";
 import CodeSlots, { CodeSlotsStatus } from "../../components/ui/CodeSlots";
+import { FadeArc } from "../../components/ui/FadeArc";
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
@@ -211,7 +211,7 @@ export default function ForgotPasswordPage() {
                 >
                   {isLoading ? (
                     <>
-                      <Loader2 size={18} className="animate-spin" />
+                      <FadeArc size={18} className="text-white" />
                       <span>Sending Code...</span>
                     </>
                   ) : (
@@ -295,7 +295,7 @@ export default function ForgotPasswordPage() {
             {/* Live Status Feedback */}
             {otpStatus === "verifying" && (
               <div className="flex items-center gap-2 text-xs font-bold text-[#8b00cc] mb-4">
-                <Loader2 size={14} className="animate-spin" />
+                <FadeArc size={14} className="text-[#8b00cc]" />
                 <span>Verifying your code...</span>
               </div>
             )}
@@ -323,7 +323,7 @@ export default function ForgotPasswordPage() {
             >
               {otpStatus === "verifying" ? (
                 <>
-                  <Loader2 size={16} className="animate-spin" />
+                  <FadeArc size={16} className="text-white" />
                   <span>Verifying...</span>
                 </>
               ) : (

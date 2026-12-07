@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { Lock, CheckCircle, ArrowLeft, Eye, EyeOff, AlertCircle } from "lucide-react";
 import PasswordRequirements from "../../components/PasswordRequirements";
 import { validatePassword, detectInvalidPasswordChars } from "../../lib/passwordPolicy";
+import { FadeArc } from "../../components/ui/FadeArc";
 
 function ResetPasswordForm() {
   const searchParams = useSearchParams();
@@ -202,7 +203,7 @@ function ResetPasswordForm() {
 
 export default function ResetPasswordPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><div className="w-12 h-12 border-4 border-purple-100 border-t-[#bd00ff] rounded-full animate-spin"></div></div>}>
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><FadeArc className="w-12 h-12 text-[#8b00cc]" /></div>}>
       <ResetPasswordForm />
     </Suspense>
   );

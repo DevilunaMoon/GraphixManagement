@@ -15,13 +15,13 @@ import {
   Crown, 
   Clock, 
   Filter, 
-  Loader2,
   Lock,
   RefreshCw,
   ShoppingBag,
   Check
 } from 'lucide-react';
 import { useBranch } from '../../context/BranchContext';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 interface QuestionReply {
   id: string;
@@ -276,7 +276,7 @@ export default function AdminSupportQuestions() {
       <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden flex flex-col">
         {loading ? (
           <div className="py-20 flex flex-col items-center justify-center gap-3 text-gray-400">
-            <Loader2 size={32} className="animate-spin text-[#bd00ff]" />
+            <FadeArc size={32} className="text-[#bd00ff]" />
             <span className="text-sm font-bold">Loading support questions...</span>
           </div>
         ) : questions.length === 0 ? (
@@ -528,7 +528,7 @@ export default function AdminSupportQuestions() {
                     className="px-6 bg-gradient-to-r from-[#bd00ff] to-[#6B21A8] hover:opacity-95 text-white rounded-xl font-bold text-sm border-none cursor-pointer flex flex-col items-center justify-center gap-1 disabled:opacity-50 shadow-md self-stretch"
                   >
                     {isSending ? (
-                      <Loader2 size={18} className="animate-spin" />
+                      <FadeArc size={18} className="text-white" />
                     ) : (
                       <>
                         <Send size={18} />

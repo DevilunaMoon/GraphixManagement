@@ -20,9 +20,9 @@ import {
   Crown,
   HelpCircle,
   ShoppingBag,
-  Loader2,
   AlertCircle
 } from 'lucide-react';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 interface BranchContact {
   id: string;
@@ -381,7 +381,7 @@ export default function CustomerHelpSupport() {
 
               {loadingQuestions ? (
                 <div className="py-6 flex justify-center items-center gap-2 text-gray-400 font-semibold text-xs sm:text-sm">
-                  <Loader2 size={16} className="animate-spin text-[#8b00cc]" />
+                  <FadeArc size={16} className="text-[#8b00cc]" />
                   <span>Loading your questions...</span>
                 </div>
               ) : myQuestions.length === 0 ? (
@@ -655,7 +655,7 @@ export default function CustomerHelpSupport() {
                     >
                       {isSubmitting ? (
                         <>
-                          <Loader2 size={14} className="animate-spin" />
+                          <FadeArc size={14} className="text-white" />
                           <span>Submitting...</span>
                         </>
                       ) : (
@@ -781,7 +781,7 @@ export default function CustomerHelpSupport() {
                   disabled={isSendingReply || !replyText.trim()}
                   className="px-5 py-3 bg-[#bd00ff] hover:bg-[#9c00d6] text-white rounded-xl font-bold text-sm border-none cursor-pointer flex items-center gap-1.5 disabled:opacity-50 shadow-sm"
                 >
-                  {isSendingReply ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
+                  {isSendingReply ? <FadeArc size={16} className="text-white" /> : <Send size={16} />}
                   <span className="hidden sm:inline">Send</span>
                 </button>
               </form>

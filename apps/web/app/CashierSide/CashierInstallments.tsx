@@ -16,12 +16,12 @@ import {
   ChevronRight,
   FileText,
   User,
-  Loader2,
   X
 } from 'lucide-react';
 import { useBranch } from '../../context/BranchContext';
 import InstallmentApplicantDetailsModal from '../../components/AdminSide/InstallmentApplicantDetailsModal';
 import { AppPagination } from '../../components/ui/pagination';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 interface InstallmentApplication {
   id: string;
@@ -304,7 +304,7 @@ export default function CashierInstallments() {
         {/* Applications List */}
         {loading ? (
           <div className="py-16 flex flex-col items-center justify-center gap-3 text-gray-500">
-            <Loader2 size={32} className="text-[#8b00cc] animate-spin" />
+            <FadeArc size={32} className="text-[#8b00cc]" />
             <span className="text-sm font-semibold">Loading installment applications...</span>
           </div>
         ) : applications.length === 0 ? (

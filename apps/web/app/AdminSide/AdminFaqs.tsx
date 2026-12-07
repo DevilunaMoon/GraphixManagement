@@ -4,9 +4,10 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { 
   ChevronLeft, Plus, Search, ChevronDown, Edit2, Trash2, 
-  HelpCircle, CheckCircle, X, AlertCircle, Eye, Power, Loader2
+  HelpCircle, CheckCircle, X, AlertCircle, Eye, Power
 } from 'lucide-react';
 import { useBranch } from '../../context/BranchContext';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 interface FAQItem {
   id: string;
@@ -316,7 +317,7 @@ export default function AdminFaqs() {
       <div className="bg-white rounded-2xl border border-gray-200 shadow-xs p-5 sm:p-7 flex flex-col gap-4">
         {loading ? (
           <div className="py-16 flex flex-col items-center justify-center gap-3 text-gray-400">
-            <div className="w-10 h-10 border-4 border-purple-100 border-t-[#bd00ff] rounded-full animate-spin"></div>
+            <FadeArc className="w-10 h-10 text-[#8b00cc]" />
             <span className="text-sm font-bold">Loading Frequently Asked Questions...</span>
           </div>
         ) : filteredFaqs.length === 0 ? (
@@ -597,7 +598,7 @@ export default function AdminFaqs() {
                 >
                   {saving ? (
                     <>
-                      <Loader2 size={14} className="animate-spin" />
+                      <FadeArc size={14} className="text-white" />
                       <span>Saving...</span>
                     </>
                   ) : (
@@ -648,7 +649,7 @@ export default function AdminFaqs() {
               >
                 {deleting ? (
                   <>
-                    <Loader2 size={14} className="animate-spin" />
+                    <FadeArc size={14} className="text-white" />
                     <span>Deleting...</span>
                   </>
                 ) : (

@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { Smartphone, CheckCircle2, AlertCircle, Loader2, X, ShieldCheck, ArrowRight, ArrowLeft, Check, HelpCircle } from 'lucide-react';
+import { Smartphone, CheckCircle2, AlertCircle, X, ShieldCheck, ArrowRight, ArrowLeft, Check, HelpCircle } from 'lucide-react';
 import { validateImeiFormat, checkLuhnChecksum } from '../../lib/imei';
+import { FadeArc } from '../ui/FadeArc';
 
 interface CashierImeiPromptModalProps {
   isOpen: boolean;
@@ -450,7 +451,7 @@ export default function CashierImeiPromptModal({
                         
                         <div className="absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
                           {isChecking ? (
-                            <Loader2 size={18} className="animate-spin text-purple-600" />
+                            <FadeArc size={18} className="text-purple-600" />
                           ) : isConflict ? (
                             <AlertCircle size={20} className="text-rose-600" />
                           ) : isAvailable ? (
@@ -464,7 +465,7 @@ export default function CashierImeiPromptModal({
                       {/* Real-time Status / Conflict Banner */}
                       {isChecking && (
                         <div className="flex items-center gap-2 text-xs font-semibold text-purple-800 bg-purple-100/70 px-3 py-1.5 rounded-xl border border-purple-200 animate-pulse">
-                          <Loader2 size={13} className="animate-spin text-purple-600 shrink-0" />
+                          <FadeArc size={13} className="text-purple-600 shrink-0" />
                           <span>Checking IMEI in system records...</span>
                         </div>
                       )}
@@ -606,7 +607,7 @@ export default function CashierImeiPromptModal({
                 >
                   {isSubmitting ? (
                     <>
-                      <Loader2 size={16} className="animate-spin" />
+                      <FadeArc size={16} className="text-white" />
                       <span>{isEditing ? 'Updating IMEI...' : 'Completing Pickup...'}</span>
                     </>
                   ) : (

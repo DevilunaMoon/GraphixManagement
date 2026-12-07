@@ -25,11 +25,11 @@ import {
   Wrench,
   CheckCircle2,
   Lock,
-  Loader2,
   X,
   MessageSquare,
   RotateCw
 } from 'lucide-react';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 export default function CashierSettings({ initialUser }: { initialUser?: any }) {
   const router = useRouter();
@@ -567,7 +567,7 @@ export default function CashierSettings({ initialUser }: { initialUser?: any }) 
 
                 {loadingSupportQuestions ? (
                   <div className="py-12 flex justify-center items-center gap-2 text-gray-400 font-semibold text-sm">
-                    <Loader2 size={20} className="animate-spin text-[#BF00FF]" />
+                    <FadeArc size={20} className="text-[#BF00FF]" />
                     <span>Loading inquiries...</span>
                   </div>
                 ) : supportQuestions.length === 0 ? (

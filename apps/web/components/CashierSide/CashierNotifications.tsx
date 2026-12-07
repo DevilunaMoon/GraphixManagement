@@ -5,6 +5,7 @@ import { Bell, Check, Clock, ShoppingCart, X, AlertTriangle, AlertCircle, Packag
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AppPagination } from '../ui/pagination';
+import { FadeArc } from '../ui/FadeArc';
 
 interface Notification {
   id: string;
@@ -146,7 +147,7 @@ export default function CashierNotifications() {
   if (loading) {
     return (
       <div className="flex flex-col gap-6 w-full h-[60vh] justify-center items-center">
-        <div className="w-12 h-12 border-4 border-purple-200 border-t-purple-600 rounded-full animate-spin"></div>
+        <FadeArc className="w-12 h-12 text-[#8b00cc]" />
         <p className="text-gray-500 font-medium tracking-wide">Loading Alerts...</p>
       </div>
     );

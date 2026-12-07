@@ -4,7 +4,8 @@ import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { changePassword } from '../../actions/auth';
 import { useTheme } from '../../context/ThemeContext';
-import { Loader2, Eye, EyeOff, AlertCircle, ChevronLeft } from 'lucide-react';
+import { Eye, EyeOff, AlertCircle, ChevronLeft } from 'lucide-react';
+import { FadeArc } from '../../components/ui/FadeArc';
 import PasswordRequirements from '../../components/PasswordRequirements';
 import { validatePassword, detectInvalidPasswordChars } from '../../lib/passwordPolicy';
 
@@ -214,7 +215,7 @@ export default function AdminChangePassword() {
             disabled={isPending}
             className={`mt-4 w-full bg-gradient-to-r ${styles.gradient} text-white font-bold py-3.5 sm:py-4 text-sm sm:text-base rounded-xl transition-all shadow-md flex justify-center items-center gap-2 opacity-95 hover:opacity-100 disabled:opacity-50 cursor-pointer active:scale-[0.99]`}
           >
-            {isPending ? <Loader2 className="w-6 h-6 animate-spin" /> : 'Click to Change Password'}
+            {isPending ? <FadeArc className="w-6 h-6 text-white" /> : 'Click to Change Password'}
           </button>
 
         </form>

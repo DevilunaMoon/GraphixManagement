@@ -21,12 +21,12 @@ import {
   Check,
   Info,
   Mail,
-  Search,
-  Loader2
+  Search
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import CashierImeiPromptModal from '../../components/CashierSide/CashierImeiPromptModal';
 import { isIPhoneProduct } from '../../lib/imei';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 interface CartItem {
   id: string;
@@ -511,7 +511,7 @@ export default function CashierPayment() {
                       </div>
                       {isSearchingCustomer ? (
                         <div className="absolute right-3.5 top-1/2 -translate-y-1/2 text-purple-600">
-                          <Loader2 size={16} className="animate-spin" />
+                          <FadeArc size={16} className="text-purple-600" />
                         </div>
                       ) : customerEmailQuery ? (
                         <button
@@ -533,7 +533,7 @@ export default function CashierPayment() {
                       <div className="absolute left-0 right-0 top-full mt-1.5 bg-white border-2 border-purple-200 rounded-2xl shadow-xl z-50 overflow-hidden max-h-60 overflow-y-auto animate-in fade-in duration-100">
                         {isSearchingCustomer && customerSuggestions.length === 0 ? (
                           <div className="p-4 text-center text-xs text-gray-500 flex items-center justify-center gap-2">
-                            <Loader2 size={14} className="animate-spin text-[#bd00ff]" />
+                            <FadeArc size={14} className="text-[#bd00ff]" />
                             <span>Searching registered customers...</span>
                           </div>
                         ) : customerSuggestions.length > 0 ? (
@@ -1170,7 +1170,7 @@ export default function CashierPayment() {
                 className="bg-[#4b0082] hover:bg-[#34005b] text-white text-base font-bold rounded-xl py-3.5 w-full transition-all shadow-md hover:shadow-lg cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2 mt-1 border-none"
               >
                 {isSubmitting ? (
-                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                  <FadeArc className="w-5 h-5 text-white" />
                 ) : (
                   <>
                     <CheckCircle2 size={19} />
