@@ -675,10 +675,17 @@ export default function CashierVerifyPickupModal({
                   </div>
 
                   <button
-                    onClick={() => { setSelectedOrder(null); setShowRejectDialog(false); }}
-                    className="text-xs text-purple-700 hover:text-purple-900 bg-purple-50 hover:bg-purple-100 border border-purple-200 px-2.5 py-1 rounded-lg cursor-pointer font-bold transition-all ml-auto shrink-0"
+                    type="button"
+                    onClick={() => {
+                      setSelectedOrder(null);
+                      setShowRejectDialog(false);
+                      setErrorMessage(null);
+                      setSuccessMessage(null);
+                    }}
+                    className="inline-flex items-center gap-1 text-xs text-purple-700 hover:text-purple-900 bg-purple-50 hover:bg-purple-100 border border-purple-200 px-2.5 py-1 rounded-lg cursor-pointer font-bold transition-all ml-auto shrink-0"
                   >
-                    Change Order
+                    <ChevronLeft size={14} />
+                    <span>Back</span>
                   </button>
                 </div>
 
@@ -1234,10 +1241,26 @@ export default function CashierVerifyPickupModal({
         </div>
 
         {/* Footer */}
-        <div className="p-2.5 sm:p-3 bg-gray-50 border-t border-gray-100 flex justify-end shrink-0">
+        <div className={`p-2.5 sm:p-3 bg-gray-50 border-t border-gray-100 flex items-center gap-2 shrink-0 ${selectedOrder ? 'justify-between' : 'justify-end'}`}>
+          {selectedOrder && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedOrder(null);
+                setShowRejectDialog(false);
+                setErrorMessage(null);
+                setSuccessMessage(null);
+              }}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 font-bold text-xs rounded-xl cursor-pointer transition-all"
+            >
+              <ChevronLeft size={15} />
+              <span>Back to Orders</span>
+            </button>
+          )}
           <button
+            type="button"
             onClick={onClose}
-            className="w-full sm:w-auto px-5 py-2.5 sm:py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold text-xs rounded-xl border-none cursor-pointer transition-all text-center"
+            className={`${selectedOrder ? 'px-5' : 'w-full sm:w-auto px-5'} py-2.5 sm:py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold text-xs rounded-xl border-none cursor-pointer transition-all text-center`}
           >
             Close
           </button>
