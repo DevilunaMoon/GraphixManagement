@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { X, Search, CheckCircle2, Clock, AlertCircle, Phone, User, Package, ShieldCheck, Loader2, ChevronLeft, ChevronRight, Smartphone, Eye, ZoomIn, XCircle, FileText, Check, Calendar, Building2, CalendarDays } from 'lucide-react';
+import { X, Search, CheckCircle2, Clock, AlertCircle, Phone, User, Package, ShieldCheck, ChevronLeft, ChevronRight, Smartphone, Eye, ZoomIn, XCircle, FileText, Check, Calendar, Building2, CalendarDays } from 'lucide-react';
 import DatePicker from '../ui/DatePicker';
 import { isIPhoneProduct } from '../../lib/imei';
 import { useBranch } from '../../context/BranchContext';
 import { AppPagination } from '../ui/pagination';
+import { FadeArc } from '../ui/FadeArc';
 
 interface PickupReservation {
   id: string;
@@ -527,7 +528,7 @@ export default function CashierVerifyPickupModal({
               disabled={loading}
               className="px-3.5 sm:px-5 py-2 sm:py-2.5 bg-[#bd00ff] hover:bg-[#9c00d6] text-white font-bold text-xs sm:text-sm rounded-xl transition-all shadow-xs border-none cursor-pointer flex items-center gap-1.5 shrink-0 disabled:opacity-50"
             >
-              {loading ? <Loader2 size={15} className="animate-spin" /> : <Search size={15} />}
+              {loading ? <FadeArc size={15} className="text-white" /> : <Search size={15} />}
               <span>Search</span>
             </button>
           </div>
@@ -899,7 +900,7 @@ export default function CashierVerifyPickupModal({
                         className="w-full sm:flex-1 py-3 sm:py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm rounded-xl transition-all shadow-md flex items-center justify-center gap-2 border-none cursor-pointer disabled:opacity-50"
                       >
                         {verifying ? (
-                          <Loader2 size={16} className="animate-spin" />
+                          <FadeArc size={16} className="text-white" />
                         ) : (
                           <CheckCircle2 size={16} />
                         )}
@@ -930,7 +931,7 @@ export default function CashierVerifyPickupModal({
                         className="w-full sm:flex-1 py-3 sm:py-3.5 bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs sm:text-sm rounded-xl transition-all shadow-md flex items-center justify-center gap-2 border-none cursor-pointer disabled:opacity-50"
                       >
                         {verifying ? (
-                          <Loader2 size={16} className="animate-spin" />
+                          <FadeArc size={16} className="text-white" />
                         ) : (
                           <CheckCircle2 size={16} />
                         )}
@@ -959,7 +960,7 @@ export default function CashierVerifyPickupModal({
                       className="w-full py-3 sm:py-3.5 bg-[#bd00ff] hover:bg-[#9c00d6] text-white font-extrabold text-xs sm:text-sm rounded-xl transition-all shadow-md flex items-center justify-center gap-2 border-none cursor-pointer disabled:opacity-50"
                     >
                       {verifying ? (
-                        <Loader2 size={16} className="animate-spin" />
+                        <FadeArc size={16} className="text-white" />
                       ) : (
                         <CheckCircle2 size={16} />
                       )}
@@ -986,7 +987,7 @@ export default function CashierVerifyPickupModal({
                     className="w-full py-3.5 sm:py-4 bg-gradient-to-r from-[#BF00FF] to-[#4B0082] hover:opacity-95 text-white font-black text-xs sm:text-sm rounded-xl transition-all shadow-lg flex items-center justify-center gap-2 border-none cursor-pointer disabled:opacity-60"
                   >
                     {completingPickup ? (
-                      <Loader2 size={16} className="animate-spin shrink-0" />
+                      <FadeArc size={16} className="text-white shrink-0" />
                     ) : (
                       <CheckCircle2 size={16} className="shrink-0" />
                     )}
@@ -1354,7 +1355,7 @@ export default function CashierVerifyPickupModal({
                 onClick={handleRejectPayment}
                 className="w-full sm:w-auto px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl border-none cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50 transition-colors shadow-sm"
               >
-                {rejecting ? <Loader2 size={14} className="animate-spin" /> : <XCircle size={14} />}
+                {rejecting ? <FadeArc size={14} className="text-white" /> : <XCircle size={14} />}
                 <span>Reject & Remove Order</span>
               </button>
             </div>

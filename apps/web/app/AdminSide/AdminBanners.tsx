@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { X, Link as LinkIcon, AlertCircle } from 'lucide-react';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 const optimizeCloudinaryUrl = (url: string, width = 600) => {
   if (!url || !url.includes('cloudinary.com')) return url;
@@ -150,7 +151,7 @@ export default function AdminBanners() {
       <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 min-h-[400px]">
         {isLoading ? (
           <div className="flex flex-col items-center justify-center p-10">
-            <div className="w-10 h-10 border-4 border-purple-100 border-t-[#5c0099] rounded-full animate-spin"></div>
+            <FadeArc className="w-10 h-10 text-[#8b00cc]" />
             <p className="text-gray-500 font-semibold mt-4">Loading banners...</p>
           </div>
         ) : (
@@ -279,7 +280,7 @@ export default function AdminBanners() {
                 disabled={isUploading || !newBannerFile}
                 className="px-6 py-2 bg-[#5c0099] text-white font-bold rounded-xl hover:bg-[#3d0066] transition-colors border-none cursor-pointer flex items-center gap-2 shadow-sm disabled:opacity-50"
               >
-                {isUploading ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div> : 'Upload Banner'}
+                {isUploading ? <FadeArc className="w-4 h-4 text-white" /> : 'Upload Banner'}
               </button>
             </div>
           </div>
@@ -320,7 +321,7 @@ export default function AdminBanners() {
                 disabled={isDeleting}
                 className="flex-1 py-2.5 bg-red-600 text-white font-bold rounded-xl hover:bg-red-700 transition-colors cursor-pointer border-none flex justify-center items-center"
               >
-                {isDeleting ? <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div> : 'Delete'}
+                {isDeleting ? <FadeArc className="w-5 h-5 text-white" /> : 'Delete'}
               </button>
             </div>
           </div>

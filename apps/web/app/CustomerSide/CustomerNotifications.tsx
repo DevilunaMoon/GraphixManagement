@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { AppPagination } from '../../components/ui/pagination';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 interface Notification {
   id: string;
@@ -452,7 +453,7 @@ export default function CustomerNotifications() {
             >
               {isMarking ? (
                 <>
-                  <div className="w-3.5 h-3.5 border-2 border-purple-400 border-t-transparent rounded-full animate-spin" />
+                  <FadeArc className="w-3.5 h-3.5 text-current" />
                   <span>Marking...</span>
                 </>
               ) : (
@@ -467,7 +468,7 @@ export default function CustomerNotifications() {
           <div className="flex flex-col gap-3 sm:gap-3.5 flex-1">
             {loading ? (
               <div className="flex flex-col gap-4 w-full h-[300px] justify-center items-center">
-                <div className="w-10 h-10 border-4 border-purple-100 border-t-[#8b00cc] rounded-full animate-spin"></div>
+                <FadeArc className="w-10 h-10 text-[#8b00cc]" />
                 <p className="text-gray-500 font-medium text-sm">Loading notifications...</p>
               </div>
             ) : filteredNotifications.length === 0 ? (

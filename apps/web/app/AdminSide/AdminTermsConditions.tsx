@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Save, CheckCircle2, ShieldCheck, FileText, Plus, Trash2, Sparkles, Lock, ChevronLeft } from 'lucide-react';
 import { useBranch } from '../../context/BranchContext';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 interface CustomPolicy {
   id?: string;
@@ -186,7 +187,7 @@ export default function AdminTermsConditions() {
             >
               {isSaving ? (
                 <>
-                  <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                  <FadeArc className="w-3.5 h-3.5 text-white" />
                   <span>Saving...</span>
                 </>
               ) : (
@@ -249,7 +250,7 @@ export default function AdminTermsConditions() {
 
         {isLoading ? (
           <div className="py-20 flex flex-col items-center justify-center gap-4">
-            <div className="w-12 h-12 border-4 border-purple-100 border-t-[#BF00FF] rounded-full animate-spin"></div>
+            <FadeArc className="w-12 h-12 text-[#8b00cc]" />
             <p className="text-gray-500 font-bold animate-pulse text-sm">Loading policies...</p>
           </div>
         ) : (
@@ -455,7 +456,7 @@ export default function AdminTermsConditions() {
                 >
                   {isSaving ? (
                     <>
-                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                      <FadeArc className="w-4 h-4 text-white" />
                       <span>Saving Changes...</span>
                     </>
                   ) : (

@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import AccordionGallery from "../components/ui/AccordionGallery";
+import SpecularButton from "../components/ui/SpecularButton";
+import { FadeArc } from "../components/ui/FadeArc";
 
 interface FacebookBranch {
   id: string;
@@ -660,7 +662,7 @@ export default function HomePage() {
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-6">
             {isLoadingProducts ? (
               <div className="col-span-2 sm:col-span-3 md:col-span-4 lg:col-span-5 flex flex-col justify-center items-center py-24 gap-3">
-                <div className="w-12 h-12 border-4 border-purple-100 border-t-[#8b00cc] rounded-full animate-spin" />
+                <FadeArc className="w-12 h-12 text-[#8b00cc]" />
                 <span className="text-xs font-bold text-gray-400">Loading catalog...</span>
               </div>
             ) : products.length > 0 ? products.map((product, prodIdx) => (
@@ -1049,13 +1051,23 @@ export default function HomePage() {
             <p className="text-base sm:text-xl text-purple-100 font-normal mb-8 max-w-2xl mx-auto leading-relaxed">
               Experience the easiest way to browse products and track your repairs safely across all Graphix branches.
             </p>
-            <button
+            <SpecularButton
+              size="lg"
+              radius={18}
+              tint="#e9d5ff"
+              tintOpacity={0.1}
+              surfaceColor="rgba(20, 8, 38, 0.78)"
+              textColor="#ffffff"
+              lineColor="#ffffff"
+              baseColor="rgba(255, 255, 255, 0.28)"
+              intensity={1}
+              idleIntensity={0.55}
+              shineSize={140}
               onClick={() => router.push('/login')}
-              className="bg-white hover:bg-gray-50 text-[#8b00cc] px-10 py-4 rounded-2xl font-black text-base sm:text-lg transition-all shadow-xl hover:shadow-2xl hover:scale-105 active:scale-100 inline-flex items-center gap-2 cursor-pointer border-none"
             >
               <span>{isLoggedIn ? "Go to Dashboard" : "Sign In to Get Started"}</span>
-              <ArrowRight size={20} />
-            </button>
+              <ArrowRight size={20} className="transition-transform duration-300 group-hover:translate-x-1" />
+            </SpecularButton>
           </div>
         </motion.div>
       </section>
@@ -1277,7 +1289,7 @@ export default function HomePage() {
             <div className="p-6 sm:p-8 overflow-y-auto">
               {loadingPolicy ? (
                 <div className="flex justify-center items-center py-20">
-                  <div className="w-10 h-10 border-4 border-purple-200 border-t-[#8b00cc] rounded-full animate-spin" />
+                  <FadeArc className="w-10 h-10 text-[#8b00cc]" />
                 </div>
               ) : (
                 <div className="text-gray-700 text-sm sm:text-base leading-relaxed whitespace-pre-wrap font-normal">

@@ -27,6 +27,7 @@ import {
 import { login, register } from "../../actions/auth";
 import PasswordRequirements from "../../components/PasswordRequirements";
 import { validatePassword, detectInvalidPasswordChars } from "../../lib/passwordPolicy";
+import { FadeArc } from "../../components/ui/FadeArc";
 
 interface PolicyItem {
   id?: string;
@@ -953,7 +954,7 @@ function LoginContent() {
             <div className="p-6 overflow-y-auto flex-1 flex flex-col gap-5">
               {isLoadingPolicies ? (
                 <div className="py-16 flex flex-col items-center justify-center gap-3">
-                  <div className="w-10 h-10 border-4 border-purple-100 border-t-[#8b00cc] rounded-full animate-spin" />
+                  <FadeArc className="w-10 h-10 text-[#8b00cc]" />
                   <p className="text-gray-500 font-bold text-sm">Loading latest terms & conditions...</p>
                 </div>
               ) : termsPolicies.length > 0 ? (
@@ -1020,7 +1021,7 @@ function LoginContent() {
             <div className="p-6 overflow-y-auto flex-1">
               {isLoadingPolicies ? (
                 <div className="py-16 flex flex-col items-center justify-center gap-3">
-                  <div className="w-10 h-10 border-4 border-purple-100 border-t-[#8b00cc] rounded-full animate-spin" />
+                  <FadeArc className="w-10 h-10 text-[#8b00cc]" />
                   <p className="text-gray-500 font-bold text-sm">Loading latest privacy policy...</p>
                 </div>
               ) : privacyPolicy?.content ? (
@@ -1080,7 +1081,7 @@ function LoginContent() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><div className="w-12 h-12 border-4 border-purple-100 border-t-[#bd00ff] rounded-full animate-spin"></div></div>}>
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><FadeArc className="w-12 h-12 text-[#8b00cc]" /></div>}>
       <LoginContent />
     </Suspense>
   );

@@ -15,6 +15,7 @@ import { useRouter } from 'next/navigation';
 import imageCompression from 'browser-image-compression';
 import { useBranch } from '../../context/BranchContext';
 import { AppPagination } from '../../components/ui/pagination';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 interface DeviceProgress {
   id: string;
@@ -923,7 +924,7 @@ export default function CashierMonitoring() {
         <div className="w-full">
           {isLoading ? (
             <div className="w-full py-20 flex flex-col items-center justify-center gap-4 rounded-2xl border border-[#E9D8FD] bg-[#FAF7FF]/40">
-              <div className="w-10 h-10 border-3 border-purple-200 border-t-[#9333EA] rounded-full animate-spin"></div>
+              <FadeArc className="w-10 h-10 text-[#9333EA]" />
               <p className="text-[#7e6a99] font-medium text-sm animate-pulse">Loading repair requests...</p>
             </div>
           ) : paginatedDevices.length > 0 ? (

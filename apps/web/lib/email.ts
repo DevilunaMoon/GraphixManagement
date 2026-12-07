@@ -123,6 +123,59 @@ export const sendPasswordResetEmail = async (to: string, token: string, baseUrl:
   }
 };
 
+export const sendPasswordResetOtpEmail = async (to: string, otp: string) => {
+  if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
+    console.error("GMAIL_USER or GMAIL_APP_PASSWORD is not set");
+    return false;
+  }
+
+  const subject = "Graphix Management - Password Reset Verification Code";
+  const text = `Hello,\n\nYour Graphix Management password reset verification code is: ${otp}\n\nThis 6-digit code will expire in 10 minutes. If you did not request a password reset, you can safely ignore this email.\n\nThank you,\nGraphix Management Team`;
+
+  const spacedOtp = otp.split("").join(" ");
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 28px; border: 1px solid #ede9fe; border-radius: 16px; background: #ffffff;">
+      <div style="text-align: center; margin-bottom: 20px;">
+        <span style="display: inline-block; background: #f3e8ff; color: #7e22ce; font-size: 11px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; padding: 6px 14px; border-radius: 999px;">
+          Account Recovery
+        </span>
+      </div>
+      <h2 style="color: #111827; text-align: center; margin: 0 0 10px;">Your Verification Code</h2>
+      <p style="color: #4b5563; text-align: center; font-size: 14px; line-height: 1.6; margin: 0 0 24px;">
+        Enter the 6-digit code below on the Graphix Forgot Password page to verify your identity and reset your password.
+      </p>
+      <div style="text-align: center; margin: 24px 0;">
+        <div style="display: inline-block; background: #faf5ff; border: 2px solid #c084fc; border-radius: 14px; padding: 16px 28px; font-family: 'Courier New', Courier, monospace; font-size: 32px; font-weight: 900; letter-spacing: 6px; color: #6b21a8;">
+          ${spacedOtp}
+        </div>
+      </div>
+      <p style="color: #6b7280; text-align: center; font-size: 12px; margin: 0 0 20px;">
+        This code expires in <strong>10 minutes</strong>. Do not share this code with anyone.
+      </p>
+      <hr style="border: none; border-top: 1px solid #f3f4f6; margin: 20px 0;" />
+      <p style="color: #9ca3af; text-align: center; font-size: 12px; margin: 0;">
+        If you did not request a password reset, please ignore this email.<br/>
+        <strong>Graphix Management Team</strong>
+      </p>
+    </div>
+  `;
+
+  try {
+    const info = await transporter.sendMail({
+      from: '"Graphix Management" <' + process.env.GMAIL_USER + '>',
+      to,
+      subject,
+      text,
+      html,
+    });
+    console.log("Password reset OTP email sent: %s", info.messageId);
+    return true;
+  } catch (error) {
+    console.error("Error sending password reset OTP email: ", error);
+    return false;
+  }
+};
+
 export const sendDownpaymentEmail = async (to: string, deviceName: string, downpaymentAmount: number, remainingBalance: number, isSettled: boolean) => {
   if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
     console.error("GMAIL_USER or GMAIL_APP_PASSWORD is not set");

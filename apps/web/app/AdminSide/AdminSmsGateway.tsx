@@ -10,6 +10,7 @@ import {
 import { detectTelcoNetwork, normalizePhilippineNumber } from '../../lib/sms-utils';
 import { useBranch } from '../../context/BranchContext';
 import { AppPagination } from '../../components/ui/pagination';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 export default function AdminSmsGateway() {
   const { isSuperAdmin } = useBranch();
@@ -340,7 +341,7 @@ export default function AdminSmsGateway() {
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-gray-500">Gateway Status</span>
                 {loadingStatus ? (
-                  <RefreshCw size={16} className="text-purple-500 animate-spin" />
+                  <FadeArc size={16} className="text-purple-500" />
                 ) : !smsEnabled ? (
                   <AlertTriangle size={18} className="text-rose-500" />
                 ) : status?.configured ? (
@@ -581,7 +582,7 @@ export default function AdminSmsGateway() {
                       </>
                     ) : isSending ? (
                       <>
-                        <RefreshCw size={14} className="animate-spin" />
+                        <FadeArc size={14} className="text-white" />
                         <span>Sending SMS...</span>
                       </>
                     ) : (
@@ -844,7 +845,7 @@ export default function AdminSmsGateway() {
                   {loadingHistory ? (
                     <tr>
                       <td colSpan={8} className="py-8 text-center text-gray-400">
-                        <RefreshCw size={18} className="animate-spin inline mr-2 text-purple-600" />
+                        <FadeArc size={18} className="align-middle mr-2 text-purple-600" />
                         Loading SMS notification history...
                       </td>
                     </tr>

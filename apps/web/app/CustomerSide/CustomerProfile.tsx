@@ -5,6 +5,7 @@ import { UserCircle2, Pencil, Receipt, HelpCircle, User, Upload, CheckCircle2, P
 import { useRouter, useSearchParams } from 'next/navigation';
 import { updateProfile } from '../../actions/user';
 import DatePicker from '../../components/ui/DatePicker';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 export default function CustomerProfile({ user }: { user?: any }) {
   const router = useRouter();
@@ -285,7 +286,7 @@ export default function CustomerProfile({ user }: { user?: any }) {
             >
               {isSaving ? (
                 <>
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <FadeArc className="w-4 h-4 text-white" />
                   <span>Saving Changes...</span>
                 </>
               ) : (

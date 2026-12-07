@@ -5,6 +5,7 @@ import { ChevronDown, ChevronUp, ChevronLeft, Search, Wrench, Plus, Lock, ArrowR
 import { useRouter } from 'next/navigation';
 import CustomerRepairRequestModal from '../../components/CustomerSide/CustomerRepairRequestModal';
 import { AppPagination } from '../../components/ui/pagination';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 interface MonitoringDevice {
   id: string;
@@ -264,7 +265,7 @@ export default function CustomerMonitoring({ initialUser }: CustomerMonitoringPr
         <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 md:gap-6">
           {isLoading ? (
             <div className="col-span-full py-20 flex flex-col items-center justify-center gap-4">
-              <div className="w-12 h-12 border-4 border-purple-100 border-t-[#8b00cc] rounded-full animate-spin"></div>
+              <FadeArc className="w-12 h-12 text-[#8b00cc]" />
               <p className="text-gray-500 font-semibold animate-pulse text-base">Loading devices...</p>
             </div>
           ) : paginatedDevices.length > 0 ? (

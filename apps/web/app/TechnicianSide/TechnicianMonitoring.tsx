@@ -19,6 +19,7 @@ import RepairDssAdvisor from '../../components/TechnicianSide/RepairDssAdvisor';
 import RepairPriorityBanner from '../../components/Repair/RepairPriorityBanner';
 import imageCompression from 'browser-image-compression';
 import { AppPagination } from '../../components/ui/pagination';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 const BRAND_OPTIONS = [
   'Apple',
@@ -1166,7 +1167,7 @@ export default function TechnicianMonitoring() {
         <div className="w-full">
           {isLoading ? (
             <div className="w-full py-20 flex flex-col items-center justify-center gap-4 rounded-2xl border border-[#E9D8FD] bg-[#FAF7FF]/40">
-              <div className="w-10 h-10 border-3 border-purple-200 border-t-[#9333EA] rounded-full animate-spin"></div>
+              <FadeArc className="w-10 h-10 text-[#8b00cc]" />
               <p className="text-[#7e6a99] font-medium text-sm animate-pulse">Loading repair requests...</p>
             </div>
           ) : paginatedDevices.length > 0 ? (
@@ -2170,7 +2171,7 @@ export default function TechnicianMonitoring() {
                 disabled={isSubmitting}
                 className="px-6 py-2.5 bg-[#bd00ff] text-white font-bold rounded-xl hover:bg-[#9c00d6] transition-colors disabled:opacity-50 cursor-pointer border-none shadow-md shadow-purple-200 flex items-center gap-2"
               >
-                {isSubmitting && <RefreshCw size={14} className="animate-spin" />}
+                {isSubmitting && <FadeArc size={14} className="text-white" />}
                 <span>{isSubmitting ? "Saving Changes..." : "Save Changes"}</span>
               </button>
             </div>

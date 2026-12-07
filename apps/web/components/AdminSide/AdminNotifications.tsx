@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useBranch } from '../../context/BranchContext';
 import { AppPagination } from '../ui/pagination';
+import { FadeArc } from '../ui/FadeArc';
 
 interface Notification {
   id: string;
@@ -138,7 +139,7 @@ export default function AdminNotifications() {
   if (loading) {
     return (
       <div className="flex flex-col gap-6 w-full h-[60vh] justify-center items-center">
-        <div className="w-12 h-12 border-4 border-purple-200 border-t-[#5c0099] rounded-full animate-spin"></div>
+        <FadeArc className="w-12 h-12 text-[#8b00cc]" />
         <p className="text-gray-500 font-medium tracking-wide">Loading Notifications...</p>
       </div>
     );

@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Receipt } from 'lucide-react';
 import StandardDigitalReceipt, { StandardReceiptData } from '../../components/Common/StandardDigitalReceipt';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 export default function CustomerReceiptView({ user: _initialUser, orderId }: { user?: any; orderId: string }) {
   const router = useRouter();
@@ -32,7 +33,7 @@ export default function CustomerReceiptView({ user: _initialUser, orderId }: { u
   if (isLoading) {
     return (
       <div className="min-h-screen bg-[#fbfaff] flex flex-col items-center justify-center gap-4 font-['Inter']">
-        <div className="w-12 h-12 border-4 border-purple-100 border-t-[#8b00cc] rounded-full animate-spin"></div>
+        <FadeArc className="w-12 h-12 text-[#8b00cc]" />
         <p className="text-gray-500 font-semibold text-sm">Loading official digital receipt...</p>
       </div>
     );

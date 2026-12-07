@@ -20,7 +20,6 @@ import {
   Wrench,
   Smartphone,
   Filter,
-  Loader2,
   Banknote,
   QrCode,
   ArrowUpRight,
@@ -31,6 +30,7 @@ import {
 } from 'lucide-react';
 import { generateSalesBreakdownPDF } from '../../lib/analytics-pdf';
 import { AppPagination } from '../ui/pagination';
+import { FadeArc } from '../ui/FadeArc';
 
 const formatCurrency = (val: number) =>
   '₱' +
@@ -582,7 +582,7 @@ export default function SalesBreakdownModal({
         <div className="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 bg-gray-50/40">
           {loading ? (
             <div className="py-20 flex flex-col items-center justify-center gap-3 text-gray-500">
-              <Loader2 size={32} className="animate-spin text-[#bd00ff]" />
+              <FadeArc size={32} className="text-[#bd00ff]" />
               <p className="text-sm font-semibold">Loading detailed sales breakdown...</p>
             </div>
           ) : error ? (

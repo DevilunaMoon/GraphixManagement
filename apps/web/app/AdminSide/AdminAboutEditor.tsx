@@ -4,10 +4,11 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { 
   FileText, Save, Info, ShoppingBag, Store, CreditCard, 
   Facebook, Image as ImageIcon, ExternalLink, CheckCircle, AlertCircle, RefreshCw,
-  Plus, Trash2, Building2, Upload, Loader2, Link as LinkIcon, Zap, Camera, Eye, X, 
+  Plus, Trash2, Building2, Upload, Link as LinkIcon, Zap, Camera, Eye, X, 
   ShieldCheck, Lock, Edit3, Columns, Monitor, Smartphone, Check, Sparkles, ArrowUpRight
 } from 'lucide-react';
 import { useBranch } from '../../context/BranchContext';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 interface FacebookBranch {
   id: string;
@@ -725,7 +726,7 @@ export default function AdminAboutEditor() {
               disabled={saving || loading}
               className="px-5 py-2 bg-gradient-to-r from-purple-700 to-[#bd00ff] hover:brightness-110 text-white font-extrabold rounded-xl shadow-md shadow-purple-500/25 transition-all flex items-center gap-2 text-xs border-none cursor-pointer disabled:opacity-50"
             >
-              {saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+              {saving ? <FadeArc size={15} className="text-white" /> : <Save size={15} />}
               <span>{saving ? 'Saving...' : 'Save Changes'}</span>
             </button>
           </div>
@@ -911,7 +912,7 @@ export default function AdminAboutEditor() {
                   {/* 8-SLOT INTERACTIVE GRID */}
                   {isLoadingPhotos ? (
                     <div className="flex flex-col justify-center items-center py-16 gap-3">
-                      <Loader2 size={32} className="animate-spin text-[#bd00ff]" />
+                      <FadeArc size={32} className="text-[#8b00cc]" />
                       <span className="text-xs font-bold text-gray-500">Loading {activeBranchName} documentation photos...</span>
                     </div>
                   ) : (
@@ -1147,7 +1148,7 @@ export default function AdminAboutEditor() {
                             >
                               {saving ? (
                                 <>
-                                  <Loader2 size={15} className="animate-spin" />
+                                  <FadeArc size={15} className="text-current" />
                                   <span>Saving Facebook Link...</span>
                                 </>
                               ) : (
@@ -1487,7 +1488,7 @@ export default function AdminAboutEditor() {
                   >
                     {isSubmittingPhoto ? (
                       <>
-                        <Loader2 size={15} className="animate-spin" />
+                        <FadeArc size={15} className="text-white" />
                         <span>Uploading...</span>
                       </>
                     ) : (
@@ -1576,7 +1577,7 @@ export default function AdminAboutEditor() {
                 disabled={isDeletingPhoto}
                 className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded-xl transition border-none cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5 shadow-md shadow-rose-500/20"
               >
-                {isDeletingPhoto ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                {isDeletingPhoto ? <FadeArc size={14} className="text-white" /> : <Trash2 size={14} />}
                 <span>Delete Photo</span>
               </button>
             </div>

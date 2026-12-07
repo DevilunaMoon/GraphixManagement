@@ -5,6 +5,7 @@ import { ChevronLeft, CheckCircle2, Upload } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 
 import { Suspense } from 'react';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 function CashierEditDeviceContent() {
   const router = useRouter();
@@ -101,7 +102,7 @@ function CashierEditDeviceContent() {
   if (isLoading) {
     return (
       <main className="flex-1 flex justify-center items-center p-6 font-['Inter']">
-        <div className="w-12 h-12 border-4 border-purple-100 border-t-[#bd00ff] rounded-full animate-spin"></div>
+        <FadeArc className="w-12 h-12 text-[#8b00cc]" />
       </main>
     );
   }
@@ -222,7 +223,7 @@ function CashierEditDeviceContent() {
 
 export default function CashierEditDevice() {
   return (
-    <Suspense fallback={<div className="flex-1 flex justify-center items-center h-screen"><div className="w-12 h-12 border-4 border-purple-100 border-t-[#bd00ff] rounded-full animate-spin"></div></div>}>
+    <Suspense fallback={<div className="flex-1 flex justify-center items-center h-screen"><FadeArc className="w-12 h-12 text-[#8b00cc]" /></div>}>
       <CashierEditDeviceContent />
     </Suspense>
   );

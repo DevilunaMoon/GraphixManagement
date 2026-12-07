@@ -9,6 +9,7 @@ import {
   Pencil, Trash2, MoreVertical
 } from 'lucide-react';
 import { AppPagination } from '../../components/ui/pagination';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 interface SparePartItem {
   id: string;
@@ -445,7 +446,7 @@ export default function TechnicianInventory() {
         {loading ? (
           <div className="py-16 text-center">
             <div className="flex flex-col items-center justify-center gap-3">
-              <div className="w-9 h-9 border-3 border-purple-200 border-t-[#8b00cc] rounded-full animate-spin"></div>
+              <FadeArc className="w-9 h-9 text-[#8b00cc]" />
               <span className="text-gray-500 font-semibold text-xs">
                 Loading {activeBranch} spare parts inventory...
               </span>

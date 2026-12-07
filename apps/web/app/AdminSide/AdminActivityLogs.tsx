@@ -22,6 +22,7 @@ import {
 import { useBranch } from '../../context/BranchContext';
 import DatePicker from '../../components/ui/DatePicker';
 import { AppPagination } from '../../components/ui/pagination';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 interface ActivityLogItem {
   id: string;
@@ -268,7 +269,7 @@ export default function AdminActivityLogs() {
       <div className="bg-white rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 shadow-sm border border-gray-100 overflow-hidden">
         {loading ? (
           <div className="flex justify-center items-center py-20">
-            <div className="w-10 h-10 border-4 border-purple-200 border-t-[#bd00ff] rounded-full animate-spin"></div>
+            <FadeArc className="w-10 h-10 text-[#8b00cc]" />
           </div>
         ) : logs.length === 0 ? (
           <div className="py-16 text-center">

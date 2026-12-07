@@ -6,7 +6,7 @@ import {
   Eye, EyeOff, MoreVertical, ShieldCheck, UserCheck, Users, 
   Building2, Key, Edit3, ArrowRightLeft, Power, Ban, Plus,
   CheckCircle2, AlertCircle, Sparkles, Crown, User, Phone,
-  UserPlus, Mail, Lock, Loader2, Shield, Store, Wrench
+  UserPlus, Mail, Lock, Shield, Store, Wrench
 } from 'lucide-react';
 import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdown';
 import { useTheme } from '../../context/ThemeContext';
@@ -14,6 +14,7 @@ import { useBranch } from '../../context/BranchContext';
 import CustomerDetailsModal from '../../components/Common/CustomerDetailsModal';
 import { formatStaffId } from '../../lib/staffId';
 import { AppPagination } from '../../components/ui/pagination';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 const splitName = (fullName: string) => {
   const nameToSplit = (fullName || '').trim();
@@ -595,7 +596,7 @@ export default function AdminAccounts() {
           {isLoading ? (
             <div className="py-16 text-center bg-white rounded-2xl border border-purple-100">
               <div className="flex flex-col items-center justify-center gap-3">
-                <div className="w-10 h-10 border-4 border-purple-200 border-t-[#5c0099] rounded-full animate-spin"></div>
+                <FadeArc className="w-10 h-10 text-[#8b00cc]" />
                 <span className="text-gray-500 font-semibold animate-pulse text-xs">
                   {isSuperAdmin ? 'Loading accounts across branches...' : 'Loading branch accounts...'}
                 </span>
@@ -799,7 +800,7 @@ export default function AdminAccounts() {
                 <tr>
                   <td colSpan={8} className="py-16 text-center">
                     <div className="flex flex-col items-center justify-center gap-3">
-                      <div className="w-10 h-10 border-4 border-purple-200 border-t-[#5c0099] rounded-full animate-spin"></div>
+                      <FadeArc className="w-10 h-10 text-[#8b00cc]" />
                       <span className="text-gray-500 font-semibold animate-pulse">
                         {isSuperAdmin ? 'Loading accounts across branches...' : 'Loading branch accounts...'}
                       </span>
@@ -1595,7 +1596,7 @@ export default function AdminAccounts() {
                 >
                   {isSubmitting ? (
                     <>
-                      <Loader2 size={15} className="animate-spin" />
+                      <FadeArc size={15} className="text-white" />
                       <span>Creating Account...</span>
                     </>
                   ) : (

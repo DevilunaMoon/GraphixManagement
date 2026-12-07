@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ChevronLeft, ChevronRight, Clock } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import CountdownTimer from '../../components/Common/CountdownTimer';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 const optimizeCloudinaryUrl = (url: string, width = 1200) => {
   if (!url || !url.includes('cloudinary.com')) return url;
@@ -421,7 +422,7 @@ export default function CustomerDashboard({ user }: { user?: { name: string; ema
         <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-5 md:gap-6">
           {isLoading ? (
             <div className="col-span-full py-16 flex flex-col items-center justify-center gap-4">
-              <div className="w-12 h-12 border-4 border-purple-100 border-t-[#8b00cc] rounded-full animate-spin"></div>
+              <FadeArc className="w-12 h-12 text-[#8b00cc]" />
               <p className="text-gray-500 font-semibold animate-pulse text-base">Loading products...</p>
             </div>
           ) : products.length > 0 ? (

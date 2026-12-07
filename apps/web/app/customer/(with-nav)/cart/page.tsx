@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { Trash, Minus, Plus, ChevronLeft, ChevronDown, AlertTriangle, Check } from 'lucide-react';
+import { FadeArc } from '../../../../components/ui/FadeArc';
 
 interface StorageOption {
   id: string;
@@ -359,7 +360,7 @@ export default function CartPage() {
   if (loading) {
     return (
       <div className="flex justify-center items-center h-full min-h-[400px]">
-        <div className="w-10 h-10 border-4 border-purple-200 border-t-[#8b00cc] rounded-full animate-spin"></div>
+        <FadeArc className="w-10 h-10 text-[#8b00cc]" />
       </div>
     );
   }

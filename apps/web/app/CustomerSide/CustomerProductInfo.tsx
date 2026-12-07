@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import CountdownTimer from '../../components/Common/CountdownTimer';
+import { FadeArc } from '../../components/ui/FadeArc';
 
 interface Comment {
   id: string;
@@ -659,7 +660,7 @@ function CustomerProductInfoContent() {
     return (
       <main className="flex-1 p-6 md:p-10 font-['Inter'] flex justify-center items-center bg-[#f8fafc]">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-16 h-16 border-4 border-purple-100 border-t-[#bd00ff] rounded-full animate-spin"></div>
+          <FadeArc className="w-16 h-16 text-[#8b00cc]" />
           <span className="text-gray-500 font-extrabold tracking-wide">Loading Product Details...</span>
         </div>
       </main>
@@ -1696,7 +1697,7 @@ function CustomerProductInfoContent() {
                     >
                       {isSubmittingReq ? (
                         <>
-                          <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                          <FadeArc className="w-3.5 h-3.5 text-white" />
                           <span>Submitting...</span>
                         </>
                       ) : (
@@ -1828,7 +1829,7 @@ function CustomerProductInfoContent() {
 
 export default function CustomerProductInfo() {
   return (
-    <Suspense fallback={<div className="flex-1 flex justify-center items-center h-screen"><div className="w-12 h-12 border-4 border-purple-100 border-t-[#bd00ff] rounded-full animate-spin"></div></div>}>
+    <Suspense fallback={<div className="flex-1 flex justify-center items-center h-screen"><FadeArc className="w-12 h-12 text-[#8b00cc]" /></div>}>
       <CustomerProductInfoContent />
     </Suspense>
   );
