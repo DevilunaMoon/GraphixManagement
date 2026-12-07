@@ -7,6 +7,7 @@ import { jsPDF } from 'jspdf';
 import { formatDisplayInvoiceId, getBranchCode } from '../../lib/invoice';
 import { isIPhoneProduct } from '../../lib/imei';
 import { resolveDisplayUniqueId } from '../../lib/unique-id';
+import { copyToClipboard } from '../../lib/clipboard';
 
 export interface ReceiptCartItem {
   id?: string;
@@ -275,9 +276,11 @@ export default function CustomerDigitalReceiptCard({
   // Action 1: Copy Receipt
   const handleCopyReceipt = async () => {
     try {
-      await navigator.clipboard.writeText(receiptText);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
+      const ok = await copyToClipboard(receiptText);
+      if (ok) {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2500);
+      }
     } catch (err) {
       console.error('Failed to copy receipt:', err);
     }

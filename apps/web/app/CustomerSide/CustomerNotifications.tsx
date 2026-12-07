@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from 'react';
+import { copyToClipboard } from '../../lib/clipboard';
 import { 
   ChevronLeft, 
   ChevronRight, 
@@ -405,9 +406,9 @@ export default function CustomerNotifications() {
     }
   };
 
-  const handleCopyClaimCode = (code: string) => {
-    if (navigator?.clipboard) {
-      navigator.clipboard.writeText(code);
+  const handleCopyClaimCode = async (code: string) => {
+    const ok = await copyToClipboard(code);
+    if (ok) {
       setCopiedCode(true);
       setTimeout(() => setCopiedCode(false), 2000);
     }

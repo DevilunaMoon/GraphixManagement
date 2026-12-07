@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Clock, CheckCircle2, Copy, Check, ShieldCheck, AlertCircle, Eye, ZoomIn, X, MapPin, Receipt, ArrowRight, RefreshCw } from 'lucide-react';
 import CustomerDigitalReceiptCard, { DigitalReceiptData, ReceiptCartItem } from '../../components/CustomerSide/CustomerDigitalReceiptCard';
 import { formatDisplayInvoiceId, getBranchCode } from '../../lib/invoice';
+import { copyToClipboard } from '../../lib/clipboard';
 
 function CustomerPurchaseConfirmedContent() {
   const router = useRouter();
@@ -431,11 +432,13 @@ function CustomerPurchaseConfirmedContent() {
                     )}
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={async () => {
                         if (receiptData.transactionId) {
-                          navigator.clipboard.writeText(receiptData.transactionId);
-                          setCopiedCode(true);
-                          setTimeout(() => setCopiedCode(false), 2000);
+                          const ok = await copyToClipboard(receiptData.transactionId);
+                          if (ok) {
+                            setCopiedCode(true);
+                            setTimeout(() => setCopiedCode(false), 2000);
+                          }
                         }
                       }}
                       className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-[#bd00ff] rounded-xl text-xs font-bold border border-purple-200 transition-all cursor-pointer shadow-2xs"
@@ -515,11 +518,13 @@ function CustomerPurchaseConfirmedContent() {
 
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       if (receiptData.transactionId) {
-                        navigator.clipboard.writeText(receiptData.transactionId);
-                        setCopiedCode(true);
-                        setTimeout(() => setCopiedCode(false), 2000);
+                        const ok = await copyToClipboard(receiptData.transactionId);
+                        if (ok) {
+                          setCopiedCode(true);
+                          setTimeout(() => setCopiedCode(false), 2000);
+                        }
                       }
                     }}
                     className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-[#bd00ff] rounded-xl text-xs font-bold border border-purple-200 transition-all cursor-pointer shadow-2xs"

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, Suspense } from 'react';
+import { copyToClipboard } from '../../lib/clipboard';
 import { 
   ChevronLeft, 
   Coins, 
@@ -340,10 +341,12 @@ function CustomerPaymentContent() {
     }
   };
 
-  const handleCopyGcashNumber = () => {
-    navigator.clipboard.writeText(cleanGcashDigits || activeGcashNumber);
-    setCopiedNumber(true);
-    setTimeout(() => setCopiedNumber(false), 2000);
+  const handleCopyGcashNumber = async () => {
+    const ok = await copyToClipboard(cleanGcashDigits || activeGcashNumber);
+    if (ok) {
+      setCopiedNumber(true);
+      setTimeout(() => setCopiedNumber(false), 2000);
+    }
   };
 
   const handleReceiptFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {

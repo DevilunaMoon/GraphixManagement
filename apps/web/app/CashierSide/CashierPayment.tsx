@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from 'react';
+import { copyToClipboard } from '../../lib/clipboard';
 import { 
   ChevronLeft, 
   CheckCircle2, 
@@ -241,11 +242,13 @@ export default function CashierPayment() {
     fetchBranch();
   }, []);
 
-  const handleCopyGcash = () => {
+  const handleCopyGcash = async () => {
     const num = (branchInfo?.gcashNumber || '0967 123 4567').replace(/[^0-9]/g, '');
-    navigator.clipboard.writeText(num);
-    setCopiedGcash(true);
-    setTimeout(() => setCopiedGcash(false), 2000);
+    const ok = await copyToClipboard(num);
+    if (ok) {
+      setCopiedGcash(true);
+      setTimeout(() => setCopiedGcash(false), 2000);
+    }
   };
 
   const handleTerminate = () => {
