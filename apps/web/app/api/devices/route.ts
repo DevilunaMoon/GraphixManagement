@@ -5,6 +5,7 @@ import { getSession } from '../../../lib/session';
 import { triggerStockAlert } from '../../../lib/stock-alerts';
 import { logActivity } from '../../../lib/logger';
 import { generateUniqueDeviceId, extractSequenceIndexFromId } from '../../../lib/unique-id';
+import { isAccessoryProduct, validateRequiredPhoneUnits } from '../../../lib/imei';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -348,6 +349,32 @@ export async function POST(req: Request) {
       try {
         variations = JSON.parse(variationsStr);
       } catch (e) { }
+    }
+
+    // Server-side enforcement: non-accessory phone/device units must have valid 14-16 digit IMEI & Color
+    if (variations.length > 0) {
+      let resolvedCatName = '';
+      if (categoryIdInput) {
+        try {
+          const catRecord = await prisma.category.findUnique({
+            where: { id: categoryIdInput },
+            select: { name: true }
+          });
+          resolvedCatName = catRecord?.name || '';
+        } catch {}
+      }
+      if (!isAccessoryProduct(resolvedCatName, type, name)) {
+        const validation = validateRequiredPhoneUnits(variations, (v) => {
+          if (Array.isArray(v.unitDetails) && v.unitDetails.length > 0) return v.unitDetails.length;
+          return Number(v.stock || 0);
+        });
+        if (!validation.valid) {
+          return NextResponse.json(
+            { error: validation.error || 'Required IMEI and Color fields are missing.' },
+            { status: 400 }
+          );
+        }
+      }
     }
 
     let categoryId = categoryIdInput;

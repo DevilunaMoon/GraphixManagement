@@ -3,18 +3,23 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { 
-  Radio, Smartphone, CheckCircle2, AlertCircle, RefreshCw, Send, 
+  Radio, Smartphone, CheckCircle2, AlertCircle, AlertTriangle, RefreshCw, Send, 
   ArrowLeft, ShieldCheck, Clock, Sparkles, Info, Check, Copy, ChevronDown, ChevronUp,
-  History, Search, Filter, MessageSquare, ChevronLeft, ChevronRight, User, Phone, CheckCircle, XCircle
+  History, Search, Filter, MessageSquare, ChevronLeft, ChevronRight, User, Phone, CheckCircle, XCircle, Power
 } from 'lucide-react';
 import { detectTelcoNetwork, normalizePhilippineNumber } from '../../lib/sms-utils';
+import { useBranch } from '../../context/BranchContext';
+import { AppPagination } from '../../components/ui/pagination';
 
 export default function AdminSmsGateway() {
+  const { isSuperAdmin } = useBranch();
   const [activeTab, setActiveTab] = useState<'gateway' | 'history'>('gateway');
 
   // Gateway status state
   const [status, setStatus] = useState<any>(null);
   const [loadingStatus, setLoadingStatus] = useState(true);
+  const [isTogglingSms, setIsTogglingSms] = useState(false);
+  const [toggleError, setToggleError] = useState<string | null>(null);
 
   // Test form state
   const [phone, setPhone] = useState('');
@@ -147,6 +152,36 @@ export default function AdminSmsGateway() {
     }
   };
 
+  const handleToggleSmsApi = async () => {
+    if (!isSuperAdmin || isTogglingSms) return;
+    const currentEnabled = status?.enabled !== false;
+    const nextEnabled = !currentEnabled;
+
+    setIsTogglingSms(true);
+    setToggleError(null);
+    try {
+      const res = await fetch('/api/admin/sms/status', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: nextEnabled })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to update SMS API status');
+      }
+      setStatus((prev: any) => ({ ...(prev || {}), enabled: data.enabled }));
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('smsStatusChanged', { detail: { enabled: data.enabled } }));
+      }
+    } catch (err: any) {
+      setToggleError(err?.message || 'Failed to toggle SMS API');
+    } finally {
+      setIsTogglingSms(false);
+    }
+  };
+
+  const smsEnabled = status?.enabled !== false;
+
   const setPresetMessage = (msg: string) => {
     setMessage(msg);
   };
@@ -226,6 +261,78 @@ export default function AdminSmsGateway() {
       {/* TAB 1: GATEWAY & TESTER */}
       {activeTab === 'gateway' && (
         <div className="flex flex-col gap-6">
+          {/* Super Admin SMS API Master Switch Bar */}
+          {isSuperAdmin && (
+            <div
+              className={`rounded-2xl border p-4 sm:p-5 shadow-xs transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                smsEnabled
+                  ? 'bg-white border-emerald-200/80'
+                  : 'bg-rose-50/80 border-rose-200'
+              }`}
+            >
+              <div className="flex items-start sm:items-center gap-3.5">
+                <div
+                  className={`p-2.5 rounded-xl shrink-0 ${
+                    smsEnabled
+                      ? 'bg-emerald-100 text-emerald-700'
+                      : 'bg-rose-100 text-rose-700'
+                  }`}
+                >
+                  <Power size={20} />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h2 className="text-sm font-extrabold text-gray-900">
+                      Semaphore SMS API Control
+                    </h2>
+                    <span
+                      className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full uppercase tracking-wide ${
+                        smsEnabled
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : 'bg-rose-100 text-rose-700'
+                      }`}
+                    >
+                      {smsEnabled ? 'Active (ON)' : 'Turned Off (OFF)'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-600 mt-0.5">
+                    {smsEnabled
+                      ? 'SMS gateway is enabled. Automated repair progress notifications and test dispatches are active across all branches.'
+                      : 'SMS API is currently turned off. All automated customer SMS dispatches are paused, and all Admin & Technician branches are notified.'}
+                  </p>
+                  {toggleError && (
+                    <p className="text-xs font-semibold text-rose-600 mt-1">{toggleError}</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 self-end sm:self-center shrink-0">
+                <span className={`text-xs font-bold ${smsEnabled ? 'text-emerald-700' : 'text-rose-700'}`}>
+                  {isTogglingSms ? 'Updating...' : smsEnabled ? 'ON' : 'OFF'}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={smsEnabled}
+                  aria-label="Toggle Semaphore SMS API"
+                  disabled={loadingStatus || isTogglingSms}
+                  onClick={handleToggleSmsApi}
+                  className={`relative inline-flex h-8 w-14 items-center rounded-full transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 border-none cursor-pointer disabled:opacity-60 ${
+                    smsEnabled
+                      ? 'bg-emerald-500 focus:ring-emerald-500'
+                      : 'bg-rose-500 focus:ring-rose-500'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition-transform duration-200 ${
+                      smsEnabled ? 'translate-x-7' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Status Metric Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {/* 1. API Connection Status */}
@@ -234,6 +341,8 @@ export default function AdminSmsGateway() {
                 <span className="text-xs font-bold uppercase tracking-wider text-gray-500">Gateway Status</span>
                 {loadingStatus ? (
                   <RefreshCw size={16} className="text-purple-500 animate-spin" />
+                ) : !smsEnabled ? (
+                  <AlertTriangle size={18} className="text-rose-500" />
                 ) : status?.configured ? (
                   <CheckCircle2 size={18} className="text-emerald-500" />
                 ) : (
@@ -241,15 +350,17 @@ export default function AdminSmsGateway() {
                 )}
               </div>
               <div className="mt-3">
-                <div className="text-xl font-black text-gray-900 flex items-center gap-2">
-                  {loadingStatus ? 'Checking...' : status?.configured ? 'Connected' : 'Not Configured'}
+                <div className={`text-xl font-black flex items-center gap-2 ${!smsEnabled && !loadingStatus ? 'text-rose-600' : 'text-gray-900'}`}>
+                  {loadingStatus ? 'Checking...' : !smsEnabled ? 'Turned Off' : status?.configured ? 'Connected' : 'Not Configured'}
                 </div>
                 <p className="text-xs text-gray-500 mt-1">
-                  {status?.configured 
-                    ? `Account: ${status.accountName || 'Graphix Store'}` 
-                    : (status?.error && status.error !== 'SEMAPHORE_API_KEY is not defined in environment variables.'
-                        ? status.error
-                        : 'Requires SEMAPHORE_API_KEY')}
+                  {!smsEnabled && !loadingStatus
+                    ? 'Paused by Super Admin'
+                    : status?.configured 
+                      ? `Account: ${status.accountName || 'Graphix Store'}` 
+                      : (status?.error && status.error !== 'SEMAPHORE_API_KEY is not defined in environment variables.'
+                          ? status.error
+                          : 'Requires SEMAPHORE_API_KEY')}
                 </p>
               </div>
             </div>
@@ -459,10 +570,16 @@ export default function AdminSmsGateway() {
                   </div>
                   <button
                     type="submit"
-                    disabled={isSending || !phone || !message.trim()}
+                    disabled={!smsEnabled || isSending || !phone || !message.trim()}
+                    title={!smsEnabled ? 'Turn on the SMS API switch above to send test SMS' : undefined}
                     className="px-6 py-2.5 bg-[#8b00cc] hover:bg-[#7200a8] text-white font-bold rounded-xl text-xs transition-all flex items-center gap-2 shadow-xs disabled:opacity-50 cursor-pointer border-none"
                   >
-                    {isSending ? (
+                    {!smsEnabled ? (
+                      <>
+                        <AlertTriangle size={14} />
+                        <span>SMS API Turned Off</span>
+                      </>
+                    ) : isSending ? (
                       <>
                         <RefreshCw size={14} className="animate-spin" />
                         <span>Sending SMS...</span>
@@ -821,24 +938,11 @@ export default function AdminSmsGateway() {
             {historyTotalPages > 1 && (
               <div className="p-4 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
                 <span>Page {historyPage} of {historyTotalPages}</span>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setHistoryPage(p => Math.max(1, p - 1))}
-                    disabled={historyPage === 1}
-                    className="p-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 cursor-pointer"
-                  >
-                    <ChevronLeft size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setHistoryPage(p => Math.min(historyTotalPages, p + 1))}
-                    disabled={historyPage === historyTotalPages}
-                    className="p-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 cursor-pointer"
-                  >
-                    <ChevronRight size={14} />
-                  </button>
-                </div>
+                <AppPagination
+                  currentPage={historyPage}
+                  totalPages={historyTotalPages}
+                  onPageChange={(p) => setHistoryPage(p)}
+                />
               </div>
             )}
           </div>

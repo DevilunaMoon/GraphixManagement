@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { 
   Menu, X, LogOut, ChevronLeft, ChevronRight, Grid, 
-  Wrench, Package, History, Bell, Settings, User, KeyRound, Check 
+  Wrench, Package, History, Bell, Settings, User, KeyRound, Check, AlertTriangle 
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { BranchProvider, useBranch } from '../../context/BranchContext';
@@ -22,6 +22,7 @@ function TechnicianLayoutContent({ children }: { children: React.ReactNode }) {
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [technician, setTechnician] = useState<any>(null);
+  const [smsApiEnabled, setSmsApiEnabled] = useState(true);
 
   const scrollToAbsoluteTop = () => {
     if (typeof window === 'undefined') return;
@@ -148,6 +149,26 @@ function TechnicianLayoutContent({ children }: { children: React.ReactNode }) {
       window.removeEventListener('notificationsUpdated', handleNotificationsUpdated);
     };
   }, []);
+
+  useEffect(() => {
+    const fetchSmsEnabled = async () => {
+      try {
+        const res = await fetch('/api/sms/enabled', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (typeof data?.enabled === 'boolean') {
+            setSmsApiEnabled(data.enabled);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to fetch SMS API status:', err);
+      }
+    };
+
+    fetchSmsEnabled();
+    const interval = setInterval(fetchSmsEnabled, 15000);
+    return () => clearInterval(interval);
+  }, [pathname]);
 
   const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);
   const toggleCollapse = () => setIsCollapsed(!isCollapsed);
@@ -468,17 +489,17 @@ function TechnicianLayoutContent({ children }: { children: React.ReactNode }) {
               </button>
               {isProfileMenuOpen && renderProfileDropdown()}
             </div>
-
-            {/* Logout Button */}
-            <button 
-              onClick={() => setIsLogoutModalOpen(true)}
-              title="Log Out"
-              className="text-white hover:scale-110 transition-transform p-2 cursor-pointer bg-transparent border-none outline-none flex items-center justify-center"
-            >
-              <LogOut size={22} />
-            </button>
           </div>
         </header>
+
+        {!smsApiEnabled && (
+          <div className="bg-amber-50 border-b border-amber-200 px-4 md:px-8 py-2.5 flex items-center gap-2.5 text-amber-950">
+            <AlertTriangle size={17} className="text-amber-600 shrink-0" />
+            <span className="text-xs sm:text-sm font-semibold">
+              <strong>SMS API is currently turned off</strong> by Super Admin. Automated customer repair SMS notifications are paused until re-enabled.
+            </span>
+          </div>
+        )}
 
         {/* Page Content Container */}
         <div className="flex-1 flex flex-col min-h-0">

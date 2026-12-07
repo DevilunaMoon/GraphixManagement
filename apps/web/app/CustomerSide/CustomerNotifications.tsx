@@ -1,9 +1,8 @@
 "use client";
 
 import { useState, useEffect } from 'react';
+import { copyToClipboard } from '../../lib/clipboard';
 import { 
-  ChevronLeft, 
-  ChevronRight, 
   Clock, 
   Bell, 
   CheckCheck, 
@@ -19,6 +18,7 @@ import {
   Tag
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { AppPagination } from '../../components/ui/pagination';
 
 interface Notification {
   id: string;
@@ -405,9 +405,9 @@ export default function CustomerNotifications() {
     }
   };
 
-  const handleCopyClaimCode = (code: string) => {
-    if (navigator?.clipboard) {
-      navigator.clipboard.writeText(code);
+  const handleCopyClaimCode = async (code: string) => {
+    const ok = await copyToClipboard(code);
+    if (ok) {
       setCopiedCode(true);
       setTimeout(() => setCopiedCode(false), 2000);
     }
@@ -548,46 +548,21 @@ export default function CustomerNotifications() {
             )}
           </div>
 
-          {/* Pagination (10 notifications per page — consistent Back / Next bar) */}
+          {/* Pagination (10 notifications per page) */}
           {!loading && totalCount > 0 && (
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-8 pt-5 border-t border-purple-100">
               <span className="text-xs font-semibold text-gray-500">
                 Showing {(currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, totalCount)} of {totalCount} notifications
               </span>
 
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCurrentPage(p => Math.max(1, p - 1));
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  disabled={currentPage === 1}
-                  className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-purple-100 bg-white text-gray-700 font-bold text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:bg-purple-50 hover:text-[#8b00cc] hover:border-purple-200 transition-colors shadow-2xs"
-                  aria-label="Previous page"
-                >
-                  <ChevronLeft size={15} strokeWidth={2.5} />
-                  <span>Back</span>
-                </button>
-
-                <div className="px-3.5 py-2 rounded-xl bg-purple-50 text-purple-900 font-bold text-xs border border-purple-100 whitespace-nowrap">
-                  Page {currentPage} of {totalPages}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCurrentPage(p => Math.min(totalPages, p + 1));
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  disabled={currentPage >= totalPages}
-                  className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-purple-100 bg-white text-gray-700 font-bold text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:bg-purple-50 hover:text-[#8b00cc] hover:border-purple-200 transition-colors shadow-2xs"
-                  aria-label="Next page"
-                >
-                  <span>Next</span>
-                  <ChevronRight size={15} strokeWidth={2.5} />
-                </button>
-              </div>
+              <AppPagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onPageChange={(p) => {
+                  setCurrentPage(p);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              />
             </div>
           )}
 

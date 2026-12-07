@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { 
-  ChevronLeft, ChevronRight, Minus, Plus, UserCircle2, ShoppingCart, 
-  CheckCircle, Star, ChevronDown, MapPin, Clock, Lock, FileText, 
+import {
+  ChevronLeft, ChevronRight, Minus, Plus, UserCircle2, ShoppingCart,
+  CheckCircle, Star, ChevronDown, MapPin, Clock, Lock, FileText,
   UploadCloud, X, ShieldCheck, AlertCircle, Sparkles, Phone, User, Calendar, Briefcase, Hash, ZoomIn
 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -98,11 +98,13 @@ function CustomerProductInfoContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const id = searchParams.get('id');
+  const urlBranch = searchParams.get('branch');
   const navigate = router.push;
   const [qty, setQty] = useState(1);
   const [newComment, setNewComment] = useState('');
   const [product, setProduct] = useState<any>(null);
-  const [selectedBranch, setSelectedBranch] = useState<'Tagoloan' | 'Villanueva' | 'Jasaan'>('Tagoloan');
+  const [selectedBranch, setSelectedBranch] = useState<string>(urlBranch || 'Tagoloan');
+  const [hasSelectedBranch, setHasSelectedBranch] = useState<boolean>(Boolean(urlBranch));
   const [loading, setLoading] = useState(true);
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
   const [selectedVariations, setSelectedVariations] = useState<Record<string, any>>({});
@@ -132,8 +134,8 @@ function CustomerProductInfoContent() {
   const frontFileInputRef = useRef<HTMLInputElement>(null);
   const backFileInputRef = useRef<HTMLInputElement>(null);
 
-  const activeInstallmentConfig: InstallmentConfig = (installmentProvider && INSTALLMENT_CONFIGS[installmentProvider]) 
-    ? INSTALLMENT_CONFIGS[installmentProvider]! 
+  const activeInstallmentConfig: InstallmentConfig = (installmentProvider && INSTALLMENT_CONFIGS[installmentProvider])
+    ? INSTALLMENT_CONFIGS[installmentProvider]!
     : DEFAULT_INSTALLMENT_CONFIG;
 
   const isAgeOutOfRange = useMemo(() => {
@@ -159,7 +161,7 @@ function CustomerProductInfoContent() {
           }
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const brandName = useMemo(() => {
@@ -345,10 +347,10 @@ function CustomerProductInfoContent() {
   const targetDeviceId = branchData?.deviceId || product?.id;
   const requiredSections = variationGroups
     ? Object.entries(variationGroups)
-        .filter(([sec, opts]: [string, any]) =>
-          Array.isArray(opts) && opts.some((opt) => getEffectiveOptionStock(sec, opt) > 0)
-        )
-        .map(([sec]) => sec)
+      .filter(([sec, opts]: [string, any]) =>
+        Array.isArray(opts) && opts.some((opt) => getEffectiveOptionStock(sec, opt) > 0)
+      )
+      .map(([sec]) => sec)
     : [];
   const hasSelectedAllSections = requiredSections.every((sec) => Boolean(selectedVariations[sec]));
 
@@ -554,7 +556,7 @@ function CustomerProductInfoContent() {
       setIsSubmittingReq(false);
     }
   };
-  
+
   useEffect(() => {
     if (id) {
       Promise.all([
@@ -563,7 +565,10 @@ function CustomerProductInfoContent() {
       ])
         .then(([productData, reviewsData]) => {
           setProduct(productData);
-          if (productData.branch && (productData.branch === 'Tagoloan' || productData.branch === 'Villanueva' || productData.branch === 'Jasaan')) {
+          if (urlBranch) {
+            setSelectedBranch(urlBranch);
+            setHasSelectedBranch(true);
+          } else if (productData.branch) {
             setSelectedBranch(productData.branch);
           }
           if (Array.isArray(reviewsData)) {
@@ -668,8 +673,8 @@ function CustomerProductInfoContent() {
           <h3 className="text-red-700 font-extrabold text-2xl m-0 mb-2">Device Not Found</h3>
           <p className="text-gray-600 font-medium m-0">The requested device details could not be loaded. It may have been removed or is currently unavailable.</p>
         </div>
-        <button 
-          onClick={() => navigate('/customer/products')} 
+        <button
+          onClick={() => navigate('/customer/products')}
           className="px-8 py-3.5 bg-[#bd00ff] hover:bg-[#9c00d6] text-white rounded-xl border-none cursor-pointer font-extrabold shadow-lg shadow-purple-500/20 transition-all active:scale-95"
         >
           Back to Products
@@ -681,11 +686,11 @@ function CustomerProductInfoContent() {
   return (
     <div className="flex-1 p-4 sm:p-6 md:p-10 font-['Inter'] flex justify-center bg-[#fbfaff]">
       <div className="w-full max-w-5xl flex flex-col gap-6">
-        
+
         {/* Header Options */}
         <div className="flex items-center gap-3.5">
-          <button 
-            onClick={() => navigate('/customer/products')} 
+          <button
+            onClick={() => navigate('/customer/products')}
             className="w-10 h-10 rounded-2xl bg-white hover:bg-purple-50 border border-purple-100/80 hover:border-purple-300 text-gray-700 hover:text-[#8b00cc] transition-all flex items-center justify-center cursor-pointer shadow-xs active:scale-95"
             title="Back to products"
           >
@@ -700,7 +705,7 @@ function CustomerProductInfoContent() {
         {/* Product Details Section Card */}
         <section className="bg-white rounded-3xl p-6 md:p-10 shadow-sm border border-purple-100/90 flex flex-col gap-8">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12 items-start">
-          
+
             {/* Gallery Left Component */}
             <div className="flex flex-col gap-4 w-full">
               <div
@@ -709,7 +714,7 @@ function CustomerProductInfoContent() {
               >
                 {galleryImages.length > 1 && (
                   <>
-                    <button 
+                    <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
@@ -720,7 +725,7 @@ function CustomerProductInfoContent() {
                     >
                       <ChevronLeft size={20} strokeWidth={2.5} />
                     </button>
-                    <button 
+                    <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
@@ -749,10 +754,10 @@ function CustomerProductInfoContent() {
                   </span>
                 )}
                 {galleryImages.length > 0 ? (
-                  <img 
-                    src={galleryImages[activeImageIndex] || galleryImages[0]} 
-                    alt={product.name} 
-                    className="w-full h-full object-contain mix-blend-multiply transition-all duration-300 group-hover/gallery:scale-[1.03]" 
+                  <img
+                    src={galleryImages[activeImageIndex] || galleryImages[0]}
+                    alt={product.name}
+                    className="w-full h-full object-contain mix-blend-multiply transition-all duration-300 group-hover/gallery:scale-[1.03]"
                   />
                 ) : (
                   <div className="w-full h-full bg-gray-100 rounded-2xl flex items-center justify-center text-gray-400 font-extrabold">No Image Provided</div>
@@ -761,7 +766,7 @@ function CustomerProductInfoContent() {
               {galleryImages.length > 1 && (
                 <div className="flex gap-2.5 overflow-x-auto py-1 scrollbar-thin justify-center w-full">
                   {galleryImages.map((img: string, idx: number) => (
-                    <button 
+                    <button
                       key={idx}
                       type="button"
                       onClick={() => setActiveImageIndex(idx)}
@@ -778,59 +783,38 @@ function CustomerProductInfoContent() {
             <div className="flex flex-col gap-5">
               <div className="flex flex-col gap-2.5">
                 <h3 className="text-2xl sm:text-3xl font-black text-gray-950 border-none m-0 tracking-tight leading-snug">{product.name}</h3>
-                
-                {/* Branch Availability & Condition Filter */}
+
+                {/* Condition, Stock & Installment Row */}
                 <div className="flex flex-wrap items-center gap-2.5 mt-0.5">
-                  <div className="flex items-center gap-1.5">
-                    <label htmlFor="branchFilterSelect" className="text-[11px] font-black text-gray-500 uppercase tracking-wider flex items-center gap-1">
-                      <MapPin size={12} className="text-[#8b00cc]" />
-                      Branch:
-                    </label>
-                    <div className="relative">
-                      <select
-                        id="branchFilterSelect"
-                        value={selectedBranch}
-                        onChange={(e) => {
-                          setSelectedBranch(e.target.value as any);
-                          setSelectedVariations({});
-                          setQty(1);
-                        }}
-                        className="bg-purple-50/60 border border-purple-200 hover:border-[#8b00cc] text-[#8b00cc] font-black text-xs rounded-xl px-3 py-1 pr-7 appearance-none outline-none transition-all cursor-pointer shadow-2xs focus:ring-2 focus:ring-[#8b00cc]/20"
-                      >
-                        <option value="Tagoloan" className="text-black font-semibold">Tagoloan</option>
-                        <option value="Villanueva" className="text-black font-semibold">Villanueva</option>
-                        <option value="Jasaan" className="text-black font-semibold">Jasaan</option>
-                      </select>
-                      <div className="absolute inset-y-0 right-0 flex items-center pr-2 pointer-events-none text-[#8b00cc]">
-                        <ChevronDown size={14} strokeWidth={2.5} />
-                      </div>
-                    </div>
-                  </div>
+                  {hasSelectedBranch && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.8 rounded-full text-[11px] font-black uppercase tracking-wider bg-purple-50 text-[#8b00cc] border border-purple-200">
+                      <MapPin size={11} className="text-[#8b00cc]" />
+                      {selectedBranch} Branch
+                    </span>
+                  )}
 
                   {/* Product Condition Display */}
                   <div className="flex items-center gap-1.5">
                     <span className="text-[11px] font-black text-gray-500 uppercase tracking-wider">
                       Condition:
                     </span>
-                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.8 rounded-full text-[11px] font-black uppercase tracking-wider ${
-                      product.isPreOwned || (product.name || '').toLowerCase().includes('pre-owned') || (product.name || '').toLowerCase().includes('pre owned')
+                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.8 rounded-full text-[11px] font-black uppercase tracking-wider ${product.isPreOwned || (product.name || '').toLowerCase().includes('pre-owned') || (product.name || '').toLowerCase().includes('pre owned')
                         ? 'bg-amber-50 text-amber-900 border border-amber-300'
                         : 'bg-emerald-50 text-emerald-800 border border-emerald-300'
-                    }`}>
-                      <span className={`w-1.5 h-1.5 rounded-full ${
-                        product.isPreOwned || (product.name || '').toLowerCase().includes('pre-owned') || (product.name || '').toLowerCase().includes('pre owned')
+                      }`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${product.isPreOwned || (product.name || '').toLowerCase().includes('pre-owned') || (product.name || '').toLowerCase().includes('pre owned')
                           ? 'bg-amber-500'
                           : 'bg-emerald-500'
-                      }`} />
+                        }`} />
                       {product.isPreOwned || (product.name || '').toLowerCase().includes('pre-owned') || (product.name || '').toLowerCase().includes('pre owned')
                         ? 'Pre-Owned'
                         : 'Brand New'}
                     </span>
                   </div>
 
-                  <span className={`inline-flex items-center gap-1 px-2.5 py-0.8 rounded-full text-[11px] font-black uppercase tracking-wider transition-all ${currentStock > 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs' : 'bg-rose-50 text-rose-700 border border-rose-200 shadow-2xs'}`}>
-                    <span className={`w-1.5 h-1.5 rounded-full ${currentStock > 0 ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />
-                    {currentStock > 0 ? `Available (${currentStock} in stock)` : 'Out of Stock'}
+                  <span className={`inline-flex items-center gap-1 px-2.5 py-0.8 rounded-full text-[11px] font-black uppercase tracking-wider transition-all ${!hasSelectedBranch ? 'bg-amber-50 text-amber-800 border border-amber-200 shadow-2xs' : currentStock > 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs' : 'bg-rose-50 text-rose-700 border border-rose-200 shadow-2xs'}`}>
+                    <span className={`w-1.5 h-1.5 rounded-full ${!hasSelectedBranch ? 'bg-amber-500' : currentStock > 0 ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />
+                    {!hasSelectedBranch ? 'Select a Branch Below' : currentStock > 0 ? `Available (${currentStock} in stock)` : 'Out of Stock'}
                   </span>
 
                   {/* Installment Provider Dropdown (Skyro / Home Credit) */}
@@ -863,15 +847,14 @@ function CustomerProductInfoContent() {
                         setIsRequirementsModalOpen(true);
                       }
                     }}
-                    disabled={!installmentProvider}
-                    title={!installmentProvider ? "Select Skyro or Home Credit to unlock" : `Submit ${installmentProvider} installment requirements`}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-black uppercase tracking-wider transition-all border ${
-                      installmentProvider
+                    disabled={!installmentProvider || !hasSelectedBranch}
+                    title={!hasSelectedBranch ? "Select a branch below first" : !installmentProvider ? "Select Skyro or Home Credit to unlock" : `Submit ${installmentProvider} installment requirements`}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-black uppercase tracking-wider transition-all border ${installmentProvider
                         ? installmentProvider === 'Skyro'
                           ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-transparent shadow-xs hover:shadow-md hover:scale-[1.02] active:scale-95 cursor-pointer animate-in fade-in'
                           : 'bg-gradient-to-r from-rose-600 to-red-600 text-white border-transparent shadow-xs hover:shadow-md hover:scale-[1.02] active:scale-95 cursor-pointer animate-in fade-in'
                         : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed opacity-60'
-                    }`}
+                      }`}
                   >
                     {installmentProvider ? <FileText size={13} strokeWidth={2.5} /> : <Lock size={12} />}
                     <span>Send {installmentProvider ? `${installmentProvider} Req.` : 'Requirements'}</span>
@@ -942,20 +925,119 @@ function CustomerProductInfoContent() {
               })()}
 
               <div className="flex flex-col gap-4">
-                {/* Variation Controls */}
+                {/* STEP 1: Select Pickup Branch (Required before Variations) */}
+                {(() => {
+                  const availMap = product?.branchAvailability || {};
+                  const branchNames = Array.from(
+                    new Set(['Tagoloan', 'Villanueva', 'Jasaan', ...Object.keys(availMap)])
+                  );
+
+                  const getBranchStockCount = (bName: string) => {
+                    const entry = availMap[bName];
+                    if (entry && typeof entry.stock === 'number') return entry.stock;
+                    if ((product?.branch || 'Tagoloan').toLowerCase() === bName.toLowerCase()) {
+                      return typeof product?.stock === 'number' ? product.stock : 0;
+                    }
+                    return 0;
+                  };
+
+                  return (
+                    <div className={`flex flex-col gap-2.5 p-3.5 sm:p-4 rounded-2xl border transition-all ${!hasSelectedBranch
+                        ? 'bg-purple-50/50 border-[#8b00cc]/40 ring-2 ring-purple-100'
+                        : 'bg-white border-purple-100'
+                      }`}>
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="text-[11px] font-black text-gray-800 uppercase tracking-wider flex items-center gap-1.5">
+                          <span className="w-5 h-5 rounded-full bg-[#8b00cc] text-white text-[10px] font-black inline-flex items-center justify-center">
+                            1
+                          </span>
+                          <MapPin size={13} className="text-[#8b00cc]" />
+                          Choose Pickup Branch
+                        </span>
+                        {!hasSelectedBranch ? (
+                          <span className="text-[10px] font-extrabold text-[#8b00cc] bg-purple-100 px-2 py-0.5 rounded-full">
+                            Required first
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full flex items-center gap-1">
+                            <CheckCircle size={11} />
+                            {selectedBranch} selected
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        {branchNames.map((bName) => {
+                          const bStock = getBranchStockCount(bName);
+                          const isChosen = hasSelectedBranch && selectedBranch.toLowerCase() === bName.toLowerCase();
+                          return (
+                            <button
+                              key={bName}
+                              type="button"
+                              onClick={() => {
+                                setSelectedBranch(bName);
+                                setHasSelectedBranch(true);
+                                setSelectedVariations({});
+                                setQty(1);
+                              }}
+                              className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col gap-0.5 ${isChosen
+                                  ? 'border-[#8b00cc] bg-gradient-to-r from-[#8b00cc] to-[#9d00e6] text-white shadow-sm shadow-purple-500/20'
+                                  : bStock > 0
+                                    ? 'border-gray-200 bg-white hover:border-purple-400 text-gray-800'
+                                    : 'border-gray-200 bg-gray-50/80 hover:border-gray-300 text-gray-500'
+                                }`}
+                            >
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="text-xs font-black truncate">{bName}</span>
+                                {isChosen && <CheckCircle size={13} className="text-white shrink-0" />}
+                              </div>
+                              <span className={`text-[10px] font-bold ${isChosen
+                                  ? 'text-purple-100'
+                                  : bStock > 0
+                                    ? 'text-emerald-600'
+                                    : 'text-rose-500'
+                                }`}>
+                                {bStock > 0 ? `${bStock} in stock` : 'Out of stock'}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* STEP 2: Variation Controls (Locked until Branch is chosen) */}
                 {variationGroups && (
-                  <div className="flex flex-col gap-3.5 border-t border-b border-purple-100/70 py-3.5">
+                  <div className={`flex flex-col gap-3.5 border-t border-b border-purple-100/70 py-3.5 transition-all ${!hasSelectedBranch ? 'opacity-55 select-none' : ''
+                    }`}>
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-[11px] font-black text-gray-700 uppercase tracking-wider flex items-center gap-1.5">
+                        <span className={`w-5 h-5 rounded-full text-[10px] font-black inline-flex items-center justify-center ${hasSelectedBranch ? 'bg-[#8b00cc] text-white' : 'bg-gray-200 text-gray-500'
+                          }`}>
+                          2
+                        </span>
+                        Select Variations
+                      </span>
+                      {!hasSelectedBranch && (
+                        <span className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                          <Lock size={11} />
+                          Select a branch above to unlock
+                        </span>
+                      )}
+                    </div>
                     {Object.entries(variationGroups).map(([section, vars]: [string, any]) => (
                       <div key={section} className="flex flex-col gap-2">
                         <span className="text-[11px] font-black text-gray-400 uppercase tracking-wider">{section}:</span>
                         <div className="flex flex-wrap gap-2">
                           {vars.map((v: any) => {
-                            const isSelected = selectedVariations[section]?.id === v.id;
+                            const isSelected = hasSelectedBranch && selectedVariations[section]?.id === v.id;
                             const effectiveStock = getEffectiveOptionStock(section, v);
                             return (
                               <button
                                 key={v.id}
                                 onClick={() => {
+                                  if (!hasSelectedBranch) return;
                                   setSelectedVariations(prev => {
                                     const updated = { ...prev };
                                     if (updated[section]?.id === v.id) {
@@ -994,17 +1076,18 @@ function CustomerProductInfoContent() {
                                   });
                                   setQty(1);
                                 }}
-                                disabled={effectiveStock === 0}
-                                className={`px-4 py-2 rounded-xl border font-black text-xs transition-all duration-200 inline-flex items-center gap-1.5 ${
-                                  effectiveStock === 0 
-                                    ? 'border-gray-100 bg-gray-50 text-gray-300 cursor-not-allowed line-through' 
-                                    : isSelected 
-                                      ? 'border-[#8b00cc] bg-gradient-to-r from-[#8b00cc] to-[#9d00e6] text-white shadow-sm shadow-purple-500/20' 
-                                      : 'border-gray-200 bg-white text-gray-700 hover:border-purple-300 hover:text-[#8b00cc] cursor-pointer'
-                                }`}
+                                disabled={!hasSelectedBranch || effectiveStock === 0}
+                                className={`px-4 py-2 rounded-xl border font-black text-xs transition-all duration-200 inline-flex items-center gap-1.5 ${!hasSelectedBranch
+                                    ? 'border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed'
+                                    : effectiveStock === 0
+                                      ? 'border-gray-100 bg-gray-50 text-gray-300 cursor-not-allowed line-through'
+                                      : isSelected
+                                        ? 'border-[#8b00cc] bg-gradient-to-r from-[#8b00cc] to-[#9d00e6] text-white shadow-sm shadow-purple-500/20'
+                                        : 'border-gray-200 bg-white text-gray-700 hover:border-purple-300 hover:text-[#8b00cc] cursor-pointer'
+                                  }`}
                               >
                                 <span>{v.name}</span>
-                                {effectiveStock > 0 && (
+                                {hasSelectedBranch && effectiveStock > 0 && (
                                   <span className={`text-[10px] font-bold ${isSelected ? 'text-purple-100' : 'text-gray-400'}`}>
                                     ({effectiveStock})
                                   </span>
@@ -1017,29 +1100,31 @@ function CustomerProductInfoContent() {
                     ))}
                   </div>
                 )}
-                
+
                 {/* Quantity Control */}
                 <div className="flex items-center gap-3 flex-wrap">
                   <span className="text-[11px] font-black text-gray-400 uppercase tracking-wider w-16">Quantity:</span>
                   <div className="flex items-center bg-gray-50 border border-gray-200/80 rounded-xl p-0.5 w-max">
-                    <button 
-                      onClick={() => updateQty(-1)} 
-                      disabled={qty <= 1 || currentStock <= 0}
+                    <button
+                      onClick={() => updateQty(-1)}
+                      disabled={!hasSelectedBranch || qty <= 1 || currentStock <= 0}
                       className="w-8 h-8 rounded-lg bg-white border border-gray-200 text-gray-700 cursor-pointer hover:bg-gray-100 hover:text-black transition-all flex items-center justify-center shadow-2xs active:scale-90 disabled:opacity-30 disabled:cursor-not-allowed"
                     >
                       <Minus size={14} strokeWidth={2.5} />
                     </button>
                     <span className="w-10 text-center font-black text-gray-900 text-sm">{qty}</span>
-                    <button 
-                      onClick={() => updateQty(1)} 
-                      disabled={qty >= currentStock || currentStock <= 0}
+                    <button
+                      onClick={() => updateQty(1)}
+                      disabled={!hasSelectedBranch || qty >= currentStock || currentStock <= 0}
                       className="w-8 h-8 rounded-lg bg-white border border-gray-200 text-gray-700 cursor-pointer hover:bg-gray-100 hover:text-black transition-all flex items-center justify-center shadow-2xs active:scale-90 disabled:opacity-30 disabled:cursor-not-allowed"
                     >
                       <Plus size={14} strokeWidth={2.5} />
                     </button>
                   </div>
                   <span className="text-[11px] font-bold text-gray-500">
-                    {selectedVariationsArray.length > 0 ? (
+                    {!hasSelectedBranch ? (
+                      <span className="text-amber-700">Choose a branch first to see exact stock</span>
+                    ) : selectedVariationsArray.length > 0 ? (
                       currentStock > 0 ? (
                         <span className="text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-1 rounded-lg">
                           {currentStock} available for {selectedVariationsArray.map((v) => v.name).join(' • ')}
@@ -1060,17 +1145,19 @@ function CustomerProductInfoContent() {
 
               {/* Purchase Call-To-Actions */}
               <div className="flex flex-col sm:flex-row items-center gap-2.5 mt-auto pt-4 border-t border-purple-100/70 w-full">
-                <button 
+                <button
                   onClick={handleAddToCart}
-                  disabled={currentStock === 0 || !hasSelectedAllSections || isAddingToCart}
+                  disabled={!hasSelectedBranch || currentStock === 0 || !hasSelectedAllSections || isAddingToCart}
+                  title={!hasSelectedBranch ? 'Select a branch first' : undefined}
                   className="w-full sm:flex-1 py-3 px-4 flex items-center justify-center gap-2 border-2 border-[#8b00cc] bg-purple-50/50 rounded-xl text-[#8b00cc] font-black text-xs sm:text-sm hover:bg-purple-100/60 transition-all cursor-pointer text-center disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98] shadow-xs"
                 >
                   <ShoppingCart size={18} strokeWidth={2.5} />
                   {isAddingToCart ? 'Adding...' : 'Add to Cart'}
                 </button>
-                <button 
+                <button
                   onClick={() => navigate(`/customer/payment?deviceId=${targetDeviceId}${selectedVariationsArray.length > 0 ? `&variationIds=${selectedVariationsArray.map(v => v.id).join(',')}` : ''}&quantity=${qty}`)}
-                  disabled={currentStock === 0 || !hasSelectedAllSections}
+                  disabled={!hasSelectedBranch || currentStock === 0 || !hasSelectedAllSections}
+                  title={!hasSelectedBranch ? 'Select a branch first' : undefined}
                   className="w-full sm:flex-1 py-3 px-4 border-none bg-gradient-to-r from-[#8b00cc] via-[#9d00e6] to-[#bd00ff] hover:from-[#7a00b3] hover:to-[#a900e6] rounded-xl text-white font-black text-xs sm:text-sm shadow-md shadow-purple-500/25 hover:shadow-lg hover:-translate-y-0.5 transition-all cursor-pointer text-center disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98]"
                 >
                   Buy Now
@@ -1089,7 +1176,7 @@ function CustomerProductInfoContent() {
                   <div className="absolute bottom-0 left-0 right-0 h-14 bg-gradient-to-t from-white to-transparent pointer-events-none" />
                 )}
               </div>
-              <button 
+              <button
                 onClick={() => setIsDescriptionExpanded(!isDescriptionExpanded)}
                 className="self-center px-4 py-1.5 border border-purple-200 hover:border-purple-400 text-[#8b00cc] font-extrabold text-xs bg-white rounded-full cursor-pointer hover:shadow-xs transition-all"
               >
@@ -1102,19 +1189,19 @@ function CustomerProductInfoContent() {
         {/* Customer Reviews Section */}
         <section id="reviews" className="bg-white rounded-[2.5rem] p-6 md:p-10 shadow-[0_8px_30px_rgb(0,0,0,0.03)] border border-gray-100 mt-2">
           <h3 className="text-2xl font-black text-gray-900 border-none m-0 mb-6 tracking-tight">Customer Reviews ({comments.length})</h3>
-          
+
           <div className="flex items-start gap-4 mb-8">
             <UserCircle2 size={46} className="text-[#4B0082] shrink-0" />
             <div className="flex-1 flex flex-col gap-3">
               {product.hasPurchased ? (
                 <>
-                  <textarea 
+                  <textarea
                     value={newComment}
                     onChange={e => setNewComment(e.target.value)}
-                    placeholder="Write your honest review about this product..." 
+                    placeholder="Write your honest review about this product..."
                     className="w-full min-h-[110px] border-2 border-gray-100 focus:border-purple-300 rounded-2xl p-4 text-black outline-none font-['Inter'] font-medium resize-vertical transition-colors bg-gray-50/30"
                   />
-                  <button 
+                  <button
                     onClick={handlePostComment}
                     className="self-end px-7 py-3 bg-[#4B0082] hover:bg-[#3a0066] text-white font-extrabold rounded-xl transition-all cursor-pointer border-none shadow-md hover:shadow-lg active:scale-95"
                   >
@@ -1194,16 +1281,16 @@ function CustomerProductInfoContent() {
 
       {/* Send Requirements Modal */}
       {isRequirementsModalOpen && (
-        <div 
+        <div
           className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200 overscroll-contain overflow-y-auto"
           onWheel={(e) => e.stopPropagation()}
         >
-          <div 
+          <div
             className={`bg-white rounded-3xl p-6 sm:p-8 ${reqSuccess ? 'max-w-lg' : 'max-w-4xl'} w-full shadow-2xl flex flex-col gap-6 animate-in zoom-in-95 duration-200 border border-purple-100 my-auto relative max-h-[92vh] overflow-y-auto`}
             onClick={(e) => e.stopPropagation()}
           >
             {/* Close Button */}
-            <button 
+            <button
               type="button"
               onClick={handleResetReqForm}
               className="absolute top-5 right-5 p-2 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer border-none bg-transparent"
@@ -1302,11 +1389,10 @@ function CustomerProductInfoContent() {
                                 key={idx}
                                 type="button"
                                 onClick={() => setReqSelectedIdType(isSelected ? '' : item.label)}
-                                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border flex items-center gap-1.5 ${
-                                  isSelected
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border flex items-center gap-1.5 ${isSelected
                                     ? `${activeInstallmentConfig.badgeBg} ${activeInstallmentConfig.badgeText} ${activeInstallmentConfig.badgeBorder} ring-2 ring-purple-300 shadow-2xs`
                                     : 'bg-white text-gray-700 border-gray-200 hover:border-gray-300 hover:bg-gray-100'
-                                }`}
+                                  }`}
                               >
                                 <span className={`text-[10px] ${isSelected ? 'font-black' : 'text-gray-400'}`}>
                                   {isSelected ? '✓' : '•'}
@@ -1335,19 +1421,19 @@ function CustomerProductInfoContent() {
                       </div>
 
                       {/* Hidden File Inputs */}
-                      <input 
-                        type="file" 
+                      <input
+                        type="file"
                         ref={frontFileInputRef}
                         accept="image/*"
                         onChange={handleFrontFileChange}
-                        className="hidden" 
+                        className="hidden"
                       />
-                      <input 
-                        type="file" 
+                      <input
+                        type="file"
                         ref={backFileInputRef}
                         accept="image/*"
                         onChange={handleBackFileChange}
-                        className="hidden" 
+                        className="hidden"
                       />
 
                       {/* 2 Upload Slots: Front & Back */}
@@ -1375,7 +1461,7 @@ function CustomerProductInfoContent() {
                             </p>
                           </div>
                         ) : (
-                          <div 
+                          <div
                             onClick={() => frontFileInputRef.current?.click()}
                             className={`border-2 border-dashed rounded-2xl p-4 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-all text-center group min-h-[140px] ${activeInstallmentConfig.dropzoneBorder} ${activeInstallmentConfig.dropzoneBg}`}
                           >
@@ -1412,7 +1498,7 @@ function CustomerProductInfoContent() {
                             </p>
                           </div>
                         ) : (
-                          <div 
+                          <div
                             onClick={() => backFileInputRef.current?.click()}
                             className={`border-2 border-dashed rounded-2xl p-4 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-all text-center group min-h-[140px] ${activeInstallmentConfig.dropzoneBorder} ${activeInstallmentConfig.dropzoneBg}`}
                           >
@@ -1447,7 +1533,7 @@ function CustomerProductInfoContent() {
                         </label>
                         <div className="relative">
                           <User size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-                          <input 
+                          <input
                             type="text"
                             required
                             value={reqName}
@@ -1471,7 +1557,7 @@ function CustomerProductInfoContent() {
                         </div>
                         <div className="relative">
                           <MapPin size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-                          <input 
+                          <input
                             type="text"
                             required
                             value={reqAddress}
@@ -1505,7 +1591,7 @@ function CustomerProductInfoContent() {
                           </div>
                           <div className="relative">
                             <Calendar size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-                            <input 
+                            <input
                               type="number"
                               required
                               min={activeInstallmentConfig.minAge}
@@ -1513,11 +1599,10 @@ function CustomerProductInfoContent() {
                               value={reqAge}
                               onChange={(e) => setReqAge(e.target.value)}
                               placeholder={`e.g. 25 (${activeInstallmentConfig.minAge}–${activeInstallmentConfig.maxAge})`}
-                              className={`w-full h-11 pl-10 pr-4 bg-gray-50/60 focus:bg-white border-2 rounded-xl text-sm font-semibold text-gray-900 outline-none transition-colors ${
-                                isAgeOutOfRange 
-                                  ? 'border-rose-400 focus:border-rose-500 bg-rose-50/30' 
+                              className={`w-full h-11 pl-10 pr-4 bg-gray-50/60 focus:bg-white border-2 rounded-xl text-sm font-semibold text-gray-900 outline-none transition-colors ${isAgeOutOfRange
+                                  ? 'border-rose-400 focus:border-rose-500 bg-rose-50/30'
                                   : 'border-gray-200 focus:border-[#8b00cc]'
-                              }`}
+                                }`}
                             />
                           </div>
                           {isAgeOutOfRange && (
@@ -1535,7 +1620,7 @@ function CustomerProductInfoContent() {
                           </label>
                           <div className="relative">
                             <Phone size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-                            <input 
+                            <input
                               type="tel"
                               required
                               value={reqPhone}
@@ -1556,7 +1641,7 @@ function CustomerProductInfoContent() {
                           </label>
                           <div className="relative">
                             <Briefcase size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-                            <select 
+                            <select
                               required
                               value={reqIncomeSource}
                               onChange={(e) => setReqIncomeSource(e.target.value)}
@@ -1580,7 +1665,7 @@ function CustomerProductInfoContent() {
                           </label>
                           <div className="relative">
                             <Hash size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-                            <input 
+                            <input
                               type="text"
                               value={reqReferenceNo}
                               onChange={(e) => setReqReferenceNo(e.target.value)}
@@ -1718,11 +1803,10 @@ function CustomerProductInfoContent() {
                     key={idx}
                     type="button"
                     onClick={() => setActiveImageIndex(idx)}
-                    className={`shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-lg overflow-hidden bg-white p-0.5 transition-all cursor-pointer ${
-                      isActive
+                    className={`shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-lg overflow-hidden bg-white p-0.5 transition-all cursor-pointer ${isActive
                         ? 'ring-2 ring-white scale-105 opacity-100 shadow-lg'
                         : 'opacity-50 hover:opacity-90'
-                    }`}
+                      }`}
                     title={`View image ${idx + 1}`}
                     aria-label={`View image ${idx + 1}`}
                   >

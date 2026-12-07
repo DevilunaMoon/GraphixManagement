@@ -4,10 +4,11 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   MapPin,
   Package, Search, RefreshCw, AlertTriangle, CheckCircle2, 
-  Wrench, Plus, ChevronLeft, ChevronRight, Filter, X, 
+  Wrench, Plus, Filter, X, 
   Layers, DollarSign, Smartphone, Sparkles, Box, ShieldCheck, Tag,
   Pencil, Trash2, MoreVertical
 } from 'lucide-react';
+import { AppPagination } from '../../components/ui/pagination';
 
 interface SparePartItem {
   id: string;
@@ -756,31 +757,11 @@ export default function TechnicianInventory() {
               Showing <span className="text-gray-900 font-bold">{(currentPage - 1) * itemsPerPage + 1}</span> to <span className="text-gray-900 font-bold">{Math.min(currentPage * itemsPerPage, totalCount)}</span> of <span className="text-gray-900 font-bold">{totalCount}</span> spare parts
             </span>
 
-            {totalPages > 1 && (
-              <div className="flex items-center gap-3 bg-white px-3.5 py-1.5 rounded-xl border border-purple-200 shadow-2xs">
-                <button
-                  onClick={() => handlePageChange(Math.max(currentPage - 1, 1))}
-                  disabled={currentPage === 1 || loading}
-                  className="w-8 h-8 rounded-lg bg-purple-50 border border-purple-100 text-purple-700 hover:bg-purple-100 disabled:opacity-40 disabled:cursor-not-allowed flex justify-center items-center cursor-pointer transition-all"
-                  title="Previous Page"
-                >
-                  <ChevronLeft size={16} />
-                </button>
-
-                <span className="font-semibold text-xs text-gray-600 px-1">
-                  Page <span className="text-purple-900 font-extrabold">{currentPage}</span> of <span className="text-purple-900 font-extrabold">{totalPages}</span>
-                </span>
-
-                <button
-                  onClick={() => handlePageChange(Math.min(currentPage + 1, totalPages))}
-                  disabled={currentPage === totalPages || loading}
-                  className="w-8 h-8 rounded-lg bg-purple-50 border border-purple-100 text-purple-700 hover:bg-purple-100 disabled:opacity-40 disabled:cursor-not-allowed flex justify-center items-center cursor-pointer transition-all"
-                  title="Next Page"
-                >
-                  <ChevronRight size={16} />
-                </button>
-              </div>
-            )}
+            <AppPagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={handlePageChange}
+            />
           </div>
         )}
       </div>

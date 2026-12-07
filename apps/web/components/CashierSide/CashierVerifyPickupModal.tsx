@@ -2,10 +2,10 @@
 
 import React, { useState, useEffect } from 'react';
 import { X, Search, CheckCircle2, Clock, AlertCircle, Phone, User, Package, ShieldCheck, Loader2, ChevronLeft, ChevronRight, Smartphone, Eye, ZoomIn, XCircle, FileText, Check, Calendar, Building2, CalendarDays } from 'lucide-react';
-import CashierImeiPromptModal from './CashierImeiPromptModal';
 import DatePicker from '../ui/DatePicker';
 import { isIPhoneProduct } from '../../lib/imei';
 import { useBranch } from '../../context/BranchContext';
+import { AppPagination } from '../ui/pagination';
 
 interface PickupReservation {
   id: string;
@@ -116,16 +116,7 @@ export default function CashierVerifyPickupModal({
   const [selectedVariations, setSelectedVariations] = useState<string | null>(null);
   const [isEditingVariant, setIsEditingVariant] = useState(false);
   const [newColorInput, setNewColorInput] = useState('');
-  const [imeiModalTarget, setImeiModalTarget] = useState<{
-    purchaseId: string;
-    deviceName: string;
-    referenceId?: string;
-    customerName?: string | null;
-    branch?: string | null;
-    variations?: string | null;
-    quantity?: number;
-    initialImei?: string | null;
-  } | null>(null);
+  const [completingPickup, setCompletingPickup] = useState(false);
 
   const fetchOrders = async (query = searchQuery, date = selectedDate) => {
     setLoading(true);
@@ -277,24 +268,54 @@ export default function CashierVerifyPickupModal({
     }
   };
 
-  const handleImeiSaved = (newImei: string) => {
-    if (imeiModalTarget) {
-      setReservations(prev => prev.map(r => r.id === imeiModalTarget.purchaseId ? { 
-        ...r, 
-        imei: newImei, 
-        status: 'Completed',
-        variations: selectedVariations || r.variations 
-      } : r));
-      setSelectedOrder(prev => (prev && prev.id === imeiModalTarget.purchaseId) ? { 
-        ...prev, 
-        imei: newImei, 
-        status: 'Completed',
-        variations: selectedVariations || prev.variations 
-      } : prev);
-      setSuccessMessage(`Device successfully handed over to customer! Recorded IMEI (${newImei}) is permanently linked.`);
+  const handleCompletePickup = async () => {
+    if (!selectedOrder || completingPickup) return;
+    setCompletingPickup(true);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    try {
+      const res = await fetch('/api/purchases/verify-pickup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          purchaseId: selectedOrder.id,
+          referenceId: selectedOrder.referenceId,
+          action: 'COMPLETE_PICKUP',
+          variations: selectedVariations || selectedOrder.variations
+        })
+      });
+
+      const data = await res.json();
+      if (res.ok && data.success) {
+        const assignedImei = data.purchase?.imei || selectedOrder.imei || null;
+        setReservations(prev => prev.map(r => r.id === selectedOrder.id ? {
+          ...r,
+          imei: assignedImei,
+          status: 'Completed',
+          variations: selectedVariations || r.variations
+        } : r));
+        setSelectedOrder(prev => (prev && prev.id === selectedOrder.id) ? {
+          ...prev,
+          imei: assignedImei,
+          status: 'Completed',
+          variations: selectedVariations || prev.variations
+        } : prev);
+        setSuccessMessage(
+          assignedImei && assignedImei !== 'Pending Pickup'
+            ? `Device handed over to customer! Registered IMEI (${assignedImei}) is linked to this order.`
+            : `Device pickup confirmed and handed over to customer!`
+        );
+        if (onSuccess) onSuccess();
+      } else {
+        setErrorMessage(data.error || 'Failed to complete pickup handover.');
+      }
+    } catch (err: any) {
+      console.error('Failed to complete pickup:', err);
+      setErrorMessage('Network error while completing pickup.');
+    } finally {
+      setCompletingPickup(false);
     }
-    setImeiModalTarget(null);
-    if (onSuccess) onSuccess();
   };
 
   // Date presets for quick filter
@@ -655,10 +676,17 @@ export default function CashierVerifyPickupModal({
                   </div>
 
                   <button
-                    onClick={() => { setSelectedOrder(null); setShowRejectDialog(false); }}
-                    className="text-xs text-purple-700 hover:text-purple-900 bg-purple-50 hover:bg-purple-100 border border-purple-200 px-2.5 py-1 rounded-lg cursor-pointer font-bold transition-all ml-auto shrink-0"
+                    type="button"
+                    onClick={() => {
+                      setSelectedOrder(null);
+                      setShowRejectDialog(false);
+                      setErrorMessage(null);
+                      setSuccessMessage(null);
+                    }}
+                    className="inline-flex items-center gap-1 text-xs text-purple-700 hover:text-purple-900 bg-purple-50 hover:bg-purple-100 border border-purple-200 px-2.5 py-1 rounded-lg cursor-pointer font-bold transition-all ml-auto shrink-0"
                   >
-                    Change Order
+                    <ChevronLeft size={14} />
+                    <span>Back</span>
                   </button>
                 </div>
 
@@ -953,20 +981,18 @@ export default function CashierVerifyPickupModal({
 
                   <button
                     type="button"
-                    onClick={() => setImeiModalTarget({
-                      purchaseId: selectedOrder.id,
-                      deviceName: selectedOrder.device.name,
-                      referenceId: selectedOrder.referenceId,
-                      customerName: selectedOrder.user.name,
-                      branch: selectedOrder.branch,
-                      variations: selectedVariations || selectedOrder.variations,
-                      quantity: selectedOrder.quantity,
-                      initialImei: selectedOrder.imei
-                    })}
-                    className="w-full py-3.5 sm:py-4 bg-gradient-to-r from-[#BF00FF] to-[#4B0082] hover:opacity-95 text-white font-black text-xs sm:text-sm rounded-xl transition-all shadow-lg flex items-center justify-center gap-2 border-none cursor-pointer"
+                    disabled={completingPickup}
+                    onClick={handleCompletePickup}
+                    className="w-full py-3.5 sm:py-4 bg-gradient-to-r from-[#BF00FF] to-[#4B0082] hover:opacity-95 text-white font-black text-xs sm:text-sm rounded-xl transition-all shadow-lg flex items-center justify-center gap-2 border-none cursor-pointer disabled:opacity-60"
                   >
-                    <Smartphone size={16} className="shrink-0" />
-                    <span className="text-center">Hand Over Device & Record IMEI</span>
+                    {completingPickup ? (
+                      <Loader2 size={16} className="animate-spin shrink-0" />
+                    ) : (
+                      <CheckCircle2 size={16} className="shrink-0" />
+                    )}
+                    <span className="text-center">
+                      {completingPickup ? 'Completing Pickup...' : 'Confirm Pickup & Hand Over Device'}
+                    </span>
                   </button>
                 </div>
               ) : (
@@ -1168,44 +1194,11 @@ export default function CashierVerifyPickupModal({
                         Showing <strong className="text-gray-900">{startIndex + 1}</strong> to <strong className="text-gray-900">{Math.min(endIndex, filteredReservations.length)}</strong> of <strong className="text-gray-900">{filteredReservations.length}</strong> reservations
                       </span>
 
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                          disabled={safeCurrentPage === 1}
-                          className="px-2.5 sm:px-3 py-1.5 rounded-xl border border-purple-200 bg-white text-xs font-bold text-purple-700 hover:bg-purple-50 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer shadow-2xs flex items-center gap-1"
-                        >
-                          <ChevronLeft size={14} />
-                          <span className="hidden xs:inline">Previous</span>
-                        </button>
-
-                        <div className="flex items-center gap-1">
-                          {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
-                            <button
-                              key={pageNum}
-                              type="button"
-                              onClick={() => setCurrentPage(pageNum)}
-                              className={`w-7 h-7 rounded-lg text-xs font-bold transition-all border-none cursor-pointer flex items-center justify-center ${
-                                safeCurrentPage === pageNum
-                                  ? 'bg-[#bd00ff] text-white shadow-sm'
-                                  : 'bg-gray-100 text-gray-700 hover:bg-purple-100 hover:text-purple-900'
-                              }`}
-                            >
-                              {pageNum}
-                            </button>
-                          ))}
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                          disabled={safeCurrentPage === totalPages}
-                          className="px-2.5 sm:px-3 py-1.5 rounded-xl border border-purple-200 bg-white text-xs font-bold text-purple-700 hover:bg-purple-50 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer shadow-2xs flex items-center gap-1"
-                        >
-                          <span className="hidden xs:inline">Next</span>
-                          <ChevronRight size={14} />
-                        </button>
-                      </div>
+                      <AppPagination
+                        currentPage={safeCurrentPage}
+                        totalPages={totalPages}
+                        onPageChange={(p) => setCurrentPage(p)}
+                      />
                     </div>
                   )}
                 </>
@@ -1216,10 +1209,26 @@ export default function CashierVerifyPickupModal({
         </div>
 
         {/* Footer */}
-        <div className="p-2.5 sm:p-3 bg-gray-50 border-t border-gray-100 flex justify-end shrink-0">
+        <div className={`p-2.5 sm:p-3 bg-gray-50 border-t border-gray-100 flex items-center gap-2 shrink-0 ${selectedOrder ? 'justify-between' : 'justify-end'}`}>
+          {selectedOrder && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedOrder(null);
+                setShowRejectDialog(false);
+                setErrorMessage(null);
+                setSuccessMessage(null);
+              }}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 font-bold text-xs rounded-xl cursor-pointer transition-all"
+            >
+              <ChevronLeft size={15} />
+              <span>Back to Orders</span>
+            </button>
+          )}
           <button
+            type="button"
             onClick={onClose}
-            className="w-full sm:w-auto px-5 py-2.5 sm:py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold text-xs rounded-xl border-none cursor-pointer transition-all text-center"
+            className={`${selectedOrder ? 'px-5' : 'w-full sm:w-auto px-5'} py-2.5 sm:py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold text-xs rounded-xl border-none cursor-pointer transition-all text-center`}
           >
             Close
           </button>
@@ -1278,23 +1287,6 @@ export default function CashierVerifyPickupModal({
             </div>
           </div>
         </div>
-      )}
-
-      {/* iPhone IMEI Prompt Modal */}
-      {imeiModalTarget && (
-        <CashierImeiPromptModal
-          isOpen={Boolean(imeiModalTarget)}
-          onClose={() => setImeiModalTarget(null)}
-          purchaseId={imeiModalTarget.purchaseId}
-          deviceName={imeiModalTarget.deviceName}
-          referenceId={imeiModalTarget.referenceId}
-          customerName={imeiModalTarget.customerName}
-          branch={imeiModalTarget.branch}
-          variations={imeiModalTarget.variations}
-          quantity={imeiModalTarget.quantity}
-          initialImei={imeiModalTarget.initialImei}
-          onSaved={handleImeiSaved}
-        />
       )}
 
       {/* Rejection Form Dialog Modal */}

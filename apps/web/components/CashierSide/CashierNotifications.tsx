@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Bell, Check, Clock, ShoppingCart, X, AlertTriangle, AlertCircle, Package, ArrowRight, CheckCheck, RotateCcw, RefreshCw, CheckCircle2, Wrench, FileText, CreditCard } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { AppPagination } from '../ui/pagination';
 
 interface Notification {
   id: string;
@@ -499,33 +500,12 @@ export default function CashierNotifications() {
 
       {/* Pagination Controls */}
       {totalPages > 1 && (
-        <div className="flex justify-center items-center gap-2 mt-4 bg-white/95 backdrop-blur-md p-4 rounded-2xl border border-purple-500/15 shadow-[0_8px_32px_rgba(0,0,0,0.05)]">
-          <button
-            onClick={() => setPage(prev => Math.max(prev - 1, 1))}
-            disabled={page === 1}
-            className="px-4 py-2 bg-purple-50 text-purple-700 hover:bg-purple-100 disabled:opacity-50 disabled:cursor-not-allowed font-bold text-sm rounded-xl border border-purple-100 transition-all cursor-pointer select-none"
-          >
-            Previous
-          </button>
-          
-          <div className="flex items-center gap-1.5 px-3">
-            <span className="text-sm font-semibold text-gray-500">Page</span>
-            <span className="px-3 py-1 bg-purple-100 text-purple-700 font-extrabold text-sm rounded-lg shadow-sm">
-              {page}
-            </span>
-            <span className="text-sm font-semibold text-gray-500">of</span>
-            <span className="text-sm font-bold text-gray-700">
-              {totalPages}
-            </span>
-          </div>
-
-          <button
-            onClick={() => setPage(prev => Math.min(prev + 1, totalPages))}
-            disabled={page === totalPages}
-            className="px-4 py-2 bg-purple-50 text-purple-700 hover:bg-purple-100 disabled:opacity-50 disabled:cursor-not-allowed font-bold text-sm rounded-xl border border-purple-100 transition-all cursor-pointer select-none"
-          >
-            Next
-          </button>
+        <div className="flex justify-center items-center mt-4 bg-white/95 backdrop-blur-md p-4 rounded-2xl border border-purple-500/15 shadow-[0_8px_32px_rgba(0,0,0,0.05)]">
+          <AppPagination
+            currentPage={page}
+            totalPages={totalPages}
+            onPageChange={(p) => setPage(p)}
+          />
         </div>
       )}
     </div>

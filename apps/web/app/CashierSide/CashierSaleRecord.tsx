@@ -11,6 +11,7 @@ import StandardDigitalReceipt, { StandardReceiptData } from '../../components/Co
 import CustomerDetailsModal from '../../components/Common/CustomerDetailsModal';
 import { formatDisplayInvoiceId } from '../../lib/invoice';
 import { isIPhoneProduct } from '../../lib/imei';
+import { AppPagination } from '../../components/ui/pagination';
 
 interface Transaction {
   id: string;
@@ -681,22 +682,11 @@ export default function CashierSaleRecord({ type = "full" }: { type?: "full" | "
           <span className="text-xs sm:text-sm font-semibold text-gray-500">
             Showing {(currentPage - 1) * itemsPerPage + 1} to {Math.min(currentPage * itemsPerPage, totalItems)} of {totalItems}
           </span>
-          <div className="flex gap-2">
-            <button 
-              onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-              disabled={currentPage === 1}
-              className="p-1.5 sm:p-2 rounded-xl bg-gray-50 text-gray-600 hover:bg-purple-100 hover:text-purple-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              <ChevronLeft size={18} />
-            </button>
-            <button 
-              onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-              disabled={currentPage === totalPages}
-              className="p-1.5 sm:p-2 rounded-xl bg-gray-50 text-gray-600 hover:bg-purple-100 hover:text-purple-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              <ChevronRight size={18} />
-            </button>
-          </div>
+          <AppPagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={(p) => setCurrentPage(p)}
+          />
         </div>
       )}
 

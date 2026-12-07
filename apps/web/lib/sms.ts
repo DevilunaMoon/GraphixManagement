@@ -18,14 +18,80 @@ import {
   SemaphoreAccountStatus
 } from './sms-utils';
 
+const SMS_ENABLED_SETTING_KEY = 'sms_api_enabled';
+let isSystemSettingTableInitialized = false;
+
+/**
+ * Ensures the SystemSetting table exists in the target PostgreSQL database
+ * so global feature toggles work seamlessly on Contabo VPS deployments.
+ */
+export async function ensureSystemSettingTableExists(): Promise<void> {
+  if (isSystemSettingTableInitialized) return;
+  try {
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS "SystemSetting" (
+        "key" TEXT NOT NULL,
+        "value" TEXT NOT NULL,
+        "updatedBy" TEXT,
+        "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+        CONSTRAINT "SystemSetting_pkey" PRIMARY KEY ("key")
+      );
+    `);
+    isSystemSettingTableInitialized = true;
+  } catch (err) {
+    console.warn('[SMS] SystemSetting auto-migration check notice:', err);
+  }
+}
+
+/**
+ * Reads the global SMS API ON/OFF toggle from SystemSetting.
+ * Defaults to true when not yet configured.
+ */
+export async function isSmsApiEnabled(): Promise<boolean> {
+  try {
+    await ensureSystemSettingTableExists();
+    const rows = await prisma.$queryRawUnsafe<Array<{ value: string }>>(
+      `SELECT "value" FROM "SystemSetting" WHERE "key" = $1 LIMIT 1`,
+      SMS_ENABLED_SETTING_KEY
+    );
+    const firstRow = rows?.[0];
+    if (!firstRow) return true;
+    return firstRow.value !== 'false';
+  } catch (err) {
+    console.warn('[SMS] Failed to read sms_api_enabled setting, defaulting to enabled:', err);
+    return true;
+  }
+}
+
+/**
+ * Persists the global SMS API ON/OFF toggle in SystemSetting.
+ */
+export async function setSmsApiEnabled(enabled: boolean, updatedBy?: string | null): Promise<boolean> {
+  await ensureSystemSettingTableExists();
+  const strValue = enabled ? 'true' : 'false';
+  await prisma.$executeRawUnsafe(
+    `INSERT INTO "SystemSetting" ("key", "value", "updatedBy", "updatedAt")
+     VALUES ($1, $2, $3, CURRENT_TIMESTAMP)
+     ON CONFLICT ("key")
+     DO UPDATE SET "value" = EXCLUDED."value", "updatedBy" = EXCLUDED."updatedBy", "updatedAt" = CURRENT_TIMESTAMP`,
+    SMS_ENABLED_SETTING_KEY,
+    strValue,
+    updatedBy || null
+  );
+  return enabled;
+}
+
 export async function getSemaphoreStatus(): Promise<SemaphoreAccountStatus> {
   const apiKey = process.env.SEMAPHORE_API_KEY?.trim();
   const customSenderName = process.env.SEMAPHORE_SENDER_NAME?.trim() || 'GRAPHIX';
   const ditoApproved = process.env.SEMAPHORE_DITO_APPROVED === 'true';
+  const enabled = await isSmsApiEnabled();
 
   if (!apiKey) {
     return {
       configured: false,
+      enabled,
       customSenderName,
       ditoApproved,
       error: 'SEMAPHORE_API_KEY is not defined in environment variables.'
@@ -43,6 +109,7 @@ export async function getSemaphoreStatus(): Promise<SemaphoreAccountStatus> {
       const errText = await res.text();
       return {
         configured: true,
+        enabled,
         customSenderName,
         ditoApproved,
         error: `Semaphore API error (${res.status}): ${errText}`
@@ -52,6 +119,7 @@ export async function getSemaphoreStatus(): Promise<SemaphoreAccountStatus> {
     const data = await res.json();
     return {
       configured: true,
+      enabled,
       accountId: data.account_id,
       accountName: data.account_name,
       status: data.status,
@@ -62,6 +130,7 @@ export async function getSemaphoreStatus(): Promise<SemaphoreAccountStatus> {
   } catch (err: any) {
     return {
       configured: true,
+      enabled,
       customSenderName,
       ditoApproved,
       error: err?.message || 'Failed to connect to Semaphore API'
@@ -85,6 +154,17 @@ export async function sendSms(to: string, message: string): Promise<SendSmsResul
 
   const normalizedPhone = normalizePhilippineNumber(to);
   const network = detectTelcoNetwork(normalizedPhone);
+
+  const smsEnabled = await isSmsApiEnabled();
+  if (!smsEnabled) {
+    console.info('[SMS] SMS API is currently turned off by Super Admin. Skipping dispatch to:', normalizedPhone);
+    return {
+      success: false,
+      network,
+      senderNameUsed: null,
+      error: 'SMS API is currently turned off by Super Admin.'
+    };
+  }
 
   if (!apiKey) {
     console.warn('[SMS] SEMAPHORE_API_KEY is missing. Cannot send SMS to:', normalizedPhone);
@@ -309,6 +389,16 @@ export async function ensureSmsHistoryTableExists(): Promise<void> {
 
 export async function triggerRepairStatusSms(params: RepairStatusSmsTriggerParams): Promise<RepairStatusSmsResult> {
   const { repairId, previousProgress, newProgress, technicianName, explicitCustomerPhone } = params;
+
+  const smsEnabled = await isSmsApiEnabled();
+  if (!smsEnabled) {
+    return {
+      sent: false,
+      skipped: true,
+      reason: 'SMS API is currently turned off by Super Admin.'
+    };
+  }
+
   await ensureSmsHistoryTableExists();
 
   // 1. Strict status change check: do not send if status did not change
@@ -369,12 +459,12 @@ export async function triggerRepairStatusSms(params: RepairStatusSmsTriggerParam
 
   // 4. Resolve tracking reference and dynamic template parameters
   const trackingNumber = await resolveRepairTrackingNumber(repair.id, repair.branch);
-  
+
   let parsedHistory: any = null;
   if (repair.repairHistory && typeof repair.repairHistory === 'string' && repair.repairHistory.trim().startsWith('{')) {
     try {
       parsedHistory = JSON.parse(repair.repairHistory);
-    } catch {}
+    } catch { }
   }
 
   const customerName = repair.ownerName?.trim() || repair.user?.name?.trim() || parsedHistory?.customerName?.trim() || 'Valued Customer';
@@ -418,7 +508,7 @@ export async function triggerRepairStatusSms(params: RepairStatusSmsTriggerParam
 
   // 7. Check if phone is missing or invalid
   if (!normalizedPhone || normalizedPhone.length !== 11) {
-    const errorMsg = !rawPhone 
+    const errorMsg = !rawPhone
       ? 'Customer mobile number is missing from repair record.'
       : `Invalid mobile number: "${rawPhone}". Must be 11 digits (e.g. 09XXXXXXXXX).`;
 

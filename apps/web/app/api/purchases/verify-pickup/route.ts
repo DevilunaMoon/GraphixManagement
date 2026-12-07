@@ -116,27 +116,38 @@ export async function POST(req: Request) {
       const isIPhone = isIPhoneProduct(purchase.device);
       const qty = Math.max(1, purchase.quantity || 1);
 
-      // Collect IMEIs to record
+      // Collect IMEIs to record (explicitly passed, already allocated on purchase, or auto-assigned from branch inventory)
       let imeisToProcess: string[] = [];
       if (Array.isArray(imeis) && imeis.length > 0) {
-        imeisToProcess = imeis.map(i => String(i).trim());
+        imeisToProcess = imeis.map(i => String(i).trim()).filter(Boolean);
       } else if (imei) {
         imeisToProcess = String(imei).split(',').map(s => s.trim()).filter(Boolean);
+      } else if (purchase.imei && purchase.imei.toLowerCase() !== 'pending pickup') {
+        imeisToProcess = purchase.imei.split(',').map(s => s.trim()).filter(Boolean);
       }
 
-      // If iPhone/IMEI-tracked device, validate IMEI presence and format
-      if (isIPhone || imeisToProcess.length > 0) {
-        if (imeisToProcess.length === 0) {
-          return NextResponse.json({ 
-            error: 'IMEI is required before completing physical device handover.' 
-          }, { status: 400 });
+      // Auto-assign registered available DeviceUnit IMEIs from branch inventory if needed (1-click handover)
+      if (imeisToProcess.length < qty && purchase.deviceId) {
+        const needed = qty - imeisToProcess.length;
+        const availableUnits = await prisma.deviceUnit.findMany({
+          where: {
+            deviceId: purchase.deviceId,
+            branch: { equals: purchase.branch || 'Tagoloan', mode: 'insensitive' },
+            status: 'Available',
+            ...(imeisToProcess.length > 0 ? { imei: { notIn: imeisToProcess } } : {})
+          },
+          orderBy: { createdAt: 'asc' },
+          take: needed
+        });
+        for (const unit of availableUnits) {
+          if (unit.imei) {
+            imeisToProcess.push(unit.imei.trim());
+          }
         }
+      }
 
-        if (imeisToProcess.length < qty) {
-          return NextResponse.json({ 
-            error: `Please record all ${qty} IMEI number(s) for this order (currently provided ${imeisToProcess.length}).` 
-          }, { status: 400 });
-        }
+      // If IMEIs were provided or auto-assigned from inventory, validate and link them
+      if (imeisToProcess.length > 0) {
 
         // Validate each IMEI
         const cleanImeis: string[] = [];

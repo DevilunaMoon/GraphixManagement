@@ -16,7 +16,9 @@ import imageCompression from 'browser-image-compression';
 import CountdownTimer from '../../components/Common/CountdownTimer';
 import { generateProductInventoryPDF } from '../../lib/inventory-pdf';
 import { generateUniqueDeviceId } from '../../lib/unique-id';
+import { isAccessoryProduct, validateRequiredPhoneUnits } from '../../lib/imei';
 import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdown';
+import { AppPagination } from '../../components/ui/pagination';
 
 const DEVICE_TYPE_OPTIONS: DropdownOption[] = [
   { value: 'all', label: 'All Types', icon: Box },
@@ -197,6 +199,10 @@ export default function CashierDevices() {
   const [newDeviceAsLowAs, setNewDeviceAsLowAs] = useState('');
   const [newDeviceWarranty, setNewDeviceWarranty] = useState('');
   const [newDeviceDownpayment, setNewDeviceDownpayment] = useState('');
+  const [addUnitValidationError, setAddUnitValidationError] = useState<string | null>(null);
+  const [addInvalidUnitFields, setAddInvalidUnitFields] = useState<string[]>([]);
+  const [editUnitValidationError, setEditUnitValidationError] = useState<string | null>(null);
+  const [editInvalidUnitFields, setEditInvalidUnitFields] = useState<string[]>([]);
   const [newDeviceIsPreOwned, setNewDeviceIsPreOwned] = useState(false);
   const [newDeviceImages, setNewDeviceImages] = useState<File[]>([]);
   const [newDeviceImagePreviews, setNewDeviceImagePreviews] = useState<string[]>([]);
@@ -1138,6 +1144,24 @@ export default function CashierDevices() {
       return;
     }
 
+    // Strict IMEI & Color validation for non-accessory phones/devices
+    const selectedAddCatName = categories.find((c: any) => c.id === newDeviceCategory)?.name || newDeviceCategory;
+    if (!isAccessoryProduct(selectedAddCatName, newDeviceType, newDeviceName) && addVariants.length > 0) {
+      const validation = validateRequiredPhoneUnits(addVariants, (v) =>
+        (parseInt(v.tagoloanStock || '0', 10) || 0) +
+        (parseInt(v.villanuevaStock || '0', 10) || 0) +
+        (parseInt(v.jasaanStock || '0', 10) || 0)
+      );
+      if (!validation.valid) {
+        setAddUnitValidationError(validation.error || 'Please fill in all required IMEI and Color fields.');
+        setAddInvalidUnitFields(validation.invalidFields);
+        alert(validation.error || 'Please fill in all required IMEI and Color fields.');
+        return;
+      }
+    }
+    setAddUnitValidationError(null);
+    setAddInvalidUnitFields([]);
+
     setIsAdding(true);
     const formData = new FormData();
     formData.append('deviceName', newDeviceName);
@@ -1356,6 +1380,20 @@ export default function CashierDevices() {
       alert("Please keep or upload at least 1 image for the product (1 to 5 images required).");
       return;
     }
+
+    // Strict IMEI & Color validation for non-accessory phones/devices
+    const selectedEditCatName = categories.find((c: any) => c.id === editDeviceCategory)?.name || editDeviceCategory;
+    if (!isAccessoryProduct(selectedEditCatName, editDeviceType, editDeviceName) && editVariants.length > 0) {
+      const validation = validateRequiredPhoneUnits(editVariants, (v) => getVariantStockCount(v));
+      if (!validation.valid) {
+        setEditUnitValidationError(validation.error || 'Please fill in all required IMEI and Color fields.');
+        setEditInvalidUnitFields(validation.invalidFields);
+        alert(validation.error || 'Please fill in all required IMEI and Color fields.');
+        return;
+      }
+    }
+    setEditUnitValidationError(null);
+    setEditInvalidUnitFields([]);
 
     setIsEditing(true);
     const formData = new FormData();
@@ -2599,23 +2637,11 @@ export default function CashierDevices() {
           <span className="text-xs font-semibold text-gray-500">
             Page {currentPage} of {totalPages}
           </span>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-              disabled={currentPage === 1}
-              className="p-1.5 sm:p-2 border border-gray-300 rounded-lg hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
-            >
-              <ChevronLeft size={16} />
-            </button>
-            <span className="text-xs font-bold text-gray-700 px-1.5 sm:px-2">{currentPage} / {totalPages}</span>
-            <button
-              onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-              disabled={currentPage === totalPages}
-              className="p-1.5 sm:p-2 border border-gray-300 rounded-lg hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
-            >
-              <ChevronRight size={16} />
-            </button>
-          </div>
+          <AppPagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={(p) => setCurrentPage(p)}
+          />
         </div>
       </div>
 
@@ -3311,49 +3337,11 @@ export default function CashierDevices() {
                 <span className="text-xs font-semibold text-gray-500">
                   Showing {movements.length === 0 ? 0 : (historyPage - 1) * HISTORY_ITEMS_PER_PAGE + 1} to {Math.min(historyPage * HISTORY_ITEMS_PER_PAGE, historyTotalCount)} of {historyTotalCount} movements
                 </span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    onClick={() => setHistoryPage(p => Math.max(1, p - 1))}
-                    disabled={historyPage === 1}
-                    className="px-3 py-1.5 rounded-lg bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed font-bold text-xs cursor-pointer shadow-sm"
-                  >
-                    Previous
-                  </button>
-                  
-                  {(() => {
-                    const range = [];
-                    const maxVisible = 5;
-                    let start = Math.max(1, historyPage - 2);
-                    let end = Math.min(historyTotalPages, start + maxVisible - 1);
-                    if (end - start < maxVisible - 1) {
-                      start = Math.max(1, end - maxVisible + 1);
-                    }
-                    for (let i = start; i <= end; i++) {
-                      range.push(i);
-                    }
-                    return range.map(pageNum => (
-                      <button
-                        key={pageNum}
-                        onClick={() => setHistoryPage(pageNum)}
-                        className={`w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs transition-all border shadow-sm cursor-pointer ${
-                          historyPage === pageNum
-                            ? 'bg-gradient-to-r from-purple-700 to-indigo-700 text-white border-transparent'
-                            : 'bg-white border-gray-200 text-gray-700 hover:border-purple-500 hover:text-purple-700'
-                        }`}
-                      >
-                        {pageNum}
-                      </button>
-                    ));
-                  })()}
-
-                  <button
-                    onClick={() => setHistoryPage(p => Math.min(historyTotalPages, p + 1))}
-                    disabled={historyPage === historyTotalPages}
-                    className="px-3 py-1.5 rounded-lg bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed font-bold text-xs cursor-pointer shadow-sm"
-                  >
-                    Next
-                  </button>
-                </div>
+                <AppPagination
+                  currentPage={historyPage}
+                  totalPages={historyTotalPages}
+                  onPageChange={(p) => setHistoryPage(p)}
+                />
               </div>
             )}
           </div>
@@ -3381,9 +3369,11 @@ export default function CashierDevices() {
               <div className="flex-1 min-w-[200px]">
                 <input
                   type="text"
-                  placeholder="Enter 15-Digit IMEI Number..."
+                  inputMode="numeric"
+                  maxLength={16}
+                  placeholder="Enter 14-16 Digit IMEI Number..."
                   value={newImeiInput}
-                  onChange={(e) => setNewImeiInput(e.target.value)}
+                  onChange={(e) => setNewImeiInput(e.target.value.replace(/\D/g, '').slice(0, 16))}
                   className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-mono font-bold outline-none focus:ring-2 focus:ring-purple-500 bg-white"
                   required
                 />
@@ -3788,24 +3778,42 @@ export default function CashierDevices() {
                                                 placeholder={defaultId}
                                               />
                                             </div>
-                                            <div className="col-span-4 flex flex-col border-l border-gray-100 pl-2">
-                                              <span className="text-[9px] font-bold text-gray-400 uppercase">IMEI</span>
+                                            <div className={`col-span-4 flex flex-col border-l pl-2 rounded-lg transition-colors ${
+                                              addInvalidUnitFields.includes(`imei-${idx}-${uIdx}`)
+                                                ? 'border-rose-400 bg-rose-50/90 ring-1 ring-rose-400 px-2 py-0.5'
+                                                : 'border-gray-100'
+                                            }`}>
+                                              <span className={`text-[9px] font-bold uppercase ${
+                                                addInvalidUnitFields.includes(`imei-${idx}-${uIdx}`) ? 'text-rose-600' : 'text-gray-400'
+                                              }`}>IMEI <span className="text-rose-500">*</span></span>
                                               <input
                                                 type="text"
+                                                inputMode="numeric"
+                                                maxLength={16}
                                                 value={detail.imei || ''}
                                                 onChange={(e) => {
+                                                  const cleanImei = e.target.value.replace(/\D/g, '').slice(0, 16);
                                                   const updated = [...addVariants];
                                                   const details = [...(updated[idx]!.unitDetails || [])];
-                                                  details[uIdx] = { ...(details[uIdx] || {}), imei: e.target.value };
+                                                  details[uIdx] = { ...(details[uIdx] || {}), imei: cleanImei };
                                                   updated[idx]!.unitDetails = details;
                                                   setAddVariants(updated);
+                                                  if (addInvalidUnitFields.includes(`imei-${idx}-${uIdx}`)) {
+                                                    setAddInvalidUnitFields(prev => prev.filter(k => k !== `imei-${idx}-${uIdx}`));
+                                                  }
                                                 }}
                                                 className="text-xs font-mono font-semibold text-gray-900 outline-none bg-transparent placeholder-gray-400"
-                                                placeholder="Enter 14-16 digit IMEI"
+                                                placeholder="Required: 14-16 digit IMEI"
                                               />
                                             </div>
-                                            <div className="col-span-3 flex flex-col border-l border-gray-100 pl-2">
-                                              <span className="text-[9px] font-bold text-gray-400 uppercase">Color</span>
+                                            <div className={`col-span-3 flex flex-col border-l pl-2 rounded-lg transition-colors ${
+                                              addInvalidUnitFields.includes(`color-${idx}-${uIdx}`)
+                                                ? 'border-rose-400 bg-rose-50/90 ring-1 ring-rose-400 px-2 py-0.5'
+                                                : 'border-gray-100'
+                                            }`}>
+                                              <span className={`text-[9px] font-bold uppercase ${
+                                                addInvalidUnitFields.includes(`color-${idx}-${uIdx}`) ? 'text-rose-600' : 'text-gray-400'
+                                              }`}>Color <span className="text-rose-500">*</span></span>
                                               <input
                                                 type="text"
                                                 value={detail.color ?? v.color ?? ''}
@@ -3815,9 +3823,12 @@ export default function CashierDevices() {
                                                   details[uIdx] = { ...(details[uIdx] || {}), color: e.target.value };
                                                   updated[idx]!.unitDetails = details;
                                                   setAddVariants(updated);
+                                                  if (addInvalidUnitFields.includes(`color-${idx}-${uIdx}`)) {
+                                                    setAddInvalidUnitFields(prev => prev.filter(k => k !== `color-${idx}-${uIdx}`));
+                                                  }
                                                 }}
                                                 className="text-xs font-medium text-gray-900 outline-none bg-transparent placeholder-gray-400"
-                                                placeholder={v.color || 'e.g. Black'}
+                                                placeholder={v.color || 'Required: e.g. Black'}
                                               />
                                             </div>
                                           </div>
@@ -4168,24 +4179,42 @@ export default function CashierDevices() {
                                                   placeholder={defaultId}
                                                 />
                                               </div>
-                                              <div className="col-span-4 flex flex-col border-l border-gray-100 pl-2">
-                                                <span className="text-[9px] font-bold text-gray-400 uppercase">IMEI</span>
+                                              <div className={`col-span-4 flex flex-col border-l pl-2 rounded-lg transition-colors ${
+                                                editInvalidUnitFields.includes(`imei-${idx}-${uIdx}`)
+                                                  ? 'border-rose-400 bg-rose-50/90 ring-1 ring-rose-400 px-2 py-0.5'
+                                                  : 'border-gray-100'
+                                              }`}>
+                                                <span className={`text-[9px] font-bold uppercase ${
+                                                  editInvalidUnitFields.includes(`imei-${idx}-${uIdx}`) ? 'text-rose-600' : 'text-gray-400'
+                                                }`}>IMEI <span className="text-rose-500">*</span></span>
                                                 <input
                                                   type="text"
+                                                  inputMode="numeric"
+                                                  maxLength={16}
                                                   value={detail.imei || ''}
                                                   onChange={(e) => {
+                                                    const cleanImei = e.target.value.replace(/\D/g, '').slice(0, 16);
                                                     const updated = [...editVariants];
                                                     const details = [...(updated[idx]!.unitDetails || [])];
-                                                    details[uIdx] = { ...(details[uIdx] || {}), imei: e.target.value };
+                                                    details[uIdx] = { ...(details[uIdx] || {}), imei: cleanImei };
                                                     updated[idx]!.unitDetails = details;
                                                     setEditVariants(updated);
+                                                    if (editInvalidUnitFields.includes(`imei-${idx}-${uIdx}`)) {
+                                                      setEditInvalidUnitFields(prev => prev.filter(k => k !== `imei-${idx}-${uIdx}`));
+                                                    }
                                                   }}
                                                   className="text-xs font-mono font-semibold text-gray-900 outline-none bg-transparent placeholder-gray-400"
-                                                  placeholder="Enter 14-16 digit IMEI"
+                                                  placeholder="Required: 14-16 digit IMEI"
                                                 />
                                               </div>
-                                              <div className="col-span-3 flex flex-col border-l border-gray-100 pl-2">
-                                                <span className="text-[9px] font-bold text-gray-400 uppercase">Color</span>
+                                              <div className={`col-span-3 flex flex-col border-l pl-2 rounded-lg transition-colors ${
+                                                editInvalidUnitFields.includes(`color-${idx}-${uIdx}`)
+                                                  ? 'border-rose-400 bg-rose-50/90 ring-1 ring-rose-400 px-2 py-0.5'
+                                                  : 'border-gray-100'
+                                              }`}>
+                                                <span className={`text-[9px] font-bold uppercase ${
+                                                  editInvalidUnitFields.includes(`color-${idx}-${uIdx}`) ? 'text-rose-600' : 'text-gray-400'
+                                                }`}>Color <span className="text-rose-500">*</span></span>
                                                 <input
                                                   type="text"
                                                   value={detail.color ?? v.color ?? ''}
@@ -4195,9 +4224,12 @@ export default function CashierDevices() {
                                                     details[uIdx] = { ...(details[uIdx] || {}), color: e.target.value };
                                                     updated[idx]!.unitDetails = details;
                                                     setEditVariants(updated);
+                                                    if (editInvalidUnitFields.includes(`color-${idx}-${uIdx}`)) {
+                                                      setEditInvalidUnitFields(prev => prev.filter(k => k !== `color-${idx}-${uIdx}`));
+                                                    }
                                                   }}
                                                   className="text-xs font-medium text-gray-900 outline-none bg-transparent placeholder-gray-400"
-                                                  placeholder={v.color || 'e.g. Black'}
+                                                  placeholder={v.color || 'Required: e.g. Black'}
                                                 />
                                               </div>
                                             </div>

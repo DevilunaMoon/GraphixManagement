@@ -25,6 +25,7 @@ export interface CustomDropdownProps {
   variant?: 'rounded' | 'pill'; // 'rounded' = rounded-2xl, 'pill' = rounded-full
   size?: 'sm' | 'md' | 'lg';
   align?: 'left' | 'right';
+  direction?: 'down' | 'up';
   footerAction?: {
     label: string;
     icon?: React.ElementType;
@@ -44,6 +45,7 @@ export default function CustomDropdown({
   variant = 'rounded',
   size = 'md',
   align = 'left',
+  direction = 'down',
   footerAction
 }: CustomDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -139,7 +141,9 @@ export default function CustomDropdown({
       {isOpen && (
         <div
           role="listbox"
-          className={`absolute top-full mt-2 z-50 min-w-[200px] w-full max-w-xs bg-white/95 backdrop-blur-md rounded-2xl border border-purple-100 shadow-xl p-1.5 flex flex-col gap-0.5 animate-in fade-in zoom-in-95 duration-150 origin-top ${
+          className={`absolute ${
+            direction === 'up' ? 'bottom-full mb-2 origin-bottom' : 'top-full mt-2 origin-top'
+          } z-50 min-w-[200px] w-full max-w-xs bg-white/95 backdrop-blur-md rounded-2xl border border-purple-100 shadow-xl p-1.5 flex flex-col gap-0.5 animate-in fade-in zoom-in-95 duration-150 ${
             align === 'right' ? 'right-0' : 'left-0'
           } ${menuClassName}`}
         >

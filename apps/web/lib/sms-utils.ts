@@ -15,6 +15,7 @@ export interface SendSmsResult {
 
 export interface SemaphoreAccountStatus {
   configured: boolean;
+  enabled: boolean;
   accountId?: number;
   accountName?: string;
   status?: string;

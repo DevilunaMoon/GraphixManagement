@@ -30,7 +30,8 @@ import {
   KeyRound,
   Check,
   Globe,
-  Sparkles
+  Sparkles,
+  AlertTriangle
 } from 'lucide-react';
 
 function AdminLayoutContent({ children }: { children: React.ReactNode }) {
@@ -46,6 +47,7 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
   const [isMobileBranchDropdownOpen, setIsMobileBranchDropdownOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
+  const [smsApiEnabled, setSmsApiEnabled] = useState(true);
 
   const { selectedBranch, setSelectedBranch, branches, isSuperAdmin } = useBranch();
   const router = useRouter();
@@ -163,6 +165,39 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
     const interval = setInterval(fetchNotifications, 10000);
     return () => clearInterval(interval);
   }, [selectedBranch]);
+
+  useEffect(() => {
+    const fetchSmsEnabled = async () => {
+      try {
+        const res = await fetch('/api/sms/enabled', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (typeof data?.enabled === 'boolean') {
+            setSmsApiEnabled(data.enabled);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to fetch SMS API status:', err);
+      }
+    };
+
+    const handleSmsStatusChanged = (e: Event) => {
+      const customEvent = e as CustomEvent<{ enabled?: boolean }>;
+      if (typeof customEvent.detail?.enabled === 'boolean') {
+        setSmsApiEnabled(customEvent.detail.enabled);
+      } else {
+        fetchSmsEnabled();
+      }
+    };
+
+    fetchSmsEnabled();
+    const interval = setInterval(fetchSmsEnabled, 15000);
+    window.addEventListener('smsStatusChanged', handleSmsStatusChanged);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('smsStatusChanged', handleSmsStatusChanged);
+    };
+  }, [pathname]);
 
   const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);
   const toggleCollapse = () => setIsCollapsed(!isCollapsed);
@@ -680,16 +715,27 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
 
               {isProfileMenuOpen && renderProfileDropdown()}
             </div>
-
-            <button 
-              onClick={() => setIsLogoutModalOpen(true)}
-              title="Log Out"
-              className="text-white hover:scale-110 transition-transform p-2 cursor-pointer bg-transparent border-none outline-none flex items-center justify-center"
-            >
-              <LogOut size={22} />
-            </button>
           </div>
         </header>
+
+        {!smsApiEnabled && (
+          <div className="bg-amber-50 border-b border-amber-200 px-4 md:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2 text-amber-950">
+            <div className="flex items-center gap-2.5 text-xs sm:text-sm font-semibold">
+              <AlertTriangle size={17} className="text-amber-600 shrink-0" />
+              <span>
+                <strong>SMS API is currently turned off</strong> by Super Admin. Automated customer SMS notifications are paused across all branches.
+              </span>
+            </div>
+            {isSuperAdmin && pathname !== '/admin/sms-gateway' && (
+              <Link
+                href="/admin/sms-gateway"
+                className="text-xs font-bold px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white transition-colors no-underline shrink-0"
+              >
+                Manage SMS
+              </Link>
+            )}
+          </div>
+        )}
 
         <div className="p-3.5 sm:p-4 md:p-8 flex-1">
           {children}

@@ -13,6 +13,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useBranch } from '../../context/BranchContext';
 import CustomerDetailsModal from '../../components/Common/CustomerDetailsModal';
 import { formatStaffId } from '../../lib/staffId';
+import { AppPagination } from '../../components/ui/pagination';
 
 const splitName = (fullName: string) => {
   const nameToSplit = (fullName || '').trim();
@@ -87,6 +88,43 @@ export default function AdminAccounts() {
   const [resetPasswordAccount, setResetPasswordAccount] = useState<any | null>(null);
   const [suspendModal, setSuspendModal] = useState<{isOpen: boolean, id: string, name: string, error?: string, status?: string, suspendedUntil?: string}>({ isOpen: false, id: '', name: '' });
   const [createModal, setCreateModal] = useState(false);
+  const [createRole, setCreateRole] = useState('TECHNICIAN');
+  const [createBranch, setCreateBranch] = useState('Tagoloan');
+
+  useEffect(() => {
+    if (createModal) {
+      setCreateRole('TECHNICIAN');
+      setCreateBranch(selectedBranch && selectedBranch !== 'all' ? selectedBranch : effectiveBranch);
+    }
+  }, [createModal, selectedBranch, effectiveBranch]);
+
+  const createRoleOptions: DropdownOption[] = [
+    { value: 'TECHNICIAN', label: 'Technician', icon: Wrench, iconColor: 'text-emerald-600', badgeBg: 'bg-emerald-50' },
+    { value: 'CASHIER', label: 'Cashier', icon: Store, iconColor: 'text-blue-600', badgeBg: 'bg-blue-50' },
+    { value: 'CUSTOMER', label: 'Customer', icon: User, iconColor: 'text-gray-600', badgeBg: 'bg-gray-100' },
+    ...(isSuperAdmin
+      ? [
+          { value: 'ADMIN', label: 'Branch Admin', icon: Shield, iconColor: 'text-purple-600', badgeBg: 'bg-purple-50' },
+          { value: 'SUPER_ADMIN', label: 'Super Admin', icon: Crown, iconColor: 'text-amber-600', badgeBg: 'bg-amber-50' },
+        ]
+      : []),
+  ];
+
+  const createBranchOptions: DropdownOption[] = (
+    branches && branches.length > 0
+      ? branches.map((b) => ({
+          value: b.name,
+          label: b.name.toLowerCase().includes('branch') ? b.name : `${b.name} Branch`,
+          icon: Building2,
+          iconColor: 'text-purple-600',
+          badgeBg: 'bg-purple-50',
+        }))
+      : [
+          { value: 'Tagoloan', label: 'Tagoloan Branch', icon: Building2, iconColor: 'text-purple-600', badgeBg: 'bg-purple-50' },
+          { value: 'Villanueva', label: 'Villanueva Branch', icon: Building2, iconColor: 'text-purple-600', badgeBg: 'bg-purple-50' },
+          { value: 'Jasaan', label: 'Jasaan Branch', icon: Building2, iconColor: 'text-purple-600', badgeBg: 'bg-purple-50' },
+        ]
+  );
 
   // Form Submissions State
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -957,53 +995,11 @@ export default function AdminAccounts() {
           <span className="w-full sm:w-auto text-gray-500 font-medium text-center sm:text-left">
             Showing <span className="font-bold text-gray-900">{startItem}</span> to <span className="font-bold text-gray-900">{endItem}</span> of <span className="font-bold text-gray-900">{totalCount}</span> user accounts
           </span>
-          <div className="w-full sm:w-auto flex items-center justify-center gap-1.5">
-            <button 
-              onClick={prevPage}
-              disabled={currentPage === 1}
-              className="w-9 h-9 sm:w-auto sm:px-3 rounded-xl border border-gray-200 bg-white hover:bg-purple-50 hover:text-purple-700 hover:border-purple-200 disabled:opacity-30 disabled:pointer-events-none transition-all text-xs font-semibold text-gray-700 flex items-center justify-center gap-1 cursor-pointer shadow-xs active:scale-95"
-              title="Previous Page"
-            >
-              <ChevronLeft size={15} />
-              <span className="hidden sm:inline">Prev</span>
-            </button>
-
-            <div className="flex items-center gap-1.5">
-              {getPageNumbers().map((p, idx) => {
-                if (p === '...') {
-                  return (
-                    <span key={`dots-${idx}`} className="w-7 h-9 flex items-center justify-center text-xs text-gray-400 font-bold select-none">
-                      ...
-                    </span>
-                  );
-                }
-                const isCurrent = p === currentPage;
-                return (
-                  <button
-                    key={p}
-                    onClick={() => setCurrentPage(p as number)}
-                    className={`w-9 h-9 rounded-xl text-xs font-bold transition-all flex items-center justify-center cursor-pointer active:scale-95 ${
-                      isCurrent
-                        ? 'bg-gradient-to-r from-purple-700 to-indigo-700 text-white shadow-sm shadow-purple-500/25 ring-2 ring-purple-400/30'
-                        : 'bg-white hover:bg-purple-50 text-gray-700 hover:text-purple-700 border border-gray-200/90 hover:border-purple-200'
-                    }`}
-                  >
-                    {p}
-                  </button>
-                );
-              })}
-            </div>
-
-            <button 
-              onClick={nextPage}
-              disabled={currentPage === totalPages || totalPages === 0}
-              className="w-9 h-9 sm:w-auto sm:px-3 rounded-xl border border-gray-200 bg-white hover:bg-purple-50 hover:text-purple-700 hover:border-purple-200 disabled:opacity-30 disabled:pointer-events-none transition-all text-xs font-semibold text-gray-700 flex items-center justify-center gap-1 cursor-pointer shadow-xs active:scale-95"
-              title="Next Page"
-            >
-              <span className="hidden sm:inline">Next</span>
-              <ChevronRight size={15} />
-            </button>
-          </div>
+          <AppPagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={(p) => setCurrentPage(p)}
+          />
         </div>
       </div>
 
@@ -1533,20 +1529,17 @@ export default function AdminAccounts() {
                   <label className="font-bold text-gray-700 text-xs flex items-center gap-1">
                     <ShieldCheck size={14} className="text-purple-600" /> Account Role *
                   </label>
-                  <select 
-                    name="role" 
-                    className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl font-bold text-xs text-gray-900 outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-[#bd00ff] focus:bg-white shadow-2xs cursor-pointer"
-                  >
-                    <option value="TECHNICIAN">🔧 Technician</option>
-                    <option value="CASHIER">💳 Cashier</option>
-                    <option value="CUSTOMER">👤 Customer</option>
-                    {isSuperAdmin && (
-                      <>
-                        <option value="ADMIN">🛡️ Branch Admin</option>
-                        <option value="SUPER_ADMIN">👑 Super Admin</option>
-                      </>
-                    )}
-                  </select>
+                  <CustomDropdown
+                    value={createRole}
+                    onChange={setCreateRole}
+                    options={createRoleOptions}
+                    direction="up"
+                    size="sm"
+                    className="w-full"
+                    buttonClassName="!h-[42px] !rounded-xl !border !border-gray-200 hover:!border-purple-300"
+                    menuClassName="!min-w-full"
+                  />
+                  <input type="hidden" name="role" value={createRole} />
                 </div>
 
                 {/* Branch Assignment */}
@@ -1555,23 +1548,27 @@ export default function AdminAccounts() {
                     <Building2 size={14} className="text-purple-600" /> Branch Assignment *
                   </label>
                   {isSuperAdmin ? (
-                    <select 
-                      name="branch" 
-                      defaultValue={selectedBranch !== 'all' ? selectedBranch : 'Tagoloan'}
-                      className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl font-bold text-xs text-gray-900 outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-[#bd00ff] focus:bg-white shadow-2xs cursor-pointer"
-                    >
-                      <option value="Tagoloan">Tagoloan Branch</option>
-                      <option value="Villanueva">Villanueva Branch</option>
-                      <option value="Jasaan">Jasaan Branch</option>
-                    </select>
+                    <>
+                      <CustomDropdown
+                        value={createBranch}
+                        onChange={setCreateBranch}
+                        options={createBranchOptions}
+                        direction="up"
+                        size="sm"
+                        className="w-full"
+                        buttonClassName="!h-[42px] !rounded-xl !border !border-gray-200 hover:!border-purple-300"
+                        menuClassName="!min-w-full"
+                      />
+                      <input type="hidden" name="branch" value={createBranch} />
+                    </>
                   ) : (
                     <>
-                      <div className="px-3 py-2.5 bg-purple-50/70 border border-purple-200 rounded-xl font-bold text-xs text-purple-950 flex items-center justify-between shadow-2xs">
-                        <span className="flex items-center gap-1.5">
-                          <Building2 size={14} className="text-[#bd00ff]" />
-                          {effectiveBranch} Branch
+                      <div className="h-[42px] px-3 bg-purple-50/70 border border-purple-200 rounded-xl font-bold text-xs text-purple-950 flex items-center justify-between shadow-2xs">
+                        <span className="flex items-center gap-1.5 truncate">
+                          <Building2 size={14} className="text-[#bd00ff] shrink-0" />
+                          <span className="truncate">{effectiveBranch} Branch</span>
                         </span>
-                        <span className="text-[10px] text-purple-600 font-extrabold uppercase tracking-wider bg-purple-100 px-1.5 py-0.5 rounded">
+                        <span className="text-[10px] text-purple-600 font-extrabold uppercase tracking-wider bg-purple-100 px-1.5 py-0.5 rounded shrink-0">
                           Fixed
                         </span>
                       </div>

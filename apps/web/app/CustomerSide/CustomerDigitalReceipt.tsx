@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { Pencil, Receipt, ChevronDown, ChevronLeft, ChevronRight, UserCircle2, User, Sparkles, FileText, Calendar, Building2, ShoppingBag, ArrowUpDown, QrCode, CreditCard, CheckCircle2, Clock, XCircle, Phone } from 'lucide-react';
+import { Pencil, Receipt, ChevronDown, UserCircle2, User, Sparkles, FileText, Calendar, Building2, ShoppingBag, ArrowUpDown, QrCode, CreditCard, CheckCircle2, Clock, XCircle, Phone } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { resolveDisplayUniqueId } from '../../lib/unique-id';
+import { AppPagination } from '../../components/ui/pagination';
 
 interface ReceiptItem {
   id: string;
@@ -504,26 +505,12 @@ export default function CustomerDigitalReceipt({ user }: { user?: any }) {
 
           {/* Pagination */}
           {!isLoading && totalPages > 1 && (
-            <div className="flex justify-center items-center mt-8 gap-3 pt-4 border-t border-purple-100">
-              <button 
-                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
-                className="w-9 h-9 flex justify-center items-center rounded-xl border border-purple-100 bg-white text-gray-700 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:bg-purple-50 transition-colors shadow-2xs"
-              >
-                <ChevronLeft size={16} />
-              </button>
-              
-              <div className="px-3.5 py-1 rounded-xl bg-purple-50 text-purple-900 font-bold text-xs border border-purple-100">
-                Page {currentPage} of {totalPages}
-              </div>
-
-              <button 
-                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                disabled={currentPage === totalPages}
-                className="w-9 h-9 flex justify-center items-center rounded-xl border border-purple-100 bg-white text-gray-700 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:bg-purple-50 transition-colors shadow-2xs"
-              >
-                <ChevronRight size={16} />
-              </button>
+            <div className="flex justify-center items-center mt-8 pt-4 border-t border-purple-100">
+              <AppPagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onPageChange={setCurrentPage}
+              />
             </div>
           )}
           </>

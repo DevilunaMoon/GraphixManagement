@@ -475,15 +475,6 @@ function CashierLayoutContent({ children }: { children: React.ReactNode }) {
 
               {isProfileMenuOpen && renderProfileDropdown()}
             </div>
-
-            {/* 4. Logout Button */}
-            <button 
-              onClick={() => setIsLogoutModalOpen(true)}
-              className="text-white hover:scale-110 transition-transform p-2 cursor-pointer bg-transparent border-none outline-none flex items-center justify-center"
-              title="Log Out"
-            >
-              <LogOut size={22} />
-            </button>
           </div>
         </header>
 

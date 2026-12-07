@@ -299,61 +299,91 @@ export default function CustomerDetailsModal({
               </div>
             </div>
 
-            {/* Navigation Tabs (Scrollbar hidden across all mobile browsers) */}
-            <div className="flex items-center gap-1 px-3 sm:px-6 border-b border-gray-200 bg-white overflow-x-auto shrink-0 [&::-webkit-scrollbar]:hidden [scrollbar-width:none] [-ms-overflow-style:none]">
+            {/* Navigation Tabs (All 5 tabs visible without cutoff) */}
+            <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-0.5 sm:gap-1 px-3 sm:px-5 border-b border-gray-200 bg-white shrink-0">
               <button
+                type="button"
                 onClick={() => setActiveTab('profile')}
-                className={`px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-bold border-b-2 flex items-center gap-1.5 sm:gap-2 whitespace-nowrap transition-all cursor-pointer bg-transparent ${
+                className={`px-2 sm:px-3 py-2.5 text-xs sm:text-[13px] font-bold border-b-2 flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer bg-transparent ${
                   activeTab === 'profile'
                     ? 'border-[#bd00ff] text-[#bd00ff]'
                     : 'border-transparent text-gray-500 hover:text-gray-900'
                 }`}
               >
-                <User size={16} /> Profile & Account
+                <User size={15} className="shrink-0" />
+                <span>Profile</span>
               </button>
 
               <button
+                type="button"
                 onClick={() => setActiveTab('purchases')}
-                className={`px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-bold border-b-2 flex items-center gap-1.5 sm:gap-2 whitespace-nowrap transition-all cursor-pointer bg-transparent ${
+                className={`px-2 sm:px-3 py-2.5 text-xs sm:text-[13px] font-bold border-b-2 flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer bg-transparent ${
                   activeTab === 'purchases'
                     ? 'border-[#bd00ff] text-[#bd00ff]'
                     : 'border-transparent text-gray-500 hover:text-gray-900'
                 }`}
               >
-                <ShoppingBag size={16} /> Purchase History ({data?.purchases?.length || 0})
+                <ShoppingBag size={15} className="shrink-0" />
+                <span>Purchases</span>
+                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold leading-none ${
+                  activeTab === 'purchases' ? 'bg-purple-100 text-[#bd00ff]' : 'bg-gray-100 text-gray-600'
+                }`}>
+                  {data?.purchases?.length || 0}
+                </span>
               </button>
 
               <button
+                type="button"
                 onClick={() => setActiveTab('devices')}
-                className={`px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-bold border-b-2 flex items-center gap-1.5 sm:gap-2 whitespace-nowrap transition-all cursor-pointer bg-transparent ${
+                className={`px-2 sm:px-3 py-2.5 text-xs sm:text-[13px] font-bold border-b-2 flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer bg-transparent ${
                   activeTab === 'devices'
                     ? 'border-[#bd00ff] text-[#bd00ff]'
                     : 'border-transparent text-gray-500 hover:text-gray-900'
                 }`}
               >
-                <Smartphone size={16} /> Purchased Devices & IMEI ({data?.purchasedDevices?.length || 0})
+                <Smartphone size={15} className="shrink-0" />
+                <span>Devices &amp; IMEI</span>
+                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold leading-none ${
+                  activeTab === 'devices' ? 'bg-purple-100 text-[#bd00ff]' : 'bg-gray-100 text-gray-600'
+                }`}>
+                  {data?.purchasedDevices?.length || 0}
+                </span>
               </button>
 
               <button
+                type="button"
                 onClick={() => setActiveTab('repairs')}
-                className={`px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-bold border-b-2 flex items-center gap-1.5 sm:gap-2 whitespace-nowrap transition-all cursor-pointer bg-transparent ${
+                className={`px-2 sm:px-3 py-2.5 text-xs sm:text-[13px] font-bold border-b-2 flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer bg-transparent ${
                   activeTab === 'repairs'
                     ? 'border-[#bd00ff] text-[#bd00ff]'
                     : 'border-transparent text-gray-500 hover:text-gray-900'
                 }`}
               >
-                <Wrench size={16} /> Repair History ({data?.repairRequests?.length || 0})
+                <Wrench size={15} className="shrink-0" />
+                <span>Repairs</span>
+                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold leading-none ${
+                  activeTab === 'repairs' ? 'bg-purple-100 text-[#bd00ff]' : 'bg-gray-100 text-gray-600'
+                }`}>
+                  {data?.repairRequests?.length || 0}
+                </span>
               </button>
 
               <button
+                type="button"
                 onClick={() => setActiveTab('reviews')}
-                className={`px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-bold border-b-2 flex items-center gap-1.5 sm:gap-2 whitespace-nowrap transition-all cursor-pointer bg-transparent ${
+                className={`px-2 sm:px-3 py-2.5 text-xs sm:text-[13px] font-bold border-b-2 flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer bg-transparent ${
                   activeTab === 'reviews'
                     ? 'border-[#bd00ff] text-[#bd00ff]'
                     : 'border-transparent text-gray-500 hover:text-gray-900'
                 }`}
               >
-                <MessageSquare size={16} /> Reviews ({data?.reviews?.length || 0})
+                <MessageSquare size={15} className="shrink-0" />
+                <span>Reviews</span>
+                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold leading-none ${
+                  activeTab === 'reviews' ? 'bg-purple-100 text-[#bd00ff]' : 'bg-gray-100 text-gray-600'
+                }`}>
+                  {data?.reviews?.length || 0}
+                </span>
               </button>
             </div>
 

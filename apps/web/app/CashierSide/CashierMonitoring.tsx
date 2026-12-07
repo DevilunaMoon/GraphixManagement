@@ -10,11 +10,11 @@ import {
 import MaterialBreakdownEditor, { MaterialItem, PaymentDetails } from '../../components/Repair/MaterialBreakdownEditor';
 import DeviceRepairIntakeSheetModal from '../../components/Repair/DeviceRepairIntakeSheetModal';
 import DiscardChangesModal from '../../components/Common/DiscardChangesModal';
-import RepairRequestReviewModal from '../../components/Repair/RepairRequestReviewModal';
 import CustomerDetailsModal from '../../components/Common/CustomerDetailsModal';
 import { useRouter } from 'next/navigation';
 import imageCompression from 'browser-image-compression';
 import { useBranch } from '../../context/BranchContext';
+import { AppPagination } from '../../components/ui/pagination';
 
 interface DeviceProgress {
   id: string;
@@ -293,8 +293,6 @@ export default function CashierMonitoring() {
     : users;
 
   const paginatedDevices = devices;
-  const [reviewRequestModalOpen, setReviewRequestModalOpen] = useState(false);
-  const [requestToReview, setRequestToReview] = useState<DeviceProgress | null>(null);
 
   // Lock background scrolling when any modal is open
   useEffect(() => {
@@ -305,7 +303,6 @@ export default function CashierMonitoring() {
       addModalOpen ||
       viewDetailsOpen ||
       editModalOpen ||
-      reviewRequestModalOpen ||
       customerDetailsTarget
     );
 
@@ -325,7 +322,6 @@ export default function CashierMonitoring() {
     addModalOpen,
     viewDetailsOpen,
     editModalOpen,
-    reviewRequestModalOpen,
     customerDetailsTarget
   ]);
 
@@ -982,19 +978,6 @@ export default function CashierMonitoring() {
                         </td>
                         <td className="py-4 px-5 align-middle">
                           <div className="flex gap-2 justify-center items-center">
-                            {device.progress?.toLowerCase() === 'pending' && (
-                              <button 
-                                onClick={() => {
-                                  setRequestToReview(device);
-                                  setReviewRequestModalOpen(true);
-                                }}
-                                className="px-3 py-1.5 bg-[#9333EA] hover:bg-[#7e22ce] text-white rounded-xl font-semibold text-xs shadow-xs flex items-center gap-1.5 cursor-pointer border-none transition-all hover:shadow"
-                                title="Review Customer Repair Request"
-                              >
-                                <Eye size={13} />
-                                <span>Review</span>
-                              </button>
-                            )}
                             <button 
                               onClick={() => {
                                 setDeviceToView(device);
@@ -1071,19 +1054,6 @@ export default function CashierMonitoring() {
 
                     {/* Bottom Action Bar */}
                     <div className="pt-2.5 border-t border-[#F3E8FF] flex flex-col gap-2">
-                      {device.progress?.toLowerCase() === 'pending' && (
-                        <button 
-                          onClick={() => {
-                            setRequestToReview(device);
-                            setReviewRequestModalOpen(true);
-                          }}
-                          className="w-full py-2.5 px-3 bg-[#9333EA] hover:bg-[#7e22ce] text-white rounded-xl font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 cursor-pointer border-none transition-all active:scale-[0.98]"
-                          title="Review Customer Repair Request"
-                        >
-                          <Eye size={14} />
-                          <span>Review Customer Request</span>
-                        </button>
-                      )}
                       <div className="flex items-center gap-2">
                         <button 
                           onClick={() => {
@@ -1124,25 +1094,11 @@ export default function CashierMonitoring() {
         {/* Pagination Controls */}
         {totalPages > 1 && (
           <div className="flex justify-center w-full pt-2">
-            <div className="flex items-center justify-center gap-4 bg-[#FAF7FF] px-4 py-2 rounded-xl border border-[#E9D8FD]">
-              <button 
-                onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                disabled={currentPage === 1}
-                className="w-8 h-8 rounded-lg bg-white border border-[#E9D8FD] text-[#5b4a7a] hover:text-[#9333EA] hover:border-[#9333EA] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-[#5b4a7a] disabled:hover:border-[#E9D8FD] flex justify-center items-center cursor-pointer transition-all shadow-2xs"
-              >
-                <ChevronLeft size={16} />
-              </button>
-              <span className="font-semibold text-xs text-[#5b4a7a] px-2">
-                Page <span className="text-[#1F1728] font-bold">{currentPage}</span> of <span className="text-[#1F1728] font-bold">{totalPages}</span>
-              </span>
-              <button 
-                onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                disabled={currentPage === totalPages}
-                className="w-8 h-8 rounded-lg bg-white border border-[#E9D8FD] text-[#5b4a7a] hover:text-[#9333EA] hover:border-[#9333EA] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-[#5b4a7a] disabled:hover:border-[#E9D8FD] flex justify-center items-center cursor-pointer transition-all shadow-2xs"
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
+            <AppPagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={(p) => setCurrentPage(p)}
+            />
           </div>
         )}
 
@@ -2255,19 +2211,6 @@ export default function CashierMonitoring() {
           />
         );
       })()}
-
-      {/* Repair Request Review Modal */}
-      <RepairRequestReviewModal
-        isOpen={reviewRequestModalOpen}
-        onClose={() => {
-          setReviewRequestModalOpen(false);
-          setRequestToReview(null);
-        }}
-        request={requestToReview as any}
-        onStatusChange={() => {
-          fetchMonitoring();
-        }}
-      />
 
       {/* Complete Customer Details Modal */}
       {customerDetailsTarget && (

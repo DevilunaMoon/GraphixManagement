@@ -15,7 +15,9 @@ import imageCompression from 'browser-image-compression';
 import CountdownTimer from '../../components/Common/CountdownTimer';
 import { generateProductInventoryPDF } from '../../lib/inventory-pdf';
 import { generateUniqueDeviceId } from '../../lib/unique-id';
+import { isAccessoryProduct, validateRequiredPhoneUnits } from '../../lib/imei';
 import InstallmentApplicantDetailsModal from '../../components/AdminSide/InstallmentApplicantDetailsModal';
+import { AppPagination } from '../../components/ui/pagination';
 
 type VariantData = {
   id?: string;
@@ -246,6 +248,10 @@ export default function AdminInventory() {
   const [newDeviceAsLowAs, setNewDeviceAsLowAs] = useState('');
   const [newDeviceWarranty, setNewDeviceWarranty] = useState('');
   const [newDeviceDownpayment, setNewDeviceDownpayment] = useState('');
+  const [addUnitValidationError, setAddUnitValidationError] = useState<string | null>(null);
+  const [addInvalidUnitFields, setAddInvalidUnitFields] = useState<string[]>([]);
+  const [editUnitValidationError, setEditUnitValidationError] = useState<string | null>(null);
+  const [editInvalidUnitFields, setEditInvalidUnitFields] = useState<string[]>([]);
   const [newDeviceIsPreOwned, setNewDeviceIsPreOwned] = useState(false);
   const [newDeviceImages, setNewDeviceImages] = useState<File[]>([]);
   const [newDeviceImagePreviews, setNewDeviceImagePreviews] = useState<string[]>([]);
@@ -1503,6 +1509,26 @@ export default function AdminInventory() {
       return;
     }
 
+    // Strict IMEI & Color validation for non-accessory phones/devices
+    const selectedAddCatName = categories.find((c: any) => c.id === newDeviceCategory)?.name || newDeviceCategory;
+    if (!isAccessoryProduct(selectedAddCatName, newDeviceType, newDeviceName) && addVariants.length > 0) {
+      const dedicatedBranch = (userBranch || 'Tagoloan').trim();
+      const validation = validateRequiredPhoneUnits(addVariants, (v) => {
+        const tagStock = isSuperAdmin ? parseInt(v.tagoloanStock || '0', 10) : (dedicatedBranch.toLowerCase() === 'tagoloan' ? parseInt(v.tagoloanStock || '0', 10) : 0);
+        const vilStock = isSuperAdmin ? parseInt(v.villanuevaStock || '0', 10) : (dedicatedBranch.toLowerCase() === 'villanueva' ? parseInt(v.villanuevaStock || '0', 10) : 0);
+        const jasStock = isSuperAdmin ? parseInt(v.jasaanStock || '0', 10) : (dedicatedBranch.toLowerCase() === 'jasaan' ? parseInt(v.jasaanStock || '0', 10) : 0);
+        return (tagStock || 0) + (vilStock || 0) + (jasStock || 0);
+      });
+      if (!validation.valid) {
+        setAddUnitValidationError(validation.error || 'Please fill in all required IMEI and Color fields.');
+        setAddInvalidUnitFields(validation.invalidFields);
+        alert(validation.error || 'Please fill in all required IMEI and Color fields.');
+        return;
+      }
+    }
+    setAddUnitValidationError(null);
+    setAddInvalidUnitFields([]);
+
     setIsAdding(true);
     const formData = new FormData();
     formData.append('deviceName', newDeviceName);
@@ -1735,6 +1761,20 @@ export default function AdminInventory() {
       alert("Product must have at least 1 image (maximum 5). Please upload an image before saving.");
       return;
     }
+
+    // Strict IMEI & Color validation for non-accessory phones/devices
+    const selectedEditCatName = categories.find((c: any) => c.id === editDeviceCategory)?.name || editDeviceCategory;
+    if (!isAccessoryProduct(selectedEditCatName, editDeviceType, editDeviceName) && editVariants.length > 0) {
+      const validation = validateRequiredPhoneUnits(editVariants, (v) => getVariantStockCount(v));
+      if (!validation.valid) {
+        setEditUnitValidationError(validation.error || 'Please fill in all required IMEI and Color fields.');
+        setEditInvalidUnitFields(validation.invalidFields);
+        alert(validation.error || 'Please fill in all required IMEI and Color fields.');
+        return;
+      }
+    }
+    setEditUnitValidationError(null);
+    setEditInvalidUnitFields([]);
 
     setIsEditing(true);
 
@@ -3333,53 +3373,11 @@ export default function AdminInventory() {
           <span className="w-full sm:w-auto text-gray-500 font-medium text-center sm:text-left">
             Showing <span className="font-bold text-gray-900">{startItem}</span> to <span className="font-bold text-gray-900">{endItem}</span> of <span className="font-bold text-gray-900">{totalCount}</span> products
           </span>
-          <div className="w-full sm:w-auto flex items-center justify-center gap-1.5">
-            <button 
-              onClick={prevPage}
-              disabled={currentPage === 1}
-              className="w-9 h-9 sm:w-auto sm:px-3 rounded-xl border border-gray-200 bg-white hover:bg-purple-50 hover:text-purple-700 hover:border-purple-200 disabled:opacity-30 disabled:pointer-events-none transition-all text-xs font-semibold text-gray-700 flex items-center justify-center gap-1 cursor-pointer shadow-xs active:scale-95"
-              title="Previous Page"
-            >
-              <ChevronLeft size={15} />
-              <span className="hidden sm:inline">Prev</span>
-            </button>
-
-            <div className="flex items-center gap-1.5">
-              {getPageNumbers().map((p, idx) => {
-                if (p === '...') {
-                  return (
-                    <span key={`dots-${idx}`} className="w-7 h-9 flex items-center justify-center text-xs text-gray-400 font-bold select-none">
-                      ...
-                    </span>
-                  );
-                }
-                const isCurrent = p === currentPage;
-                return (
-                  <button
-                    key={p}
-                    onClick={() => setCurrentPage(p as number)}
-                    className={`w-9 h-9 rounded-xl text-xs font-bold transition-all flex items-center justify-center cursor-pointer active:scale-95 ${
-                      isCurrent
-                        ? 'bg-gradient-to-r from-purple-700 to-indigo-700 text-white shadow-sm shadow-purple-500/25 ring-2 ring-purple-400/30'
-                        : 'bg-white hover:bg-purple-50 text-gray-700 hover:text-purple-700 border border-gray-200/90 hover:border-purple-200'
-                    }`}
-                  >
-                    {p}
-                  </button>
-                );
-              })}
-            </div>
-
-            <button 
-              onClick={nextPage}
-              disabled={currentPage === totalPages || totalPages === 0}
-              className="w-9 h-9 sm:w-auto sm:px-3 rounded-xl border border-gray-200 bg-white hover:bg-purple-50 hover:text-purple-700 hover:border-purple-200 disabled:opacity-30 disabled:pointer-events-none transition-all text-xs font-semibold text-gray-700 flex items-center justify-center gap-1 cursor-pointer shadow-xs active:scale-95"
-              title="Next Page"
-            >
-              <span className="hidden sm:inline">Next</span>
-              <ChevronRight size={15} />
-            </button>
-          </div>
+          <AppPagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={(p) => setCurrentPage(p)}
+          />
         </div>
       </div>
 
@@ -3931,56 +3929,13 @@ export default function AdminInventory() {
                 Showing <strong className="text-gray-900">{movements.length === 0 ? 0 : (historyPage - 1) * HISTORY_ITEMS_PER_PAGE + 1}</strong> to <strong className="text-gray-900">{Math.min(historyPage * HISTORY_ITEMS_PER_PAGE, historyTotalCount)}</strong> of <strong className="text-gray-900">{historyTotalCount}</strong> movements
               </span>
 
-              <div className="flex items-center gap-1.5">
-                {!isHistoryLoading && historyTotalPages > 1 && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => setHistoryPage(p => Math.max(1, p - 1))}
-                      disabled={historyPage === 1}
-                      className="px-3 py-1.5 rounded-xl bg-white border border-gray-200 text-gray-700 hover:bg-purple-50 hover:text-[#5c0099] hover:border-purple-200 disabled:opacity-40 disabled:cursor-not-allowed font-bold text-xs cursor-pointer transition-all"
-                    >
-                      Previous
-                    </button>
-
-                    {(() => {
-                      const range = [];
-                      const maxVisible = 5;
-                      let start = Math.max(1, historyPage - 2);
-                      let end = Math.min(historyTotalPages, start + maxVisible - 1);
-                      if (end - start < maxVisible - 1) {
-                        start = Math.max(1, end - maxVisible + 1);
-                      }
-                      for (let i = start; i <= end; i++) {
-                        range.push(i);
-                      }
-                      return range.map(pageNum => (
-                        <button
-                          key={pageNum}
-                          type="button"
-                          onClick={() => setHistoryPage(pageNum)}
-                          className={`w-8 h-8 rounded-xl flex items-center justify-center font-bold text-xs transition-all border cursor-pointer ${
-                            historyPage === pageNum
-                              ? 'bg-gradient-to-r from-[#5c0099] to-[#9b1fe8] text-white border-transparent shadow-xs'
-                              : 'bg-white border-gray-200 text-gray-700 hover:border-purple-300 hover:text-[#5c0099]'
-                          }`}
-                        >
-                          {pageNum}
-                        </button>
-                      ));
-                    })()}
-
-                    <button
-                      type="button"
-                      onClick={() => setHistoryPage(p => Math.min(historyTotalPages, p + 1))}
-                      disabled={historyPage === historyTotalPages}
-                      className="px-3 py-1.5 rounded-xl bg-white border border-gray-200 text-gray-700 hover:bg-purple-50 hover:text-[#5c0099] hover:border-purple-200 disabled:opacity-40 disabled:cursor-not-allowed font-bold text-xs cursor-pointer transition-all"
-                    >
-                      Next
-                    </button>
-                  </>
-                )}
-              </div>
+              {!isHistoryLoading && (
+                <AppPagination
+                  currentPage={historyPage}
+                  totalPages={historyTotalPages}
+                  onPageChange={(p) => setHistoryPage(p)}
+                />
+              )}
             </div>
           </div>
         </div>
@@ -4036,9 +3991,11 @@ export default function AdminInventory() {
               <span className="text-xs font-bold text-purple-900 uppercase tracking-wide shrink-0">+ Register New IMEI:</span>
               <input
                 type="text"
-                placeholder="15-digit IMEI (e.g. 861234567890123)"
+                inputMode="numeric"
+                maxLength={16}
+                placeholder="14-16 digit IMEI (e.g. 861234567890123)"
                 value={newImeiInput}
-                onChange={(e) => setNewImeiInput(e.target.value)}
+                onChange={(e) => setNewImeiInput(e.target.value.replace(/\D/g, '').slice(0, 16))}
                 className="border border-purple-300 rounded-xl px-3 py-1.5 text-xs font-mono font-bold flex-1 min-w-[200px] outline-none focus:ring-2 focus:ring-purple-500"
                 required
               />
@@ -4465,16 +4422,24 @@ export default function AdminInventory() {
                                 <div className="grid grid-cols-2 gap-1.5">
                                   <input
                                     type="text"
+                                    inputMode="numeric"
+                                    maxLength={16}
                                     value={detail.imei || ''}
                                     onChange={(e) => {
+                                      const cleanImei = e.target.value.replace(/\D/g, '').slice(0, 16);
                                       const updated = [...addVariants];
                                       const details = [...(updated[idx]!.unitDetails || [])];
-                                      details[uIdx] = { ...(details[uIdx] || {}), imei: e.target.value };
+                                      details[uIdx] = { ...(details[uIdx] || {}), imei: cleanImei };
                                       updated[idx]!.unitDetails = details;
                                       setAddVariants(updated);
+                                      if (addInvalidUnitFields.includes(`imei-${idx}-${uIdx}`)) {
+                                        setAddInvalidUnitFields(prev => prev.filter(k => k !== `imei-${idx}-${uIdx}`));
+                                      }
                                     }}
-                                    className="w-full bg-white border border-gray-300 rounded-md px-2 py-1 text-xs font-mono text-gray-900 outline-none focus:border-purple-500"
-                                    placeholder="IMEI (optional)"
+                                    className={`w-full bg-white border rounded-md px-2 py-1 text-xs font-mono text-gray-900 outline-none focus:border-purple-500 ${
+                                      addInvalidUnitFields.includes(`imei-${idx}-${uIdx}`) ? 'border-rose-400 bg-rose-50/90' : 'border-gray-300'
+                                    }`}
+                                    placeholder="Required: 14-16 digit IMEI"
                                   />
                                   <input
                                     type="text"
@@ -4683,24 +4648,42 @@ export default function AdminInventory() {
                                                 placeholder={defaultId}
                                               />
                                             </div>
-                                            <div className="col-span-4 flex flex-col border-l border-gray-100 pl-2">
-                                              <span className="text-[9px] font-bold text-gray-400 uppercase">IMEI</span>
+                                            <div className={`col-span-4 flex flex-col border-l pl-2 rounded-lg transition-colors ${
+                                              addInvalidUnitFields.includes(`imei-${idx}-${uIdx}`)
+                                                ? 'border-rose-400 bg-rose-50/90 ring-1 ring-rose-400 px-2 py-0.5'
+                                                : 'border-gray-100'
+                                            }`}>
+                                              <span className={`text-[9px] font-bold uppercase ${
+                                                addInvalidUnitFields.includes(`imei-${idx}-${uIdx}`) ? 'text-rose-600' : 'text-gray-400'
+                                              }`}>IMEI <span className="text-rose-500">*</span></span>
                                               <input
                                                 type="text"
+                                                inputMode="numeric"
+                                                maxLength={16}
                                                 value={detail.imei || ''}
                                                 onChange={(e) => {
+                                                  const cleanImei = e.target.value.replace(/\D/g, '').slice(0, 16);
                                                   const updated = [...addVariants];
                                                   const details = [...(updated[idx]!.unitDetails || [])];
-                                                  details[uIdx] = { ...(details[uIdx] || {}), imei: e.target.value };
+                                                  details[uIdx] = { ...(details[uIdx] || {}), imei: cleanImei };
                                                   updated[idx]!.unitDetails = details;
                                                   setAddVariants(updated);
+                                                  if (addInvalidUnitFields.includes(`imei-${idx}-${uIdx}`)) {
+                                                    setAddInvalidUnitFields(prev => prev.filter(k => k !== `imei-${idx}-${uIdx}`));
+                                                  }
                                                 }}
                                                 className="text-xs font-mono font-semibold text-gray-900 outline-none bg-transparent placeholder-gray-400"
-                                                placeholder="Enter 14-16 digit IMEI"
+                                                placeholder="Required: 14-16 digit IMEI"
                                               />
                                             </div>
-                                            <div className="col-span-3 flex flex-col border-l border-gray-100 pl-2">
-                                              <span className="text-[9px] font-bold text-gray-400 uppercase">Color</span>
+                                            <div className={`col-span-3 flex flex-col border-l pl-2 rounded-lg transition-colors ${
+                                              addInvalidUnitFields.includes(`color-${idx}-${uIdx}`)
+                                                ? 'border-rose-400 bg-rose-50/90 ring-1 ring-rose-400 px-2 py-0.5'
+                                                : 'border-gray-100'
+                                            }`}>
+                                              <span className={`text-[9px] font-bold uppercase ${
+                                                addInvalidUnitFields.includes(`color-${idx}-${uIdx}`) ? 'text-rose-600' : 'text-gray-400'
+                                              }`}>Color <span className="text-rose-500">*</span></span>
                                               <input
                                                 type="text"
                                                 value={detail.color ?? v.color ?? ''}
@@ -4710,9 +4693,12 @@ export default function AdminInventory() {
                                                   details[uIdx] = { ...(details[uIdx] || {}), color: e.target.value };
                                                   updated[idx]!.unitDetails = details;
                                                   setAddVariants(updated);
+                                                  if (addInvalidUnitFields.includes(`color-${idx}-${uIdx}`)) {
+                                                    setAddInvalidUnitFields(prev => prev.filter(k => k !== `color-${idx}-${uIdx}`));
+                                                  }
                                                 }}
                                                 className="text-xs font-medium text-gray-900 outline-none bg-transparent placeholder-gray-400"
-                                                placeholder={v.color || 'e.g. Black'}
+                                                placeholder={v.color || 'Required: e.g. Black'}
                                               />
                                             </div>
                                           </div>
@@ -5196,16 +5182,24 @@ export default function AdminInventory() {
                                       <div className="grid grid-cols-2 gap-2 pt-1 border-t border-gray-100">
                                         <input
                                           type="text"
+                                          inputMode="numeric"
+                                          maxLength={16}
                                           value={detail.imei || ''}
                                           onChange={(e) => {
+                                            const cleanImei = e.target.value.replace(/\D/g, '').slice(0, 16);
                                             const updated = [...editVariants];
                                             const details = [...(updated[idx]!.unitDetails || [])];
-                                            details[uIdx] = { ...(details[uIdx] || {}), imei: e.target.value };
+                                            details[uIdx] = { ...(details[uIdx] || {}), imei: cleanImei };
                                             updated[idx]!.unitDetails = details;
                                             setEditVariants(updated);
+                                            if (editInvalidUnitFields.includes(`imei-${idx}-${uIdx}`)) {
+                                              setEditInvalidUnitFields(prev => prev.filter(k => k !== `imei-${idx}-${uIdx}`));
+                                            }
                                           }}
-                                          className="text-xs font-mono font-semibold text-gray-900 outline-none bg-transparent placeholder-gray-400"
-                                          placeholder="14-16 digit IMEI"
+                                          className={`text-xs font-mono font-semibold text-gray-900 outline-none placeholder-gray-400 rounded ${
+                                            editInvalidUnitFields.includes(`imei-${idx}-${uIdx}`) ? 'bg-rose-50/90 px-1.5 ring-1 ring-rose-400' : 'bg-transparent'
+                                          }`}
+                                          placeholder="Required: 14-16 digit IMEI"
                                         />
                                         <input
                                           type="text"
@@ -5424,24 +5418,42 @@ export default function AdminInventory() {
                                                     placeholder={autoId}
                                                   />
                                                 </div>
-                                                <div className="col-span-4 flex flex-col border-l border-gray-100 pl-2">
-                                                  <span className="text-[9px] font-bold text-gray-400 uppercase">IMEI</span>
+                                                <div className={`col-span-4 flex flex-col border-l pl-2 rounded-lg transition-colors ${
+                                                  editInvalidUnitFields.includes(`imei-${idx}-${uIdx}`)
+                                                    ? 'border-rose-400 bg-rose-50/90 ring-1 ring-rose-400 px-2 py-0.5'
+                                                    : 'border-gray-100'
+                                                }`}>
+                                                  <span className={`text-[9px] font-bold uppercase ${
+                                                    editInvalidUnitFields.includes(`imei-${idx}-${uIdx}`) ? 'text-rose-600' : 'text-gray-400'
+                                                  }`}>IMEI <span className="text-rose-500">*</span></span>
                                                   <input
                                                     type="text"
+                                                    inputMode="numeric"
+                                                    maxLength={16}
                                                     value={detail.imei || ''}
                                                     onChange={(e) => {
+                                                      const cleanImei = e.target.value.replace(/\D/g, '').slice(0, 16);
                                                       const updated = [...editVariants];
                                                       const details = [...(updated[idx]!.unitDetails || [])];
-                                                      details[uIdx] = { ...(details[uIdx] || {}), imei: e.target.value };
+                                                      details[uIdx] = { ...(details[uIdx] || {}), imei: cleanImei };
                                                       updated[idx]!.unitDetails = details;
                                                       setEditVariants(updated);
+                                                      if (editInvalidUnitFields.includes(`imei-${idx}-${uIdx}`)) {
+                                                        setEditInvalidUnitFields(prev => prev.filter(k => k !== `imei-${idx}-${uIdx}`));
+                                                      }
                                                     }}
                                                     className="text-xs font-mono font-semibold text-gray-900 outline-none bg-transparent placeholder-gray-400"
-                                                    placeholder="Enter 14-16 digit IMEI"
+                                                    placeholder="Required: 14-16 digit IMEI"
                                                   />
                                                 </div>
-                                                <div className="col-span-3 flex flex-col border-l border-gray-100 pl-2">
-                                                  <span className="text-[9px] font-bold text-gray-400 uppercase">Color</span>
+                                                <div className={`col-span-3 flex flex-col border-l pl-2 rounded-lg transition-colors ${
+                                                  editInvalidUnitFields.includes(`color-${idx}-${uIdx}`)
+                                                    ? 'border-rose-400 bg-rose-50/90 ring-1 ring-rose-400 px-2 py-0.5'
+                                                    : 'border-gray-100'
+                                                }`}>
+                                                  <span className={`text-[9px] font-bold uppercase ${
+                                                    editInvalidUnitFields.includes(`color-${idx}-${uIdx}`) ? 'text-rose-600' : 'text-gray-400'
+                                                  }`}>Color <span className="text-rose-500">*</span></span>
                                                   <input
                                                     type="text"
                                                     value={detail.color ?? v.color ?? ''}
@@ -5451,9 +5463,12 @@ export default function AdminInventory() {
                                                       details[uIdx] = { ...(details[uIdx] || {}), color: e.target.value };
                                                       updated[idx]!.unitDetails = details;
                                                       setEditVariants(updated);
+                                                      if (editInvalidUnitFields.includes(`color-${idx}-${uIdx}`)) {
+                                                        setEditInvalidUnitFields(prev => prev.filter(k => k !== `color-${idx}-${uIdx}`));
+                                                      }
                                                     }}
                                                     className="text-xs font-medium text-gray-900 outline-none bg-transparent placeholder-gray-400"
-                                                    placeholder={v.color || 'e.g. Black'}
+                                                    placeholder={v.color || 'Required: e.g. Black'}
                                                   />
                                                 </div>
                                               </div>
@@ -7128,58 +7143,12 @@ export default function AdminInventory() {
               </span>
 
               {/* Pagination Controls */}
-              {installmentTotalPages > 1 && (
-                <div className="flex items-center justify-center gap-1.5 order-1 sm:order-2">
-                  <button 
-                    type="button"
-                    onClick={prevInstallmentPage}
-                    disabled={installmentCurrentPage <= 1}
-                    className="h-8 px-2.5 rounded-xl border border-gray-200 bg-white hover:bg-purple-50 hover:text-purple-700 hover:border-purple-200 disabled:opacity-30 disabled:pointer-events-none transition-all text-xs font-semibold text-gray-700 flex items-center justify-center gap-1 cursor-pointer shadow-2xs active:scale-95"
-                    title="Previous Page"
-                  >
-                    <ChevronLeft size={14} />
-                    <span className="hidden sm:inline">Prev</span>
-                  </button>
-
-                  <div className="flex items-center gap-1">
-                    {getInstallmentPageNumbers().map((p, idx) => {
-                      if (p === '...') {
-                        return (
-                          <span key={`inst-dots-${idx}`} className="w-6 h-8 flex items-center justify-center text-xs text-gray-400 font-bold select-none">
-                            ...
-                          </span>
-                        );
-                      }
-                      const isCurrent = p === installmentCurrentPage;
-                      return (
-                        <button
-                          key={p}
-                          type="button"
-                          onClick={() => goToInstallmentPage(p as number)}
-                          className={`w-8 h-8 rounded-xl text-xs font-bold transition-all flex items-center justify-center cursor-pointer active:scale-95 ${
-                            isCurrent
-                              ? 'bg-gradient-to-r from-purple-700 to-indigo-700 text-white shadow-xs ring-2 ring-purple-400/30'
-                              : 'bg-white hover:bg-purple-50 text-gray-700 hover:text-purple-700 border border-gray-200 hover:border-purple-200'
-                          }`}
-                        >
-                          {p}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <button 
-                    type="button"
-                    onClick={nextInstallmentPage}
-                    disabled={installmentCurrentPage >= installmentTotalPages}
-                    className="h-8 px-2.5 rounded-xl border border-gray-200 bg-white hover:bg-purple-50 hover:text-purple-700 hover:border-purple-200 disabled:opacity-30 disabled:pointer-events-none transition-all text-xs font-semibold text-gray-700 flex items-center justify-center gap-1 cursor-pointer shadow-2xs active:scale-95"
-                    title="Next Page"
-                  >
-                    <span className="hidden sm:inline">Next</span>
-                    <ChevronRight size={14} />
-                  </button>
-                </div>
-              )}
+              <AppPagination
+                currentPage={installmentCurrentPage}
+                totalPages={installmentTotalPages}
+                onPageChange={(p) => goToInstallmentPage(p)}
+                className="order-1 sm:order-2"
+              />
 
               <button
                 type="button"

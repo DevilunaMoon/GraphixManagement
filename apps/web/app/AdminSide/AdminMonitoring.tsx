@@ -12,10 +12,10 @@ import imageCompression from 'browser-image-compression';
 import MaterialBreakdownEditor, { MaterialItem, PaymentDetails } from '../../components/Repair/MaterialBreakdownEditor';
 import DeviceRepairIntakeSheetModal from '../../components/Repair/DeviceRepairIntakeSheetModal';
 import DiscardChangesModal from '../../components/Common/DiscardChangesModal';
-import RepairRequestReviewModal from '../../components/Repair/RepairRequestReviewModal';
 import RepairPriorityBanner from '../../components/Repair/RepairPriorityBanner';
 import CustomerDetailsModal from '../../components/Common/CustomerDetailsModal';
 import { useBranch } from '../../context/BranchContext';
+import { AppPagination } from '../../components/ui/pagination';
 
 interface DeviceProgress {
   id: string;
@@ -341,9 +341,6 @@ export default function AdminMonitoring() {
   const activeDevices = devices.filter(d => d.status !== 'Completed');
   const paginatedDevices = devices;
 
-  const [reviewRequestModalOpen, setReviewRequestModalOpen] = useState(false);
-  const [requestToReview, setRequestToReview] = useState<DeviceProgress | null>(null);
-
   // Lock background scrolling when any modal is open
   useEffect(() => {
     const isAnyModalOpen = Boolean(
@@ -353,7 +350,6 @@ export default function AdminMonitoring() {
       addModalOpen ||
       viewDetailsOpen ||
       editModalOpen ||
-      reviewRequestModalOpen ||
       customerDetailsTarget
     );
 
@@ -373,7 +369,6 @@ export default function AdminMonitoring() {
     addModalOpen,
     viewDetailsOpen,
     editModalOpen,
-    reviewRequestModalOpen,
     customerDetailsTarget
   ]);
 
@@ -1111,19 +1106,6 @@ export default function AdminMonitoring() {
                         </td>
                         <td className="py-4 px-5 align-middle">
                           <div className="flex gap-2 justify-center items-center">
-                            {device.progress?.toLowerCase() === 'pending' && (
-                              <button 
-                                onClick={() => {
-                                  setRequestToReview(device);
-                                  setReviewRequestModalOpen(true);
-                                }}
-                                className="px-3 py-1.5 bg-[#9333EA] hover:bg-[#7e22ce] text-white rounded-xl font-semibold text-xs shadow-xs flex items-center gap-1.5 cursor-pointer border-none transition-all hover:shadow"
-                                title="Review Customer Repair Request"
-                              >
-                                <Eye size={13} />
-                                <span>Review</span>
-                              </button>
-                            )}
                             <button 
                               onClick={() => {
                                 setDeviceToView(device);
@@ -1211,19 +1193,6 @@ export default function AdminMonitoring() {
 
                     {/* Action Buttons Section */}
                     <div className="flex flex-col gap-2 pt-1 border-t border-[#F3E8FF]">
-                      {device.progress?.toLowerCase() === 'pending' && (
-                        <button 
-                          onClick={() => {
-                            setRequestToReview(device);
-                            setReviewRequestModalOpen(true);
-                          }}
-                          className="w-full py-2.5 px-3 bg-[#9333EA] hover:bg-[#7e22ce] text-white rounded-xl font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 cursor-pointer border-none transition-all active:scale-[0.98]"
-                          title="Review Customer Repair Request"
-                        >
-                          <Eye size={14} />
-                          <span>Review Customer Request</span>
-                        </button>
-                      )}
                       <div className="flex items-center gap-2">
                         <button 
                           onClick={() => {
@@ -1266,53 +1235,11 @@ export default function AdminMonitoring() {
           <span className="w-full sm:w-auto text-[#7e6a99] font-medium text-center sm:text-left">
             Showing <span className="font-bold text-[#1F1728]">{startItem}</span> to <span className="font-bold text-[#1F1728]">{endItem}</span> of <span className="font-bold text-[#1F1728]">{totalCount}</span> repair requests
           </span>
-          <div className="w-full sm:w-auto flex items-center justify-center gap-1.5">
-            <button 
-              onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-              disabled={currentPage === 1}
-              className="w-9 h-9 sm:w-auto sm:px-3 rounded-xl border border-[#E9D8FD] bg-white hover:bg-[#FAF5FF] hover:text-[#9333EA] hover:border-[#C084FC] disabled:opacity-30 disabled:pointer-events-none transition-all text-xs font-semibold text-[#5b4a7a] flex items-center justify-center gap-1 cursor-pointer shadow-xs active:scale-95"
-              title="Previous Page"
-            >
-              <ChevronLeft size={15} />
-              <span className="hidden sm:inline">Prev</span>
-            </button>
-
-            <div className="flex items-center gap-1.5">
-              {getPageNumbers().map((p, idx) => {
-                if (p === '...') {
-                  return (
-                    <span key={`dots-${idx}`} className="w-7 h-9 flex items-center justify-center text-xs text-[#8b7aa8] font-bold select-none">
-                      ...
-                    </span>
-                  );
-                }
-                const isCurrent = p === currentPage;
-                return (
-                  <button
-                    key={p}
-                    onClick={() => setCurrentPage(p as number)}
-                    className={`w-9 h-9 rounded-xl text-xs font-bold transition-all flex items-center justify-center cursor-pointer active:scale-95 ${
-                      isCurrent
-                        ? 'bg-[#9333EA] text-white shadow-sm shadow-purple-500/25 ring-2 ring-purple-400/30'
-                        : 'bg-white hover:bg-[#FAF5FF] text-[#5b4a7a] hover:text-[#9333EA] border border-[#E9D8FD] hover:border-[#C084FC]'
-                    }`}
-                  >
-                    {p}
-                  </button>
-                );
-              })}
-            </div>
-
-            <button 
-              onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-              disabled={currentPage === totalPages || totalPages === 0}
-              className="w-9 h-9 sm:w-auto sm:px-3 rounded-xl border border-[#E9D8FD] bg-white hover:bg-[#FAF5FF] hover:text-[#9333EA] hover:border-[#C084FC] disabled:opacity-30 disabled:pointer-events-none transition-all text-xs font-semibold text-[#5b4a7a] flex items-center justify-center gap-1 cursor-pointer shadow-xs active:scale-95"
-              title="Next Page"
-            >
-              <span className="hidden sm:inline">Next</span>
-              <ChevronRight size={15} />
-            </button>
-          </div>
+          <AppPagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={(p) => setCurrentPage(p)}
+          />
         </div>
 
       </div>
@@ -2650,19 +2577,6 @@ export default function AdminMonitoring() {
           />
         );
       })()}
-
-      {/* Repair Request Review Modal */}
-      <RepairRequestReviewModal
-        isOpen={reviewRequestModalOpen}
-        onClose={() => {
-          setReviewRequestModalOpen(false);
-          setRequestToReview(null);
-        }}
-        request={requestToReview as any}
-        onStatusChange={() => {
-          fetchMonitoring();
-        }}
-      />
 
       {/* Complete Customer Details Modal */}
       {customerDetailsTarget && (

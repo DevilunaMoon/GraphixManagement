@@ -5,6 +5,7 @@ import { Search, Trash2, Loader2, ShieldCheck, ShoppingCart, Plus, Minus, X, Che
 import { useRouter } from 'next/navigation';
 import CashierVerifyPickupModal from '../../components/CashierSide/CashierVerifyPickupModal';
 import { useBranch } from '../../context/BranchContext';
+import { AppPagination } from '../../components/ui/pagination';
 
 interface Product {
   id: string;
@@ -600,79 +601,15 @@ export default function CashierDashboard() {
 
         {/* Pagination Controls */}
         {!isLoading && totalPages > 1 && (
-          <div>
-            {/* Desktop Pagination */}
-            <div className="hidden sm:flex items-center justify-between mt-4 pt-4 border-t border-purple-100 gap-4">
-              <span className="text-xs font-semibold text-gray-500">
-                Showing {flattenedItems.length === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1} to {Math.min(currentPage * itemsPerPage, flattenedItems.length)} of {flattenedItems.length} items
-              </span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                  disabled={currentPage === 1}
-                  className="px-3 py-1.5 rounded-lg bg-white border border-[#bd00ff] text-[#bd00ff] hover:bg-purple-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all font-bold text-xs cursor-pointer shadow-sm"
-                >
-                  Previous
-                </button>
-                
-                {(() => {
-                  const range = [];
-                  const maxVisible = 5;
-                  let start = Math.max(1, currentPage - 2);
-                  let end = Math.min(totalPages, start + maxVisible - 1);
-                  
-                  if (end - start < maxVisible - 1) {
-                    start = Math.max(1, end - maxVisible + 1);
-                  }
-                  
-                  for (let i = start; i <= end; i++) {
-                    range.push(i);
-                  }
-                  return range.map(pageNum => (
-                    <button
-                      key={pageNum}
-                      onClick={() => setCurrentPage(pageNum)}
-                      className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs transition-all border shadow-sm cursor-pointer ${
-                        currentPage === pageNum
-                          ? 'bg-gradient-to-r from-[#BF00FF] to-[#4B0082] text-white border-transparent'
-                          : 'bg-white border-gray-200 text-gray-700 hover:border-[#bd00ff] hover:text-[#bd00ff]'
-                      }`}
-                    >
-                      {pageNum}
-                    </button>
-                  ));
-                })()}
-
-                <button
-                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                  disabled={currentPage === totalPages}
-                  className="px-3 py-1.5 rounded-lg bg-white border border-[#bd00ff] text-[#bd00ff] hover:bg-purple-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all font-bold text-xs cursor-pointer shadow-sm"
-                >
-                  Next
-                </button>
-              </div>
-            </div>
-
-            {/* Mobile Pagination */}
-            <div className="flex sm:hidden items-center justify-between pt-3 border-t border-purple-100">
-              <button
-                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
-                className="px-3 py-1.5 rounded-lg border border-[#bd00ff] text-[#bd00ff] font-bold text-xs disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                Previous
-              </button>
-              <span className="text-xs font-semibold text-gray-600">
-                Page {currentPage} of {totalPages}
-              </span>
-              <button
-                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                disabled={currentPage === totalPages}
-                className="px-3 py-1.5 rounded-lg border border-[#bd00ff] text-[#bd00ff] font-bold text-xs disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                Next
-              </button>
-            </div>
+          <div className="flex flex-col sm:flex-row items-center justify-between mt-4 pt-4 border-t border-purple-100 gap-3 sm:gap-4">
+            <span className="text-xs font-semibold text-gray-500">
+              Showing {flattenedItems.length === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1} to {Math.min(currentPage * itemsPerPage, flattenedItems.length)} of {flattenedItems.length} items
+            </span>
+            <AppPagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={(p) => setCurrentPage(p)}
+            />
           </div>
         )}
       </section>

@@ -3,6 +3,7 @@ import { prisma } from 'database';
 import { uploadToCloudinary } from '../../../../lib/cloudinary';
 import { getSession } from '../../../../lib/session';
 import { triggerStockAlert } from '../../../../lib/stock-alerts';
+import { isAccessoryProduct, validateRequiredPhoneUnits } from '../../../../lib/imei';
 
 function formatProductId(modelName: string, variantName?: string, customProductId?: string) {
   if (customProductId && customProductId.trim()) {
@@ -359,6 +360,31 @@ export async function PUT(req: Request, props: { params: Promise<{ id: string }>
       try {
         variations = JSON.parse(variationsStr);
       } catch (e) { }
+    }
+
+    // Server-side enforcement: non-accessory phone/device units with unitDetails must have valid 14-16 digit IMEI & Color
+    if (variations.length > 0 && variations.some((v: any) => Array.isArray(v.unitDetails) && v.unitDetails.length > 0)) {
+      let resolvedCatName = '';
+      if (categoryId) {
+        try {
+          const catRecord = await prisma.category.findUnique({
+            where: { id: categoryId },
+            select: { name: true }
+          });
+          resolvedCatName = catRecord?.name || '';
+        } catch {}
+      }
+      if (!isAccessoryProduct(resolvedCatName, typeStr, name)) {
+        const validation = validateRequiredPhoneUnits(variations, (v) =>
+          Array.isArray(v.unitDetails) ? v.unitDetails.length : 0
+        );
+        if (!validation.valid) {
+          return NextResponse.json(
+            { error: validation.error || 'Required IMEI and Color fields are missing.' },
+            { status: 400 }
+          );
+        }
+      }
     }
 
     const existingImagesStr = formData.get('existingImages') as string | null;
