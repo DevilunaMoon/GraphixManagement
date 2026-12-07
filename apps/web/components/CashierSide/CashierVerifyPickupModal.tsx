@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from 'react';
 import { X, Search, CheckCircle2, Clock, AlertCircle, Phone, User, Package, ShieldCheck, Loader2, ChevronLeft, ChevronRight, Smartphone, Eye, ZoomIn, XCircle, FileText, Check, Calendar, Building2, CalendarDays } from 'lucide-react';
-import CashierImeiPromptModal from './CashierImeiPromptModal';
 import DatePicker from '../ui/DatePicker';
 import { isIPhoneProduct } from '../../lib/imei';
 import { useBranch } from '../../context/BranchContext';
@@ -116,16 +115,7 @@ export default function CashierVerifyPickupModal({
   const [selectedVariations, setSelectedVariations] = useState<string | null>(null);
   const [isEditingVariant, setIsEditingVariant] = useState(false);
   const [newColorInput, setNewColorInput] = useState('');
-  const [imeiModalTarget, setImeiModalTarget] = useState<{
-    purchaseId: string;
-    deviceName: string;
-    referenceId?: string;
-    customerName?: string | null;
-    branch?: string | null;
-    variations?: string | null;
-    quantity?: number;
-    initialImei?: string | null;
-  } | null>(null);
+  const [completingPickup, setCompletingPickup] = useState(false);
 
   const fetchOrders = async (query = searchQuery, date = selectedDate) => {
     setLoading(true);
@@ -277,24 +267,54 @@ export default function CashierVerifyPickupModal({
     }
   };
 
-  const handleImeiSaved = (newImei: string) => {
-    if (imeiModalTarget) {
-      setReservations(prev => prev.map(r => r.id === imeiModalTarget.purchaseId ? { 
-        ...r, 
-        imei: newImei, 
-        status: 'Completed',
-        variations: selectedVariations || r.variations 
-      } : r));
-      setSelectedOrder(prev => (prev && prev.id === imeiModalTarget.purchaseId) ? { 
-        ...prev, 
-        imei: newImei, 
-        status: 'Completed',
-        variations: selectedVariations || prev.variations 
-      } : prev);
-      setSuccessMessage(`Device successfully handed over to customer! Recorded IMEI (${newImei}) is permanently linked.`);
+  const handleCompletePickup = async () => {
+    if (!selectedOrder || completingPickup) return;
+    setCompletingPickup(true);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    try {
+      const res = await fetch('/api/purchases/verify-pickup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          purchaseId: selectedOrder.id,
+          referenceId: selectedOrder.referenceId,
+          action: 'COMPLETE_PICKUP',
+          variations: selectedVariations || selectedOrder.variations
+        })
+      });
+
+      const data = await res.json();
+      if (res.ok && data.success) {
+        const assignedImei = data.purchase?.imei || selectedOrder.imei || null;
+        setReservations(prev => prev.map(r => r.id === selectedOrder.id ? {
+          ...r,
+          imei: assignedImei,
+          status: 'Completed',
+          variations: selectedVariations || r.variations
+        } : r));
+        setSelectedOrder(prev => (prev && prev.id === selectedOrder.id) ? {
+          ...prev,
+          imei: assignedImei,
+          status: 'Completed',
+          variations: selectedVariations || prev.variations
+        } : prev);
+        setSuccessMessage(
+          assignedImei && assignedImei !== 'Pending Pickup'
+            ? `Device handed over to customer! Registered IMEI (${assignedImei}) is linked to this order.`
+            : `Device pickup confirmed and handed over to customer!`
+        );
+        if (onSuccess) onSuccess();
+      } else {
+        setErrorMessage(data.error || 'Failed to complete pickup handover.');
+      }
+    } catch (err: any) {
+      console.error('Failed to complete pickup:', err);
+      setErrorMessage('Network error while completing pickup.');
+    } finally {
+      setCompletingPickup(false);
     }
-    setImeiModalTarget(null);
-    if (onSuccess) onSuccess();
   };
 
   // Date presets for quick filter
@@ -953,20 +973,18 @@ export default function CashierVerifyPickupModal({
 
                   <button
                     type="button"
-                    onClick={() => setImeiModalTarget({
-                      purchaseId: selectedOrder.id,
-                      deviceName: selectedOrder.device.name,
-                      referenceId: selectedOrder.referenceId,
-                      customerName: selectedOrder.user.name,
-                      branch: selectedOrder.branch,
-                      variations: selectedVariations || selectedOrder.variations,
-                      quantity: selectedOrder.quantity,
-                      initialImei: selectedOrder.imei
-                    })}
-                    className="w-full py-3.5 sm:py-4 bg-gradient-to-r from-[#BF00FF] to-[#4B0082] hover:opacity-95 text-white font-black text-xs sm:text-sm rounded-xl transition-all shadow-lg flex items-center justify-center gap-2 border-none cursor-pointer"
+                    disabled={completingPickup}
+                    onClick={handleCompletePickup}
+                    className="w-full py-3.5 sm:py-4 bg-gradient-to-r from-[#BF00FF] to-[#4B0082] hover:opacity-95 text-white font-black text-xs sm:text-sm rounded-xl transition-all shadow-lg flex items-center justify-center gap-2 border-none cursor-pointer disabled:opacity-60"
                   >
-                    <Smartphone size={16} className="shrink-0" />
-                    <span className="text-center">Hand Over Device & Record IMEI</span>
+                    {completingPickup ? (
+                      <Loader2 size={16} className="animate-spin shrink-0" />
+                    ) : (
+                      <CheckCircle2 size={16} className="shrink-0" />
+                    )}
+                    <span className="text-center">
+                      {completingPickup ? 'Completing Pickup...' : 'Confirm Pickup & Hand Over Device'}
+                    </span>
                   </button>
                 </div>
               ) : (
@@ -1278,23 +1296,6 @@ export default function CashierVerifyPickupModal({
             </div>
           </div>
         </div>
-      )}
-
-      {/* iPhone IMEI Prompt Modal */}
-      {imeiModalTarget && (
-        <CashierImeiPromptModal
-          isOpen={Boolean(imeiModalTarget)}
-          onClose={() => setImeiModalTarget(null)}
-          purchaseId={imeiModalTarget.purchaseId}
-          deviceName={imeiModalTarget.deviceName}
-          referenceId={imeiModalTarget.referenceId}
-          customerName={imeiModalTarget.customerName}
-          branch={imeiModalTarget.branch}
-          variations={imeiModalTarget.variations}
-          quantity={imeiModalTarget.quantity}
-          initialImei={imeiModalTarget.initialImei}
-          onSaved={handleImeiSaved}
-        />
       )}
 
       {/* Rejection Form Dialog Modal */}

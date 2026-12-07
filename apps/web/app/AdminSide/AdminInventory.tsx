@@ -15,6 +15,7 @@ import imageCompression from 'browser-image-compression';
 import CountdownTimer from '../../components/Common/CountdownTimer';
 import { generateProductInventoryPDF } from '../../lib/inventory-pdf';
 import { generateUniqueDeviceId } from '../../lib/unique-id';
+import { isAccessoryProduct, validateRequiredPhoneUnits } from '../../lib/imei';
 import InstallmentApplicantDetailsModal from '../../components/AdminSide/InstallmentApplicantDetailsModal';
 
 type VariantData = {
@@ -246,6 +247,10 @@ export default function AdminInventory() {
   const [newDeviceAsLowAs, setNewDeviceAsLowAs] = useState('');
   const [newDeviceWarranty, setNewDeviceWarranty] = useState('');
   const [newDeviceDownpayment, setNewDeviceDownpayment] = useState('');
+  const [addUnitValidationError, setAddUnitValidationError] = useState<string | null>(null);
+  const [addInvalidUnitFields, setAddInvalidUnitFields] = useState<string[]>([]);
+  const [editUnitValidationError, setEditUnitValidationError] = useState<string | null>(null);
+  const [editInvalidUnitFields, setEditInvalidUnitFields] = useState<string[]>([]);
   const [newDeviceIsPreOwned, setNewDeviceIsPreOwned] = useState(false);
   const [newDeviceImages, setNewDeviceImages] = useState<File[]>([]);
   const [newDeviceImagePreviews, setNewDeviceImagePreviews] = useState<string[]>([]);
@@ -1503,6 +1508,26 @@ export default function AdminInventory() {
       return;
     }
 
+    // Strict IMEI & Color validation for non-accessory phones/devices
+    const selectedAddCatName = categories.find((c: any) => c.id === newDeviceCategory)?.name || newDeviceCategory;
+    if (!isAccessoryProduct(selectedAddCatName, newDeviceType, newDeviceName) && addVariants.length > 0) {
+      const dedicatedBranch = (userBranch || 'Tagoloan').trim();
+      const validation = validateRequiredPhoneUnits(addVariants, (v) => {
+        const tagStock = isSuperAdmin ? parseInt(v.tagoloanStock || '0', 10) : (dedicatedBranch.toLowerCase() === 'tagoloan' ? parseInt(v.tagoloanStock || '0', 10) : 0);
+        const vilStock = isSuperAdmin ? parseInt(v.villanuevaStock || '0', 10) : (dedicatedBranch.toLowerCase() === 'villanueva' ? parseInt(v.villanuevaStock || '0', 10) : 0);
+        const jasStock = isSuperAdmin ? parseInt(v.jasaanStock || '0', 10) : (dedicatedBranch.toLowerCase() === 'jasaan' ? parseInt(v.jasaanStock || '0', 10) : 0);
+        return (tagStock || 0) + (vilStock || 0) + (jasStock || 0);
+      });
+      if (!validation.valid) {
+        setAddUnitValidationError(validation.error || 'Please fill in all required IMEI and Color fields.');
+        setAddInvalidUnitFields(validation.invalidFields);
+        alert(validation.error || 'Please fill in all required IMEI and Color fields.');
+        return;
+      }
+    }
+    setAddUnitValidationError(null);
+    setAddInvalidUnitFields([]);
+
     setIsAdding(true);
     const formData = new FormData();
     formData.append('deviceName', newDeviceName);
@@ -1735,6 +1760,20 @@ export default function AdminInventory() {
       alert("Product must have at least 1 image (maximum 5). Please upload an image before saving.");
       return;
     }
+
+    // Strict IMEI & Color validation for non-accessory phones/devices
+    const selectedEditCatName = categories.find((c: any) => c.id === editDeviceCategory)?.name || editDeviceCategory;
+    if (!isAccessoryProduct(selectedEditCatName, editDeviceType, editDeviceName) && editVariants.length > 0) {
+      const validation = validateRequiredPhoneUnits(editVariants, (v) => getVariantStockCount(v));
+      if (!validation.valid) {
+        setEditUnitValidationError(validation.error || 'Please fill in all required IMEI and Color fields.');
+        setEditInvalidUnitFields(validation.invalidFields);
+        alert(validation.error || 'Please fill in all required IMEI and Color fields.');
+        return;
+      }
+    }
+    setEditUnitValidationError(null);
+    setEditInvalidUnitFields([]);
 
     setIsEditing(true);
 
@@ -4683,8 +4722,14 @@ export default function AdminInventory() {
                                                 placeholder={defaultId}
                                               />
                                             </div>
-                                            <div className="col-span-4 flex flex-col border-l border-gray-100 pl-2">
-                                              <span className="text-[9px] font-bold text-gray-400 uppercase">IMEI</span>
+                                            <div className={`col-span-4 flex flex-col border-l pl-2 rounded-lg transition-colors ${
+                                              addInvalidUnitFields.includes(`imei-${idx}-${uIdx}`)
+                                                ? 'border-rose-400 bg-rose-50/90 ring-1 ring-rose-400 px-2 py-0.5'
+                                                : 'border-gray-100'
+                                            }`}>
+                                              <span className={`text-[9px] font-bold uppercase ${
+                                                addInvalidUnitFields.includes(`imei-${idx}-${uIdx}`) ? 'text-rose-600' : 'text-gray-400'
+                                              }`}>IMEI <span className="text-rose-500">*</span></span>
                                               <input
                                                 type="text"
                                                 value={detail.imei || ''}
@@ -4694,13 +4739,22 @@ export default function AdminInventory() {
                                                   details[uIdx] = { ...(details[uIdx] || {}), imei: e.target.value };
                                                   updated[idx]!.unitDetails = details;
                                                   setAddVariants(updated);
+                                                  if (addInvalidUnitFields.includes(`imei-${idx}-${uIdx}`)) {
+                                                    setAddInvalidUnitFields(prev => prev.filter(k => k !== `imei-${idx}-${uIdx}`));
+                                                  }
                                                 }}
                                                 className="text-xs font-mono font-semibold text-gray-900 outline-none bg-transparent placeholder-gray-400"
-                                                placeholder="Enter 14-16 digit IMEI"
+                                                placeholder="Required: 14-16 digit IMEI"
                                               />
                                             </div>
-                                            <div className="col-span-3 flex flex-col border-l border-gray-100 pl-2">
-                                              <span className="text-[9px] font-bold text-gray-400 uppercase">Color</span>
+                                            <div className={`col-span-3 flex flex-col border-l pl-2 rounded-lg transition-colors ${
+                                              addInvalidUnitFields.includes(`color-${idx}-${uIdx}`)
+                                                ? 'border-rose-400 bg-rose-50/90 ring-1 ring-rose-400 px-2 py-0.5'
+                                                : 'border-gray-100'
+                                            }`}>
+                                              <span className={`text-[9px] font-bold uppercase ${
+                                                addInvalidUnitFields.includes(`color-${idx}-${uIdx}`) ? 'text-rose-600' : 'text-gray-400'
+                                              }`}>Color <span className="text-rose-500">*</span></span>
                                               <input
                                                 type="text"
                                                 value={detail.color ?? v.color ?? ''}
@@ -4710,9 +4764,12 @@ export default function AdminInventory() {
                                                   details[uIdx] = { ...(details[uIdx] || {}), color: e.target.value };
                                                   updated[idx]!.unitDetails = details;
                                                   setAddVariants(updated);
+                                                  if (addInvalidUnitFields.includes(`color-${idx}-${uIdx}`)) {
+                                                    setAddInvalidUnitFields(prev => prev.filter(k => k !== `color-${idx}-${uIdx}`));
+                                                  }
                                                 }}
                                                 className="text-xs font-medium text-gray-900 outline-none bg-transparent placeholder-gray-400"
-                                                placeholder={v.color || 'e.g. Black'}
+                                                placeholder={v.color || 'Required: e.g. Black'}
                                               />
                                             </div>
                                           </div>
@@ -5424,8 +5481,14 @@ export default function AdminInventory() {
                                                     placeholder={autoId}
                                                   />
                                                 </div>
-                                                <div className="col-span-4 flex flex-col border-l border-gray-100 pl-2">
-                                                  <span className="text-[9px] font-bold text-gray-400 uppercase">IMEI</span>
+                                                <div className={`col-span-4 flex flex-col border-l pl-2 rounded-lg transition-colors ${
+                                                  editInvalidUnitFields.includes(`imei-${idx}-${uIdx}`)
+                                                    ? 'border-rose-400 bg-rose-50/90 ring-1 ring-rose-400 px-2 py-0.5'
+                                                    : 'border-gray-100'
+                                                }`}>
+                                                  <span className={`text-[9px] font-bold uppercase ${
+                                                    editInvalidUnitFields.includes(`imei-${idx}-${uIdx}`) ? 'text-rose-600' : 'text-gray-400'
+                                                  }`}>IMEI <span className="text-rose-500">*</span></span>
                                                   <input
                                                     type="text"
                                                     value={detail.imei || ''}
@@ -5435,13 +5498,22 @@ export default function AdminInventory() {
                                                       details[uIdx] = { ...(details[uIdx] || {}), imei: e.target.value };
                                                       updated[idx]!.unitDetails = details;
                                                       setEditVariants(updated);
+                                                      if (editInvalidUnitFields.includes(`imei-${idx}-${uIdx}`)) {
+                                                        setEditInvalidUnitFields(prev => prev.filter(k => k !== `imei-${idx}-${uIdx}`));
+                                                      }
                                                     }}
                                                     className="text-xs font-mono font-semibold text-gray-900 outline-none bg-transparent placeholder-gray-400"
-                                                    placeholder="Enter 14-16 digit IMEI"
+                                                    placeholder="Required: 14-16 digit IMEI"
                                                   />
                                                 </div>
-                                                <div className="col-span-3 flex flex-col border-l border-gray-100 pl-2">
-                                                  <span className="text-[9px] font-bold text-gray-400 uppercase">Color</span>
+                                                <div className={`col-span-3 flex flex-col border-l pl-2 rounded-lg transition-colors ${
+                                                  editInvalidUnitFields.includes(`color-${idx}-${uIdx}`)
+                                                    ? 'border-rose-400 bg-rose-50/90 ring-1 ring-rose-400 px-2 py-0.5'
+                                                    : 'border-gray-100'
+                                                }`}>
+                                                  <span className={`text-[9px] font-bold uppercase ${
+                                                    editInvalidUnitFields.includes(`color-${idx}-${uIdx}`) ? 'text-rose-600' : 'text-gray-400'
+                                                  }`}>Color <span className="text-rose-500">*</span></span>
                                                   <input
                                                     type="text"
                                                     value={detail.color ?? v.color ?? ''}
@@ -5451,9 +5523,12 @@ export default function AdminInventory() {
                                                       details[uIdx] = { ...(details[uIdx] || {}), color: e.target.value };
                                                       updated[idx]!.unitDetails = details;
                                                       setEditVariants(updated);
+                                                      if (editInvalidUnitFields.includes(`color-${idx}-${uIdx}`)) {
+                                                        setEditInvalidUnitFields(prev => prev.filter(k => k !== `color-${idx}-${uIdx}`));
+                                                      }
                                                     }}
                                                     className="text-xs font-medium text-gray-900 outline-none bg-transparent placeholder-gray-400"
-                                                    placeholder={v.color || 'e.g. Black'}
+                                                    placeholder={v.color || 'Required: e.g. Black'}
                                                   />
                                                 </div>
                                               </div>
