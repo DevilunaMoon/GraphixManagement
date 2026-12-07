@@ -11,6 +11,7 @@ import {
   ShieldCheck, Smartphone, CheckCircle2, Clock
 } from "lucide-react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import AccordionGallery from "../components/ui/AccordionGallery";
 
 interface FacebookBranch {
   id: string;
@@ -1118,7 +1119,7 @@ export default function HomePage() {
           onClick={() => setActiveBranchModal(null)}
         >
           <div
-            className="bg-gray-900 border border-gray-800 rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl animate-in zoom-in-95 text-white"
+            className="bg-gray-900 border border-gray-800 rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl animate-in zoom-in-95 text-white"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
@@ -1166,47 +1167,66 @@ export default function HomePage() {
                 );
               }
 
+              const galleryItems = currentPhotos.map((p: any, idx: number) => ({
+                id: p.id || String(idx),
+                image: p.photoUrl,
+                label: p.title || `${activeBranchModal} Branch Photo ${idx + 1}`,
+                caption: p.caption || undefined,
+              }));
+
               return (
                 <div className="flex flex-col flex-1 overflow-y-auto">
-                  {/* Main Image Stage */}
-                  <div className="relative w-full h-[380px] sm:h-[460px] bg-black flex items-center justify-center overflow-hidden select-none">
-                    <img
-                      src={currentPhoto.photoUrl}
-                      alt={currentPhoto.title || `${activeBranchModal} Photo`}
-                      className="max-h-full max-w-full object-contain"
+                  {/* Interactive React Bits Accordion Gallery Stage */}
+                  <div className="relative w-full p-4 sm:p-6 bg-[#07060d] border-b border-gray-800/80">
+                    <AccordionGallery
+                      items={galleryItems}
+                      activeIndex={modalPhotoIndex}
+                      onActiveChange={setModalPhotoIndex}
+                      expandRatio={0.54}
+                      trigger="hover"
+                      accentColor="#ffffff"
+                      overlayColor="#060010"
+                      heightClassName="h-[360px] sm:h-[440px]"
                     />
 
-                    {/* Navigation Arrows */}
-                    {currentPhotos.length > 1 && (
-                      <>
-                        <button
-                          onClick={() => setModalPhotoIndex((prev) => (prev > 0 ? prev - 1 : currentPhotos.length - 1))}
-                          className="absolute left-4 top-1/2 -translate-y-1/2 p-3 bg-black/60 hover:bg-black/90 text-white rounded-full transition border border-white/20 cursor-pointer shadow-lg"
-                          title="Previous Photo"
-                        >
-                          <ChevronLeft size={24} />
-                        </button>
-                        <button
-                          onClick={() => setModalPhotoIndex((prev) => (prev < currentPhotos.length - 1 ? prev + 1 : 0))}
-                          className="absolute right-4 top-1/2 -translate-y-1/2 p-3 bg-black/60 hover:bg-black/90 text-white rounded-full transition border border-white/20 cursor-pointer shadow-lg"
-                          title="Next Photo"
-                        >
-                          <ChevronRight size={24} />
-                        </button>
-                      </>
-                    )}
-
-                    {/* Counter Indicator */}
-                    <div className="absolute bottom-4 right-4 bg-black/70 backdrop-blur-md px-3 py-1 rounded-full text-xs font-bold text-white border border-white/10">
-                      {modalPhotoIndex + 1} of {currentPhotos.length}
+                    {/* Subtle Controls & Counter Bar */}
+                    <div className="mt-4 flex items-center justify-between gap-3 flex-wrap">
+                      <span className="text-xs text-gray-400 font-medium">
+                        Hover, click, or use arrow keys to expand panels
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {currentPhotos.length > 1 && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setModalPhotoIndex((prev) => (prev > 0 ? prev - 1 : currentPhotos.length - 1))}
+                              className="p-2 bg-white/10 hover:bg-white/20 text-white rounded-xl transition border border-white/15 cursor-pointer"
+                              title="Previous Photo"
+                            >
+                              <ChevronLeft size={16} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setModalPhotoIndex((prev) => (prev < currentPhotos.length - 1 ? prev + 1 : 0))}
+                              className="p-2 bg-white/10 hover:bg-white/20 text-white rounded-xl transition border border-white/15 cursor-pointer"
+                              title="Next Photo"
+                            >
+                              <ChevronRight size={16} />
+                            </button>
+                          </>
+                        )}
+                        <div className="bg-white/10 backdrop-blur-md px-3 py-1.5 rounded-xl text-xs font-bold text-white border border-white/15">
+                          {modalPhotoIndex + 1} of {currentPhotos.length}
+                        </div>
+                      </div>
                     </div>
                   </div>
 
-                  {/* Photo Details & Thumbnails */}
-                  <div className="p-6 bg-gray-900 border-t border-gray-800 flex flex-col gap-4">
+                  {/* Active Photo Details */}
+                  <div className="px-6 py-4 bg-gray-900 flex flex-col gap-2">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div>
-                        <h4 className="text-lg font-bold text-white m-0">
+                        <h4 className="text-base sm:text-lg font-bold text-white m-0">
                           {currentPhoto.title || `${activeBranchModal} Branch Photo`}
                         </h4>
                         {currentPhoto.caption && (
@@ -1219,25 +1239,6 @@ export default function HomePage() {
                         Uploaded: {new Date(currentPhoto.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}
                       </span>
                     </div>
-
-                    {/* Thumbnails if multiple */}
-                    {currentPhotos.length > 1 && (
-                      <div className="flex items-center gap-3 overflow-x-auto pb-2 pt-1">
-                        {currentPhotos.map((p, idx) => (
-                          <button
-                            key={p.id || idx}
-                            onClick={() => setModalPhotoIndex(idx)}
-                            className={`relative w-20 h-14 rounded-xl overflow-hidden border-2 shrink-0 transition-all cursor-pointer p-0 bg-transparent ${
-                              modalPhotoIndex === idx
-                                ? 'border-[#bd00ff] ring-2 ring-[#bd00ff]/30 scale-105'
-                                : 'border-gray-800 opacity-60 hover:opacity-100'
-                            }`}
-                          >
-                            <img src={p.photoUrl} alt="thumbnail" className="w-full h-full object-cover" />
-                          </button>
-                        ))}
-                      </div>
-                    )}
                   </div>
                 </div>
               );
