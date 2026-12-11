@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { ReceiptText, Search, UserCircle2, Download, X, CheckCircle2, Building2, Smartphone, Box, Edit2, CreditCard, Banknote, Layers, Clock, RotateCcw, ShieldCheck } from 'lucide-react';
+import { ReceiptText, Search, UserCircle2, FileSpreadsheet, X, CheckCircle2, Building2, Smartphone, Box, Edit2, CreditCard, Banknote, Layers, Clock, RotateCcw, ShieldCheck } from 'lucide-react';
 import DatePicker from '../../components/ui/DatePicker';
 import PaymentMethodDropdown from '../../components/ui/PaymentMethodDropdown';
 import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdown';
@@ -12,6 +12,7 @@ import CustomerDetailsModal from '../../components/Common/CustomerDetailsModal';
 import CashierImeiPromptModal from '../../components/CashierSide/CashierImeiPromptModal';
 import { formatDisplayInvoiceId } from '../../lib/invoice';
 import { isIPhoneProduct } from '../../lib/imei';
+import { downloadOrderHistoryExcel, OrderHistoryExcelRow } from '../../lib/order-history-excel';
 import { AppPagination } from '../../components/ui/pagination';
 import { FadeArc } from '../../components/ui/FadeArc';
 
@@ -154,6 +155,7 @@ export default function AdminTransactions({ type = "full" }: { type?: "full" | "
   const itemsPerPage = 8;
 
   const [settlingTxId, setSettlingTxId] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
   const showToast = (message: string, type: 'success' | 'error' = 'success') => {
@@ -265,59 +267,86 @@ export default function AdminTransactions({ type = "full" }: { type?: "full" | "
     setCurrentPage(1);
   };
 
-  const handleExportCsv = () => {
-    if (filteredTransactions.length === 0) return;
-    const escapeCsv = (val: unknown) => {
-      const str = String(val ?? '');
-      return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
-    };
-    const headers = [
-      'Invoice ID',
-      'Branch',
-      'Customer Name',
-      'Customer Email',
-      'Device',
-      'Quantity',
-      'Variations',
-      'IMEI',
-      'Payment Method',
-      'Amount',
-      'Date',
-    ];
-    const rows = filteredTransactions.map((tx) => {
-      const amountVal =
-        tx.amount > 0 ? tx.amount : tx.device?.price || 0;
-      const dateVal = new Date(tx.createdAt).toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
+  const handleExportExcel = async () => {
+    if (exporting || filteredTransactions.length === 0) return;
+    setExporting(true);
+    try {
+      let exportRows: Transaction[] = filteredTransactions;
+      try {
+        const res = await fetch(
+          `/api/transactions?type=${type}&page=1&limit=5000&search=${encodeURIComponent(searchTerm)}&date=${filterDate}&branch=${encodeURIComponent(selectedBranch)}&imeiStatus=${encodeURIComponent(imeiStatus)}&paymentMethod=${encodeURIComponent(paymentMethod)}`
+        );
+        if (res.ok) {
+          const data = await res.json();
+          if (data && Array.isArray(data.transactions) && data.transactions.length > 0) {
+            exportRows = data.transactions;
+          }
+        }
+      } catch (fetchErr) {
+        console.warn('Could not fetch full filtered dataset for Excel export, falling back to current page:', fetchErr);
+      }
+
+      const mappedRows: OrderHistoryExcelRow[] = exportRows.map((tx) => {
+        const amountVal = tx.amount > 0 ? tx.amount : tx.device?.price || 0;
+        const dateVal = new Date(tx.createdAt).toLocaleDateString('en-US', {
+          year: 'numeric',
+          month: 'short',
+          day: 'numeric',
+        });
+        const isIphone = isIPhoneProduct(tx.device?.name || '');
+        const hasImei = Boolean(tx.imei);
+        return {
+          invoiceId: formatDisplayInvoiceId(tx.referenceId || tx.id, tx.branch),
+          branch: tx.branch || 'Tagoloan',
+          customerName: tx.user?.name || 'Anonymous',
+          customerEmail: tx.user?.email || '',
+          deviceName: tx.device?.name || 'Device',
+          quantity: tx.quantity || 1,
+          variations: formatVariations(tx.variations),
+          imei: tx.imei || (isIphone ? 'Pending Pickup' : '—'),
+          isImeiLinked: hasImei,
+          isImeiPending: !hasImei && isIphone,
+          paymentMethod: tx.paymentType || 'Cash',
+          amount: amountVal,
+          date: dateVal,
+        };
       });
-      return [
-        formatDisplayInvoiceId(tx.referenceId || tx.id, tx.branch),
-        tx.branch || 'Tagoloan',
-        tx.user?.name || 'Anonymous',
-        tx.user?.email || '',
-        tx.device?.name || 'Device',
-        tx.quantity,
-        formatVariations(tx.variations),
-        tx.imei || (isIPhoneProduct(tx.device?.name || '') ? 'Pending Pickup' : ''),
-        tx.paymentType || 'Cash',
-        amountVal,
-        dateVal,
-      ]
-        .map(escapeCsv)
-        .join(',');
-    });
-    const csvContent = [headers.join(','), ...rows].join('\r\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `Graphix_Order_History_${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+
+      const activeFilterParts: string[] = [];
+      if (searchTerm) activeFilterParts.push(`Search: "${searchTerm}"`);
+      if (filterDate) activeFilterParts.push(`Date: ${filterDate}`);
+      if (imeiStatus !== 'all') activeFilterParts.push(`Device IMEI: ${imeiStatus}`);
+      if (paymentMethod !== 'all') activeFilterParts.push(`Payment: ${paymentMethod}`);
+      const filterSummary =
+        activeFilterParts.length > 0 ? activeFilterParts.join(' • ') : 'No filters applied (All records)';
+
+      let scopeLabel = 'All Branches';
+      if (isSuperAdmin) {
+        scopeLabel =
+          selectedBranch === 'all'
+            ? 'All Branches'
+            : selectedBranch.toLowerCase().includes('branch')
+            ? selectedBranch
+            : `${selectedBranch} Branch`;
+      } else {
+        const branchName = exportRows[0]?.branch || 'Branch';
+        scopeLabel = branchName.toLowerCase().includes('branch') ? branchName : `${branchName} Branch`;
+      }
+
+      await downloadOrderHistoryExcel({
+        reportTitle: type === 'downpayment' ? 'Reservation Downpayments Report' : 'Order History Report',
+        sheetName: type === 'downpayment' ? 'Downpayments' : 'Order History',
+        scopeLabel,
+        filterSummary,
+        filePrefix: type === 'downpayment' ? 'Graphix_Downpayments' : 'Graphix_Order_History',
+        rows: mappedRows,
+      });
+    } catch (err) {
+      console.error('Excel export failed:', err);
+      showToast('Failed to export Excel report.', 'error');
+    } finally {
+      setExporting(false);
+    }
   };
 
   // KPI computations for loaded page
@@ -368,12 +397,12 @@ export default function AdminTransactions({ type = "full" }: { type?: "full" | "
 
           <button
             type="button"
-            onClick={handleExportCsv}
-            disabled={loading || filteredTransactions.length === 0}
+            onClick={handleExportExcel}
+            disabled={loading || exporting || filteredTransactions.length === 0}
             className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-[#7e22ce] border border-purple-200 font-bold text-xs sm:text-sm transition-all cursor-pointer shadow-2xs disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
           >
-            <Download size={16} />
-            <span>Export CSV</span>
+            <FileSpreadsheet size={16} />
+            <span>{exporting ? 'Exporting...' : 'Export Excel'}</span>
           </button>
         </div>
 
