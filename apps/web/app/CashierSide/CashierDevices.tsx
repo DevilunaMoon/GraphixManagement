@@ -1134,9 +1134,34 @@ export default function CashierDevices() {
     setNewDeviceImagePreviews(prev => [...prev, ...newPreviews]);
   };
 
+  const handleRemoveAddProductImage = (idx: number) => {
+    const previewToRevoke = newDeviceImagePreviews[idx];
+    if (previewToRevoke && previewToRevoke.startsWith('blob:')) {
+      URL.revokeObjectURL(previewToRevoke);
+    }
+    setNewDeviceImages(prev => prev.filter((_, i) => i !== idx));
+    setNewDeviceImagePreviews(prev => prev.filter((_, i) => i !== idx));
+  };
+
+  const handleMoveAddProductImage = (fromIdx: number, toIdx: number) => {
+    if (toIdx < 0 || toIdx >= newDeviceImages.length) return;
+    setNewDeviceImages(prev => {
+      const updated = [...prev];
+      const [item] = updated.splice(fromIdx, 1);
+      if (item) updated.splice(toIdx, 0, item);
+      return updated;
+    });
+    setNewDeviceImagePreviews(prev => {
+      const updated = [...prev];
+      const [item] = updated.splice(fromIdx, 1);
+      if (item) updated.splice(toIdx, 0, item);
+      return updated;
+    });
+  };
+
   const handleAddProduct = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!newDeviceName || !newDeviceCost || !newDevicePrice || !newDeviceCategory) {
+    if (!newDeviceName || !newDevicePrice || !newDeviceCategory) {
       alert("Please fill in all required fields.");
       return;
     }
@@ -1145,13 +1170,17 @@ export default function CashierDevices() {
       return;
     }
 
+    const normalizedBranch = (userBranch || 'Tagoloan').trim().toLowerCase();
+
     // Strict IMEI & Color validation for non-accessory phones/devices
     const selectedAddCatName = categories.find((c: any) => c.id === newDeviceCategory)?.name || newDeviceCategory;
     if (!isAccessoryProduct(selectedAddCatName, newDeviceType, newDeviceName) && addVariants.length > 0) {
       const validation = validateRequiredPhoneUnits(addVariants, (v) =>
-        (parseInt(v.tagoloanStock || '0', 10) || 0) +
-        (parseInt(v.villanuevaStock || '0', 10) || 0) +
-        (parseInt(v.jasaanStock || '0', 10) || 0)
+        normalizedBranch === 'villanueva'
+          ? parseInt(v.villanuevaStock || '0', 10) || 0
+          : normalizedBranch === 'jasaan'
+            ? parseInt(v.jasaanStock || '0', 10) || 0
+            : parseInt(v.tagoloanStock || '0', 10) || 0
       );
       if (!validation.valid) {
         setAddUnitValidationError(validation.error || 'Please fill in all required IMEI and Color fields.');
@@ -1166,7 +1195,7 @@ export default function CashierDevices() {
     setIsAdding(true);
     const formData = new FormData();
     formData.append('deviceName', newDeviceName);
-    formData.append('deviceCost', newDeviceCost);
+    formData.append('deviceCost', newDeviceCost || newDevicePrice || '0');
     formData.append('devicePrice', newDevicePrice);
     formData.append('deviceDiscount', newDeviceDiscount || '0');
     formData.append('discountStartDate', newDeviceDiscountStartDate ? new Date(`${newDeviceDiscountStartDate}T00:00:00`).toISOString() : '');
@@ -1185,10 +1214,10 @@ export default function CashierDevices() {
       const processedVariants = addVariants.map((v, idx) => {
         const resolvedName = v.name?.trim() || (v.color && v.storage ? `${v.color} - ${v.storage}` : (v.storage || v.color || 'Standard'));
         const autoProdId = v.productId?.trim() || generateAutoProductId(newDeviceName, resolvedName);
-        const tagStock = userBranch === 'Tagoloan' ? parseInt(v.tagoloanStock || '0', 10) : 0;
-        const vilStock = userBranch === 'Villanueva' ? parseInt(v.villanuevaStock || '0', 10) : 0;
-        const jasStock = userBranch === 'Jasaan' ? parseInt(v.jasaanStock || '0', 10) : 0;
-        const varTotal = parseInt(v.tagoloanStock || '0', 10) + parseInt(v.villanuevaStock || '0', 10) + parseInt(v.jasaanStock || '0', 10);
+        const tagStock = normalizedBranch === 'tagoloan' ? (parseInt(v.tagoloanStock || '0', 10) || 0) : 0;
+        const vilStock = normalizedBranch === 'villanueva' ? (parseInt(v.villanuevaStock || '0', 10) || 0) : 0;
+        const jasStock = normalizedBranch === 'jasaan' ? (parseInt(v.jasaanStock || '0', 10) || 0) : 0;
+        const varTotal = tagStock + vilStock + jasStock;
         totalComputedStock += varTotal;
 
         const startIdx = getVariantStartUnitIndex(addVariants, idx, addSequenceOffset);
@@ -1213,11 +1242,11 @@ export default function CashierDevices() {
           unitDetails: resolvedUnitDetails,
           uniqueId: resolvedUniqueIds[0] || generateUniqueDeviceId(newDeviceName, userBranch, startIdx),
           price: v.price || newDevicePrice,
-          cost: v.cost || newDeviceCost,
+          cost: v.cost || newDeviceCost || newDevicePrice,
           stock: varTotal,
-          tagoloanStock: parseInt(v.tagoloanStock || '0', 10),
-          villanuevaStock: parseInt(v.villanuevaStock || '0', 10),
-          jasaanStock: parseInt(v.jasaanStock || '0', 10)
+          tagoloanStock: tagStock,
+          villanuevaStock: vilStock,
+          jasaanStock: jasStock
         };
       });
 
@@ -3566,7 +3595,7 @@ export default function CashierDevices() {
                     onChange={(e) => setNewDeviceIsPreOwned(e.target.value === 'pre-owned')}
                     className="w-full border border-purple-300 bg-white rounded-xl p-2.5 text-sm font-bold text-[#5c0099] outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer shadow-2xs"
                   >
-                    <option value="new">New</option>
+                    <option value="new">Brand New</option>
                     <option value="pre-owned">Pre-Owned</option>
                   </select>
                 </div>
@@ -3595,34 +3624,25 @@ export default function CashierDevices() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Branch</label>
+                  <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Origin / Branch *</label>
                   <div className="w-full bg-gray-100 border border-gray-200 rounded-xl p-2.5 text-sm font-bold text-gray-700">
-                    {userBranch} Branch
+                    {userBranch || 'Tagoloan'} Branch
                   </div>
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Base Cost (₱) *</label>
-                  <input
-                    type="number"
-                    min="0"
-                    placeholder="4500"
-                    value={newDeviceCost}
-                    onChange={(e) => setNewDeviceCost(e.target.value)}
-                    className="w-full border border-gray-300 bg-white text-gray-900 placeholder-gray-400 rounded-xl p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-purple-500 shadow-2xs"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Base Price (₱) *</label>
+                  <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Price Unit (₱) *</label>
                   <input
                     type="number"
                     min="0"
                     placeholder="5999"
                     value={newDevicePrice}
-                    onChange={(e) => setNewDevicePrice(e.target.value)}
-                    className="w-full border border-gray-300 bg-white text-[#5c0099] placeholder-gray-400 rounded-xl p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-purple-500 shadow-2xs"
+                    onChange={(e) => {
+                      setNewDevicePrice(e.target.value);
+                      setNewDeviceCost(e.target.value);
+                    }}
+                    className="w-full bg-white border border-purple-300 rounded-xl p-2.5 text-sm font-bold text-[#5c0099] outline-none focus:ring-2 focus:ring-purple-500 placeholder:text-gray-400"
                     required
                   />
                 </div>
@@ -3631,25 +3651,23 @@ export default function CashierDevices() {
                   <select
                     value={newDeviceType}
                     onChange={(e) => setNewDeviceType(e.target.value)}
-                    className="w-full border border-gray-300 bg-white text-gray-900 rounded-xl p-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer shadow-2xs"
+                    className="w-full bg-white text-gray-900 border border-gray-300 rounded-xl p-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer"
                   >
                     <option value="Smartphone">Smartphone</option>
                     <option value="Laptop">Laptop</option>
-                    <option value="iPad">iPad / Tablet</option>
-                    <option value="TV">TV</option>
-                    <option value="Speaker">Speaker</option>
+                    <option value="Tablet">Tablet</option>
                     <option value="Accessories">Accessories</option>
                   </select>
                 </div>
               </div>
 
-              {/* Units & Storage Variants Table */}
+              {/* Storage Variants & Initial Branch Stock */}
               <div className="bg-purple-50/50 p-4 rounded-2xl border border-purple-200 flex flex-col gap-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Layers size={18} className="text-[#5c0099]" />
                     <h4 className="font-bold text-sm text-gray-900 uppercase tracking-wider">
-                      Units, Color & Internal Storage
+                      Units, Color & Initial Branch Stock
                     </h4>
                   </div>
                   <button
@@ -3666,12 +3684,196 @@ export default function CashierDevices() {
                   </button>
                 </div>
 
-                <div className="overflow-x-auto">
+                {/* MOBILE VIEW: Stacked Cards - NO SIDE SCROLLING */}
+                <div className="flex flex-col gap-3 md:hidden">
+                  {addVariants.map((v, idx) => {
+                    const unitsCount = getVariantStockCount(v);
+                    const startIdx = getVariantStartUnitIndex(addVariants, idx, addSequenceOffset);
+                    const activeBranchLower = (userBranch || 'Tagoloan').toLowerCase();
+                    return (
+                    <div
+                      key={idx}
+                      className="bg-white rounded-xl p-3.5 border border-purple-200 shadow-xs flex flex-col gap-2.5 text-left"
+                    >
+                      {/* Card Header: Unit Tag + Remove */}
+                      <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="bg-purple-100 text-[#5c0099] text-xs font-black px-2.5 py-1 rounded-lg">
+                            {v.storage || v.name || `Unit #${idx + 1}`}
+                          </span>
+                          {v.color && (
+                            <span className="bg-gray-100 text-gray-700 text-[11px] font-semibold px-2 py-0.5 rounded-md">
+                              {v.color}
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setAddVariants(prev => prev.filter((_, i) => i !== idx))}
+                          className="text-rose-500 hover:text-rose-700 p-1.5 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
+                          title="Remove Unit"
+                        >
+                          <X size={16} />
+                        </button>
+                      </div>
+
+                      {/* Row 1: Unit (Read-only) */}
+                      <div>
+                        <label className="text-[10px] font-bold text-gray-600 uppercase tracking-wider block mb-0.5">Unit</label>
+                        <input
+                          type="text"
+                          readOnly
+                          disabled
+                          tabIndex={-1}
+                          value={v.name}
+                          className="w-full bg-gray-100 text-gray-700 border border-gray-200 rounded-lg p-2 text-xs font-bold outline-none cursor-not-allowed select-none pointer-events-none"
+                          placeholder="32 GB"
+                        />
+                      </div>
+
+                      {/* Row 2: Stock */}
+                      <div>
+                        <label className="text-[10px] font-bold text-gray-600 uppercase tracking-wider block mb-1">Stock</label>
+                        <div>
+                          <span className="text-[10px] text-gray-500 block mb-0.5">{userBranch || 'Tagoloan'} Stock</span>
+                          <input
+                            type="number"
+                            min="0"
+                            value={
+                              activeBranchLower === 'villanueva' ? v.villanuevaStock :
+                              activeBranchLower === 'jasaan' ? v.jasaanStock :
+                              v.tagoloanStock
+                            }
+                            onChange={(e) => {
+                              const updated = [...addVariants];
+                              const val = e.target.value;
+                              if (activeBranchLower === 'villanueva') {
+                                updated[idx]!.villanuevaStock = val;
+                                updated[idx]!.tagoloanStock = '0';
+                                updated[idx]!.jasaanStock = '0';
+                              } else if (activeBranchLower === 'jasaan') {
+                                updated[idx]!.jasaanStock = val;
+                                updated[idx]!.tagoloanStock = '0';
+                                updated[idx]!.villanuevaStock = '0';
+                              } else {
+                                updated[idx]!.tagoloanStock = val;
+                                updated[idx]!.villanuevaStock = '0';
+                                updated[idx]!.jasaanStock = '0';
+                              }
+                              setAddVariants(updated);
+                            }}
+                            className="w-full bg-white text-gray-900 border border-gray-300 rounded-lg p-1.5 text-xs font-bold text-center outline-none focus:ring-2 focus:ring-purple-500"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Row 3: Price */}
+                      <div>
+                        <label className="text-[10px] font-bold text-gray-600 uppercase tracking-wider block mb-0.5">Price (₱)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          placeholder={newDevicePrice || "5999"}
+                          value={v.price}
+                          onChange={(e) => {
+                            const updated = [...addVariants];
+                            updated[idx]!.price = e.target.value;
+                            setAddVariants(updated);
+                          }}
+                          className="w-full bg-white text-[#5c0099] border border-purple-300 rounded-lg p-2 text-xs font-bold outline-none focus:ring-2 focus:ring-purple-500"
+                        />
+                      </div>
+
+                      {/* Mobile Per-Unit Unique ID, IMEI & Color */}
+                      {unitsCount > 0 && (
+                        <div className="pt-2 border-t border-purple-100 flex flex-col gap-2">
+                          <span className="text-[10px] font-bold text-purple-900 uppercase tracking-wider flex items-center gap-1">
+                            <Smartphone className="w-3 h-3 text-purple-600" />
+                            Unit Details — Unique ID, IMEI &amp; Color ({unitsCount})
+                          </span>
+                          {Array.from({ length: unitsCount }).map((_, uIdx) => {
+                            const defaultId = generateUniqueDeviceId(newDeviceName || 'MODEL', userBranch, startIdx + uIdx);
+                            const detail = v.unitDetails?.[uIdx] || {};
+                            const currentId = (detail.uniqueId && !detail.uniqueId.startsWith('MODEL-'))
+                              ? detail.uniqueId
+                              : ((v.uniqueIds?.[uIdx] && !v.uniqueIds[uIdx]?.startsWith('MODEL-')) ? v.uniqueIds[uIdx] : defaultId);
+                            return (
+                              <div key={uIdx} className="bg-purple-50/50 border border-purple-200 rounded-lg p-2 flex flex-col gap-1.5">
+                                <span className="text-[10px] font-bold text-purple-700">Unit #{startIdx + uIdx}</span>
+                                <input
+                                  type="text"
+                                  value={currentId}
+                                  onChange={(e) => {
+                                    const updated = [...addVariants];
+                                    const uIds = [...(updated[idx]!.uniqueIds || [])];
+                                    const details = [...(updated[idx]!.unitDetails || [])];
+                                    const val = e.target.value.toUpperCase();
+                                    uIds[uIdx] = val;
+                                    details[uIdx] = { ...(details[uIdx] || {}), uniqueId: val };
+                                    updated[idx]!.uniqueIds = uIds;
+                                    updated[idx]!.unitDetails = details;
+                                    setAddVariants(updated);
+                                  }}
+                                  className="w-full bg-white border border-purple-200 rounded-md px-2 py-1 text-xs font-mono font-bold text-purple-900 uppercase outline-none"
+                                  placeholder={defaultId}
+                                />
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    maxLength={16}
+                                    value={detail.imei || ''}
+                                    onChange={(e) => {
+                                      const cleanImei = e.target.value.replace(/\D/g, '').slice(0, 16);
+                                      const updated = [...addVariants];
+                                      const details = [...(updated[idx]!.unitDetails || [])];
+                                      details[uIdx] = { ...(details[uIdx] || {}), imei: cleanImei };
+                                      updated[idx]!.unitDetails = details;
+                                      setAddVariants(updated);
+                                      if (addInvalidUnitFields.includes(`imei-${idx}-${uIdx}`)) {
+                                        setAddInvalidUnitFields(prev => prev.filter(k => k !== `imei-${idx}-${uIdx}`));
+                                      }
+                                    }}
+                                    className={`w-full bg-white border rounded-md px-2 py-1 text-xs font-mono text-gray-900 outline-none focus:border-purple-500 ${
+                                      addInvalidUnitFields.includes(`imei-${idx}-${uIdx}`) ? 'border-rose-400 bg-rose-50/90' : 'border-gray-300'
+                                    }`}
+                                    placeholder="Required: 14-16 digit IMEI"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={detail.color ?? v.color ?? ''}
+                                    onChange={(e) => {
+                                      const updated = [...addVariants];
+                                      const details = [...(updated[idx]!.unitDetails || [])];
+                                      details[uIdx] = { ...(details[uIdx] || {}), color: e.target.value };
+                                      updated[idx]!.unitDetails = details;
+                                      setAddVariants(updated);
+                                      if (addInvalidUnitFields.includes(`color-${idx}-${uIdx}`)) {
+                                        setAddInvalidUnitFields(prev => prev.filter(k => k !== `color-${idx}-${uIdx}`));
+                                      }
+                                    }}
+                                    className={`w-full bg-white border rounded-md px-2 py-1 text-xs font-medium text-gray-900 outline-none focus:border-purple-500 ${
+                                      addInvalidUnitFields.includes(`color-${idx}-${uIdx}`) ? 'border-rose-400 bg-rose-50/90' : 'border-gray-300'
+                                    }`}
+                                    placeholder={v.color || 'Required: e.g. Black'}
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );})}
+                </div>
+
+                {/* DESKTOP VIEW: Full Table (Unit > Stock > Price) */}
+                <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-xs text-left bg-white rounded-xl border border-purple-100 overflow-hidden">
                     <thead>
                       <tr className="bg-purple-100/70 text-purple-900 font-bold border-b border-purple-200">
                         <th className="py-2.5 px-3">Unit</th>
-                        <th className="py-2.5 px-3 text-center">{userBranch} Stock</th>
+                        <th className="py-2.5 px-3 text-center">{userBranch || 'Tagoloan'} Stock</th>
                         <th className="py-2.5 px-3 text-right">Price (₱)</th>
                         <th className="py-2.5 px-2 text-center"></th>
                       </tr>
@@ -3680,6 +3882,7 @@ export default function CashierDevices() {
                       {addVariants.map((v, idx) => {
                         const unitsCount = getVariantStockCount(v);
                         const startIdx = getVariantStartUnitIndex(addVariants, idx, addSequenceOffset);
+                        const activeBranchLower = (userBranch || 'Tagoloan').toLowerCase();
 
                         return (
                           <Fragment key={idx}>
@@ -3699,15 +3902,30 @@ export default function CashierDevices() {
                                 <input
                                   type="number"
                                   min="0"
-                                  value={userBranch === 'Tagoloan' ? v.tagoloanStock : (userBranch === 'Villanueva' ? v.villanuevaStock : v.jasaanStock)}
+                                  value={
+                                    activeBranchLower === 'villanueva' ? v.villanuevaStock :
+                                    activeBranchLower === 'jasaan' ? v.jasaanStock :
+                                    v.tagoloanStock
+                                  }
                                   onChange={(e) => {
                                     const updated = [...addVariants];
-                                    if (userBranch === 'Tagoloan') updated[idx]!.tagoloanStock = e.target.value;
-                                    else if (userBranch === 'Villanueva') updated[idx]!.villanuevaStock = e.target.value;
-                                    else updated[idx]!.jasaanStock = e.target.value;
+                                    const val = e.target.value;
+                                    if (activeBranchLower === 'villanueva') {
+                                      updated[idx]!.villanuevaStock = val;
+                                      updated[idx]!.tagoloanStock = '0';
+                                      updated[idx]!.jasaanStock = '0';
+                                    } else if (activeBranchLower === 'jasaan') {
+                                      updated[idx]!.jasaanStock = val;
+                                      updated[idx]!.tagoloanStock = '0';
+                                      updated[idx]!.villanuevaStock = '0';
+                                    } else {
+                                      updated[idx]!.tagoloanStock = val;
+                                      updated[idx]!.villanuevaStock = '0';
+                                      updated[idx]!.jasaanStock = '0';
+                                    }
                                     setAddVariants(updated);
                                   }}
-                                  className="border border-gray-300 bg-white text-gray-900 rounded-lg p-1.5 text-xs font-bold w-20 text-center outline-none focus:ring-1 focus:ring-purple-500 shadow-2xs"
+                                  className="border border-gray-300 bg-white text-gray-900 rounded-lg p-1.5 text-xs font-bold w-20 text-center outline-none focus:ring-2 focus:ring-purple-500 shadow-2xs"
                                 />
                               </td>
                               <td className="py-2 px-3 text-right">
@@ -3848,53 +4066,133 @@ export default function CashierDevices() {
                 </div>
               </div>
 
-              {/* Product Photos Upload (1 to 5) */}
-              <div className="flex flex-col gap-2">
-                <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block">
-                  Product Photos (1 to 5 Images) *
-                </label>
-                <div className="flex flex-wrap items-center gap-3">
-                  {newDeviceImagePreviews.map((prevUrl, idx) => (
-                    <div key={idx} className="relative w-20 h-20 rounded-xl border-2 border-purple-200 overflow-hidden group">
-                      <img src={prevUrl} alt="preview" className="w-full h-full object-cover" />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNewDeviceImages(prev => prev.filter((_, i) => i !== idx));
-                          setNewDeviceImagePreviews(prev => prev.filter((_, i) => i !== idx));
-                        }}
-                        className="absolute top-1 right-1 bg-rose-600 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
-                      >
-                        <X size={12} />
-                      </button>
-                    </div>
-                  ))}
-
+              {/* Product Images (1 to 5 Images) */}
+              <div className="bg-purple-50/50 p-4 rounded-2xl border border-purple-200 flex flex-col gap-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <ImageIcon size={18} className="text-[#5c0099]" />
+                    <h4 className="font-bold text-sm text-gray-900 uppercase tracking-wider">
+                      Product Images * <span className="text-xs font-normal text-gray-500 normal-case">({newDeviceImages.length}/5 uploaded, 1 required)</span>
+                    </h4>
+                  </div>
                   {newDeviceImages.length < 5 && (
-                    <label className="w-20 h-20 rounded-xl border-2 border-dashed border-purple-300 flex flex-col items-center justify-center gap-1 cursor-pointer hover:bg-purple-50 text-purple-600 transition-colors">
-                      <Upload size={20} />
-                      <span className="text-[10px] font-bold">Add Photo</span>
+                    <label className="cursor-pointer text-xs font-bold text-[#5c0099] hover:text-[#450073] flex items-center gap-1.5 bg-white border border-purple-300 hover:border-[#5c0099] px-3 py-1.5 rounded-xl shadow-xs transition-all">
+                      <Plus size={14} /> Add Images
                       <input
                         type="file"
+                        accept="image/png, image/jpeg, image/jpg, image/webp"
                         multiple
-                        accept="image/*"
-                        onChange={(e) => e.target.files && handleAddProductImages(e.target.files)}
                         className="hidden"
+                        onChange={(e) => {
+                          if (e.target.files) handleAddProductImages(e.target.files);
+                          e.target.value = '';
+                        }}
                       />
                     </label>
                   )}
                 </div>
+
+                {newDeviceImages.length === 0 ? (
+                  <label className="border-2 border-dashed border-purple-300 hover:border-[#5c0099] bg-white rounded-2xl p-6 flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors group">
+                    <div className="w-12 h-12 rounded-full bg-purple-50 group-hover:bg-purple-100 text-[#5c0099] flex items-center justify-center transition-colors">
+                      <Upload size={22} />
+                    </div>
+                    <div className="text-center">
+                      <span className="text-sm font-bold text-[#5c0099] group-hover:underline">Click or drag images to upload</span>
+                      <p className="text-xs text-gray-500 mt-0.5">Upload 1 to 5 product images (JPG, PNG, WEBP, max 10MB each). Image 1 will be the primary cover.</p>
+                    </div>
+                    <input
+                      type="file"
+                      accept="image/png, image/jpeg, image/jpg, image/webp"
+                      multiple
+                      className="hidden"
+                      onChange={(e) => {
+                        if (e.target.files) handleAddProductImages(e.target.files);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+                      {newDeviceImagePreviews.map((previewUrl, idx) => (
+                        <div
+                          key={idx}
+                          className="group relative bg-white rounded-2xl border-2 border-purple-200 hover:border-[#5c0099] overflow-hidden flex flex-col shadow-xs transition-all"
+                        >
+                          {/* Header Badge */}
+                          <div className="p-1.5 flex items-center justify-between bg-purple-50/80 border-b border-purple-100">
+                            {idx === 0 ? (
+                              <span className="inline-flex items-center gap-1 bg-[#5c0099] text-white text-[10px] font-black px-1.5 py-0.5 rounded-md shadow-xs">
+                                <Sparkles size={10} /> Cover / Main
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center bg-gray-200 text-gray-700 text-[10px] font-bold px-1.5 py-0.5 rounded-md">
+                                Image {idx + 1}
+                              </span>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveAddProductImage(idx)}
+                              className="text-rose-500 hover:text-rose-700 hover:bg-rose-50 p-1 rounded-md transition-colors cursor-pointer"
+                              title="Remove Image"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+
+                          {/* Thumbnail Image */}
+                          <div className="aspect-square w-full p-2 bg-gray-50/50 flex items-center justify-center overflow-hidden">
+                            <img
+                              src={previewUrl}
+                              alt={`Product Preview ${idx + 1}`}
+                              className="w-full h-full object-contain mix-blend-multiply"
+                            />
+                          </div>
+
+                          {/* Reorder Buttons Footer */}
+                          <div className="p-1.5 flex items-center justify-between bg-white border-t border-gray-100">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => handleMoveAddProductImage(idx, idx - 1)}
+                              className="p-1 text-gray-500 hover:text-[#5c0099] hover:bg-purple-50 rounded disabled:opacity-20 disabled:hover:bg-transparent disabled:hover:text-gray-500 cursor-pointer"
+                              title="Move Left (Earlier in Gallery)"
+                            >
+                              <ChevronLeft size={14} />
+                            </button>
+                            <span className="text-[10px] font-bold text-gray-400">#{idx + 1}</span>
+                            <button
+                              type="button"
+                              disabled={idx === newDeviceImages.length - 1}
+                              onClick={() => handleMoveAddProductImage(idx, idx + 1)}
+                              className="p-1 text-gray-500 hover:text-[#5c0099] hover:bg-purple-50 rounded disabled:opacity-20 disabled:hover:bg-transparent disabled:hover:text-gray-500 cursor-pointer"
+                              title="Move Right (Later in Gallery)"
+                            >
+                              <ChevronRight size={14} />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <p className="text-[11px] text-gray-500 italic">
+                      💡 <strong className="text-gray-700">Display Order:</strong> Image 1 is the main product cover. Use the &larr; &rarr; arrows to reorder gallery images.
+                    </p>
+                  </div>
+                )}
               </div>
 
-              {/* Description / Specs */}
+              {/* Specs */}
               <div>
-                <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Specs / Description</label>
+                <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Specifications</label>
                 <textarea
-                  rows={3}
-                  placeholder="Technical specifications, included items, warranty notes..."
+                  rows={4}
+                  placeholder="Processor, Screen, RAM, Battery details..."
                   value={newDeviceSpecs}
                   onChange={(e) => setNewDeviceSpecs(e.target.value)}
-                  className="w-full border border-gray-300 bg-white text-gray-900 placeholder-gray-400 rounded-xl p-2.5 text-xs outline-none focus:ring-2 focus:ring-purple-500 shadow-2xs"
+                  className="w-full bg-white text-gray-900 border border-gray-300 rounded-xl p-3 text-sm min-h-[96px] outline-none focus:ring-2 focus:ring-purple-500 placeholder:text-gray-400"
                 />
               </div>
 
@@ -3902,16 +4200,16 @@ export default function CashierDevices() {
                 <button
                   type="button"
                   onClick={() => requestCloseModal('add_product')}
-                  className="px-5 py-2.5 border border-gray-300 rounded-xl text-sm font-bold text-gray-700 hover:bg-gray-50 cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl text-sm font-bold text-gray-600 hover:bg-gray-100 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isAdding}
-                  className="px-6 py-2.5 bg-[#5c0099] hover:bg-[#470077] text-white rounded-xl text-sm font-bold shadow-sm transition-all cursor-pointer disabled:opacity-50"
+                  className="px-6 py-2.5 rounded-xl text-sm font-bold text-white bg-[#5c0099] hover:bg-[#470077] transition-all disabled:opacity-50 cursor-pointer shadow-md"
                 >
-                  {isAdding ? 'Adding Product...' : 'Save Product'}
+                  {isAdding ? 'Adding Product...' : 'Create Product'}
                 </button>
               </div>
             </form>
