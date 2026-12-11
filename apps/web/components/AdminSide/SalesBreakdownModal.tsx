@@ -10,7 +10,7 @@ import {
   ReceiptText,
   BarChart3,
   Search,
-  Download,
+  FileSpreadsheet,
   MapPin,
   Store,
   ShoppingBag,
@@ -29,6 +29,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { generateSalesBreakdownPDF } from '../../lib/analytics-pdf';
+import { downloadGraphixExcelReport, GraphixExcelColumn } from '../../lib/graphix-excel';
 import { AppPagination } from '../ui/pagination';
 import { FadeArc } from '../ui/FadeArc';
 
@@ -99,6 +100,7 @@ export default function SalesBreakdownModal({
   const [sendNotes, setSendNotes] = useState('');
   const [isSendingPdf, setIsSendingPdf] = useState(false);
   const [sendFeedback, setSendFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [isExportingExcel, setIsExportingExcel] = useState(false);
 
   // Reset modal branch & filters when opened for a new card/scope
   useEffect(() => {
@@ -207,56 +209,144 @@ export default function SalesBreakdownModal({
     );
   });
 
-  const handleExportCsv = () => {
-    const lines: string[] = [];
-    lines.push(`"Report","${title}"`);
-    lines.push(`"Date Range","${meta.dateRangeLabel || ''}"`);
-    lines.push(`"Branch Scope","${meta.effectiveBranch || ''}"`);
-    lines.push(`"Total Sales (PHP)","${meta.totalRevenue || 0}"`);
-    lines.push(`"Total Units Sold","${meta.totalUnitsSold || 0}"`);
-    lines.push(`"Total Transactions","${meta.totalTransactions || 0}"`);
-    lines.push('');
+  const handleExportExcel = async () => {
+    if (isExportingExcel) return;
+    setIsExportingExcel(true);
+    try {
+      const safeTitle = title.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+      const dateTag = new Date().toISOString().split('T')[0];
+      const scopeLabel = meta.effectiveBranch || (isSuperAdmin ? (modalBranch === 'all' ? 'All Branches' : `${modalBranch} Branch`) : `${userBranch || 'Tagoloan'} Branch`);
 
-    if (activeTab === 'products') {
-      lines.push('Rank,Product,Variant,Type,Condition,Quantity Sold,Avg Unit Price,Total Revenue,Share %,Branches');
-      filteredProducts.forEach((p) => {
-        const bStr = (p.branches || []).map((b: any) => `${b.branch}(${b.quantity})`).join('; ');
-        lines.push(
-          `${p.rank},"${(p.name || '').replace(/"/g, '""')}","${(p.variant || '').replace(/"/g, '""')}",${p.recordType},${p.condition},${p.quantitySold},${p.avgUnitPrice.toFixed(2)},${p.totalRevenue.toFixed(2)},${p.percentageShare}%,"${bStr}"`
-        );
+      let sectionTitle = 'SALES BREAKDOWN';
+      let columns: GraphixExcelColumn[] = [];
+      let rows: Array<Record<string, unknown>> = [];
+
+      if (activeTab === 'products') {
+        sectionTitle = 'TOP PRODUCTS & SERVICES BREAKDOWN';
+        columns = [
+          { key: 'rank', header: 'Rank', width: 9, type: 'number' },
+          { key: 'name', header: 'Product / Service', width: 26, type: 'bold' },
+          { key: 'variant', header: 'Variant', width: 18, type: 'text' },
+          { key: 'recordType', header: 'Type', width: 14, type: 'badge' },
+          { key: 'condition', header: 'Condition', width: 14, type: 'badge' },
+          { key: 'quantitySold', header: 'Qty Sold', width: 12, type: 'number', sumInFooter: true },
+          { key: 'avgUnitPrice', header: 'Avg Unit Price (PHP)', width: 19, type: 'currency' },
+          { key: 'totalRevenue', header: 'Total Revenue (PHP)', width: 21, type: 'currency', sumInFooter: true, highlightTotal: true },
+          { key: 'share', header: 'Share (%)', width: 13, type: 'percent' },
+          { key: 'branches', header: 'Branch Split', width: 24, type: 'muted' },
+        ];
+        rows = filteredProducts.map((p) => ({
+          rank: p.rank,
+          name: p.name || 'Product',
+          variant: p.variant || '—',
+          recordType: p.recordType || 'Sale',
+          condition: p.condition || 'Brand New',
+          quantitySold: Number(p.quantitySold || 0),
+          avgUnitPrice: Number(p.avgUnitPrice || 0),
+          totalRevenue: Number(p.totalRevenue || 0),
+          share: Number(p.percentageShare || 0),
+          branches: (p.branches || []).map((b: any) => `${b.branch} (${b.quantity})`).join(', ') || '—',
+        }));
+      } else if (activeTab === 'branches') {
+        sectionTitle = 'BRANCH SALES PERFORMANCE BREAKDOWN';
+        columns = [
+          { key: 'branch', header: 'Branch', width: 18, type: 'bold', align: 'center' },
+          { key: 'address', header: 'Location', width: 28, type: 'muted' },
+          { key: 'revenue', header: 'Total Revenue (PHP)', width: 21, type: 'currency', sumInFooter: true, highlightTotal: true },
+          { key: 'share', header: 'Share (%)', width: 13, type: 'percent' },
+          { key: 'unitsSold', header: 'Units Sold', width: 13, type: 'number', sumInFooter: true },
+          { key: 'transactions', header: 'Transactions', width: 14, type: 'number', sumInFooter: true },
+          { key: 'inStoreCount', header: 'In-Store POS', width: 14, type: 'number', sumInFooter: true },
+          { key: 'onlineCount', header: 'Online Orders', width: 14, type: 'number', sumInFooter: true },
+          { key: 'cashRevenue', header: 'Cash Revenue (PHP)', width: 20, type: 'currency', sumInFooter: true },
+          { key: 'gcashRevenue', header: 'GCash Revenue (PHP)', width: 20, type: 'currency', sumInFooter: true },
+        ];
+        rows = branchBreakdown.map((b) => ({
+          branch: b.branch,
+          address: b.address || '—',
+          revenue: Number(b.revenue || 0),
+          share: Number(b.sharePercent || 0),
+          unitsSold: Number(b.unitsSold || 0),
+          transactions: Number(b.transactions || 0),
+          inStoreCount: Number(b.inStoreCount || 0),
+          onlineCount: Number(b.onlineCount || 0),
+          cashRevenue: Number(b.cashRevenue || 0),
+          gcashRevenue: Number(b.gcashRevenue || 0),
+        }));
+      } else if (activeTab === 'monthly') {
+        sectionTitle = 'MONTHLY SALES ANALYTICS';
+        columns = [
+          { key: 'monthLabel', header: 'Month', width: 18, type: 'bold', align: 'center' },
+          { key: 'revenue', header: 'Total Revenue (PHP)', width: 21, type: 'currency', sumInFooter: true, highlightTotal: true },
+          { key: 'unitsSold', header: 'Units Sold', width: 13, type: 'number', sumInFooter: true },
+          { key: 'transactions', header: 'Transactions', width: 14, type: 'number', sumInFooter: true },
+          { key: 'inStoreSales', header: 'In-Store Sales (PHP)', width: 20, type: 'currency', sumInFooter: true },
+          { key: 'onlineSales', header: 'Online Sales (PHP)', width: 20, type: 'currency', sumInFooter: true },
+          { key: 'topBranch', header: 'Top Branch', width: 16, type: 'bold', align: 'center' },
+          { key: 'topProduct', header: 'Top Product', width: 24, type: 'text' },
+        ];
+        rows = monthlyAnalytics.map((m) => ({
+          monthLabel: m.monthLabel,
+          revenue: Number(m.revenue || 0),
+          unitsSold: Number(m.unitsSold || 0),
+          transactions: Number(m.transactions || 0),
+          inStoreSales: Number(m.inStoreSales || 0),
+          onlineSales: Number(m.onlineSales || 0),
+          topBranch: m.topBranch || '—',
+          topProduct: m.topProduct || '—',
+        }));
+      } else {
+        sectionTitle = 'ITEMIZED SALES TRANSACTIONS';
+        columns = [
+          { key: 'createdAt', header: 'Date & Time', width: 21, type: 'text', align: 'center' },
+          { key: 'referenceId', header: 'Reference ID', width: 18, type: 'textId' },
+          { key: 'recordType', header: 'Type', width: 13, type: 'badge' },
+          { key: 'productName', header: 'Product / Service', width: 24, type: 'bold' },
+          { key: 'variation', header: 'Variant', width: 17, type: 'text' },
+          { key: 'customerName', header: 'Customer', width: 21, type: 'text' },
+          { key: 'branch', header: 'Branch', width: 14, type: 'bold', align: 'center' },
+          { key: 'source', header: 'Channel', width: 13, type: 'badge' },
+          { key: 'paymentMethod', header: 'Payment', width: 15, type: 'badge' },
+          { key: 'quantity', header: 'Qty', width: 9, type: 'number', sumInFooter: true },
+          { key: 'status', header: 'Status', width: 14, type: 'badge' },
+          { key: 'amount', header: 'Amount (PHP)', width: 18, type: 'currency', sumInFooter: true, highlightTotal: true },
+        ];
+        rows = (txData.items || []).map((tx: any) => ({
+          createdAt: formatDateTime(tx.createdAt),
+          referenceId: tx.referenceId || '—',
+          recordType: tx.recordType || 'Sale',
+          productName: tx.productName || '—',
+          variation: tx.variation || '—',
+          customerName: tx.customerName || 'Anonymous',
+          branch: tx.branch || '—',
+          source: tx.source || 'POS',
+          paymentMethod: tx.paymentMethod || 'Cash',
+          quantity: Number(tx.quantity || 1),
+          status: tx.status || 'Completed',
+          amount: Number(tx.amount || 0),
+        }));
+      }
+
+      await downloadGraphixExcelReport({
+        reportTitle: `${title} (${activeTab.toUpperCase()})`,
+        sheetName: `${activeTab} Breakdown`,
+        sectionTitle,
+        scopeLabel,
+        filterSummary: `Date Range: ${meta.dateRangeLabel || 'Selected Period'}`,
+        fileName: `Graphix_${safeTitle}_${activeTab}_${dateTag}.xlsx`,
+        kpis: [
+          { label: 'TOTAL SALES (PHP)', value: Number(meta.totalRevenue || 0), format: 'currency', color: 'FF6B21A8' },
+          { label: 'TOTAL UNITS SOLD', value: Number(meta.totalUnitsSold || 0), format: 'number', color: 'FF111827' },
+          { label: 'TOTAL TRANSACTIONS', value: Number(meta.totalTransactions || 0), format: 'number', color: 'FF047857' },
+        ],
+        columns,
+        rows,
       });
-    } else if (activeTab === 'branches') {
-      lines.push('Branch,Location,Revenue,Share %,Units Sold,Transactions,In-Store POS,Online,Cash Revenue,GCash Revenue');
-      branchBreakdown.forEach((b) => {
-        lines.push(
-          `"${b.branch}","${(b.address || '').replace(/"/g, '""')}",${b.revenue.toFixed(2)},${b.sharePercent}%,${b.unitsSold},${b.transactions},${b.inStoreCount},${b.onlineCount},${b.cashRevenue.toFixed(2)},${b.gcashRevenue.toFixed(2)}`
-        );
-      });
-    } else if (activeTab === 'monthly') {
-      lines.push('Month,Total Revenue,Units Sold,Transactions,In-Store Sales,Online Sales,Top Branch,Top Product');
-      monthlyAnalytics.forEach((m) => {
-        lines.push(
-          `"${m.monthLabel}",${m.revenue.toFixed(2)},${m.unitsSold},${m.transactions},${m.inStoreSales.toFixed(2)},${m.onlineSales.toFixed(2)},"${m.topBranch}","${(m.topProduct || '').replace(/"/g, '""')}"`
-        );
-      });
-    } else {
-      lines.push('Date,Reference ID,Type,Product/Service,Variant,Customer,Branch,Branch Location,Channel,Payment Method,Qty,Status,Amount');
-      (txData.items || []).forEach((tx: any) => {
-        lines.push(
-          `"${formatDateTime(tx.createdAt)}","${tx.referenceId}",${tx.recordType},"${(tx.productName || '').replace(/"/g, '""')}","${(tx.variation || '').replace(/"/g, '""')}","${(tx.customerName || '').replace(/"/g, '""')}","${tx.branch}","${(tx.branchAddress || '').replace(/"/g, '""')}","${tx.source}","${tx.paymentMethod}",${tx.quantity},"${tx.status}",${tx.amount.toFixed(2)}`
-        );
-      });
+    } catch (err) {
+      console.error('Failed to export Sales Breakdown Excel:', err);
+    } finally {
+      setIsExportingExcel(false);
     }
-
-    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Graphix_${title.replace(/[^a-zA-Z0-9]+/g, '_')}_${activeTab}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
   };
 
   const buildBreakdownPdf = () => {
@@ -378,13 +468,13 @@ export default function SalesBreakdownModal({
             <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
               <button
                 type="button"
-                onClick={handleExportCsv}
-                disabled={loading || !data}
+                onClick={handleExportExcel}
+                disabled={loading || !data || isExportingExcel}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-purple-50 text-[#5c0099] border border-purple-200 text-xs font-bold shadow-2xs disabled:opacity-50 cursor-pointer"
-                title="Export current tab to CSV"
+                title="Export current tab to styled Excel (.xlsx)"
               >
-                <Download size={14} />
-                <span className="hidden sm:inline">Export CSV</span>
+                <FileSpreadsheet size={14} />
+                <span className="hidden sm:inline">{isExportingExcel ? 'Exporting...' : 'Export Excel'}</span>
               </button>
               <button
                 type="button"

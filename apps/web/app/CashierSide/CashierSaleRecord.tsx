@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { ChevronLeft, ChevronRight, Download, UserCircle2, Search, ReceiptText, CheckCircle2, Smartphone, Calendar, Edit2, CreditCard, Banknote, Layers, Clock } from 'lucide-react';
+import { ChevronLeft, FileSpreadsheet, UserCircle2, Search, ReceiptText, CheckCircle2, Smartphone, Calendar, Edit2, CreditCard, Banknote, Layers, Clock, RotateCcw, ShieldCheck } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import DatePicker from '../../components/ui/DatePicker';
 import PaymentMethodDropdown from '../../components/ui/PaymentMethodDropdown';
@@ -11,6 +11,7 @@ import StandardDigitalReceipt, { StandardReceiptData } from '../../components/Co
 import CustomerDetailsModal from '../../components/Common/CustomerDetailsModal';
 import { formatDisplayInvoiceId } from '../../lib/invoice';
 import { isIPhoneProduct } from '../../lib/imei';
+import { downloadOrderHistoryExcel, OrderHistoryExcelRow } from '../../lib/order-history-excel';
 import { AppPagination } from '../../components/ui/pagination';
 import { FadeArc } from '../../components/ui/FadeArc';
 
@@ -154,6 +155,7 @@ export default function CashierSaleRecord({ type = "full" }: { type?: "full" | "
   const itemsPerPage = 8;
 
   const [settlingTxId, setSettlingTxId] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const handleSettleBalance = async (txId: string) => {
     try {
@@ -222,6 +224,100 @@ export default function CashierSaleRecord({ type = "full" }: { type?: "full" | "
   const filteredTransactions = transactions;
   const paginatedTransactions = transactions;
 
+  const hasActiveFilters = Boolean(
+    searchTerm || filterDate || imeiStatus !== 'all' || paymentMethod !== 'all'
+  );
+
+  const handleClearFilters = () => {
+    setSearchTerm('');
+    setFilterDate('');
+    setImeiStatus('all');
+    setPaymentMethod('all');
+    setCurrentPage(1);
+  };
+
+  const handleExportExcel = async () => {
+    if (exporting || filteredTransactions.length === 0) return;
+    setExporting(true);
+    try {
+      let exportRows: Transaction[] = filteredTransactions;
+      try {
+        const res = await fetch(
+          `/api/transactions?type=${type}&page=1&limit=5000&search=${encodeURIComponent(searchTerm)}&date=${filterDate}&imeiStatus=${encodeURIComponent(imeiStatus)}&paymentMethod=${encodeURIComponent(paymentMethod)}`
+        );
+        if (res.ok) {
+          const data = await res.json();
+          if (data && Array.isArray(data.transactions) && data.transactions.length > 0) {
+            exportRows = data.transactions;
+          }
+        }
+      } catch (fetchErr) {
+        console.warn('Could not fetch full filtered dataset for Excel export, falling back to current page:', fetchErr);
+      }
+
+      const mappedRows: OrderHistoryExcelRow[] = exportRows.map((tx) => {
+        const amountVal = tx.amount > 0 ? tx.amount : tx.device?.price || 0;
+        const dateVal = new Date(tx.createdAt).toLocaleDateString('en-US', {
+          year: 'numeric',
+          month: 'short',
+          day: 'numeric',
+        });
+        const isIphone = isIPhoneProduct(tx.device?.name || '');
+        const hasImei = Boolean(tx.imei);
+        return {
+          invoiceId: formatDisplayInvoiceId(tx.referenceId || tx.id, tx.branch),
+          branch: tx.branch || 'Tagoloan',
+          customerName: tx.user?.name || 'Anonymous',
+          customerEmail: tx.user?.email || '',
+          deviceName: tx.device?.name || 'Device',
+          quantity: tx.quantity || 1,
+          variations: formatVariations(tx.variations),
+          imei: tx.imei || (isIphone ? 'Pending Pickup' : '—'),
+          isImeiLinked: hasImei,
+          isImeiPending: !hasImei && isIphone,
+          paymentMethod: tx.paymentType || 'Cash',
+          amount: amountVal,
+          date: dateVal,
+        };
+      });
+
+      const activeFilterParts: string[] = [];
+      if (searchTerm) activeFilterParts.push(`Search: "${searchTerm}"`);
+      if (filterDate) activeFilterParts.push(`Date: ${filterDate}`);
+      if (imeiStatus !== 'all') activeFilterParts.push(`Device IMEI: ${imeiStatus}`);
+      if (paymentMethod !== 'all') activeFilterParts.push(`Payment: ${paymentMethod}`);
+      const filterSummary =
+        activeFilterParts.length > 0 ? activeFilterParts.join(' • ') : 'No filters applied (All records)';
+
+      const branchName = exportRows[0]?.branch || 'Branch';
+      const scopeLabel = branchName.toLowerCase().includes('branch') ? branchName : `${branchName} Branch`;
+
+      await downloadOrderHistoryExcel({
+        reportTitle: type === 'downpayment' ? 'Downpayments Report' : 'Completed Purchases Report',
+        sheetName: type === 'downpayment' ? 'Downpayments' : 'Completed Purchases',
+        scopeLabel,
+        filterSummary,
+        filePrefix: type === 'downpayment' ? 'Graphix_Downpayments' : 'Graphix_Completed_Purchases',
+        rows: mappedRows,
+      });
+    } catch (err) {
+      console.error('Excel export failed:', err);
+      alert('Failed to export Excel report.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const cashCount = filteredTransactions.filter((tx) => {
+    const norm = (tx.paymentType || '').toLowerCase().trim();
+    return !norm || norm.includes('cash');
+  }).length;
+  const digitalCount = Math.max(0, filteredTransactions.length - cashCount);
+  const linkedImeiCount = filteredTransactions.filter((tx) => Boolean(tx.imei)).length;
+  const pendingImeiCount = filteredTransactions.filter(
+    (tx) => !tx.imei && isIPhoneProduct(tx.device?.name || '')
+  ).length;
+
   useEffect(() => {
     if (selectedTransaction || customerDetailsTarget || imeiModalTarget) {
       document.body.style.overflow = 'hidden';
@@ -233,77 +329,170 @@ export default function CashierSaleRecord({ type = "full" }: { type?: "full" | "
     };
   }, [selectedTransaction, customerDetailsTarget, imeiModalTarget]);
 
-  if (loading) {
-    return (
-      <main className="flex-1 flex flex-col p-5 gap-5 border-2 border-[#bd00ff] mx-3 my-3 rounded-xl bg-white justify-center items-center h-[70vh]">
-        <FadeArc className="w-12 h-12 text-[#8b00cc]" />
-        <p className="text-gray-500 font-medium tracking-wide">Loading Sale Records...</p>
-      </main>
-    );
-  }
-
   return (
-    <main className="flex-1 flex flex-col p-3 sm:p-5 gap-4 sm:gap-5 border-2 border-[#bd00ff] mx-1 sm:mx-3 my-2 sm:my-3 rounded-2xl bg-white overflow-hidden font-['Inter'] overflow-y-auto w-auto">
+    <main className="flex-1 flex flex-col p-4 sm:p-6 gap-4 sm:gap-5 border-2 border-[#bd00ff] mx-1 sm:mx-3 my-2 sm:my-3 rounded-2xl bg-white overflow-hidden font-['Inter'] overflow-y-auto w-auto">
         
       {/* Header Row */}
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 border-b border-gray-100 pb-4">
-        <div className="flex items-center gap-2.5 sm:gap-3">
-          <button onClick={() => navigate('/cashier/dashboard')} className="text-black hover:text-[#bd00ff] transition-colors border-none bg-transparent cursor-pointer p-1 -ml-1">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-gray-100 pb-4">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <button onClick={() => navigate('/cashier/dashboard')} className="text-black hover:text-[#bd00ff] transition-colors border-none bg-transparent cursor-pointer p-1 -ml-1 shrink-0">
             <ChevronLeft size={26} />
           </button>
-          <div>
-            <h2 className="text-xl sm:text-2xl font-bold text-black border-none m-0">{type === "downpayment" ? "Downpayments" : "Completed Purchases"}</h2>
-            <p className="text-xs text-gray-500 m-0">View verified sale transactions and sales invoices</p>
+          <div className="min-w-0">
+            <h2 className="text-xl sm:text-2xl font-bold text-black border-none m-0 truncate">{type === "downpayment" ? "Downpayments" : "Completed Purchases"}</h2>
+            <p className="text-xs text-gray-500 m-0 truncate">View verified sale transactions and sales invoices</p>
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-2.5 w-full lg:w-auto items-stretch sm:items-center flex-wrap">
-          <DatePicker 
+        <button
+          type="button"
+          onClick={handleExportExcel}
+          disabled={loading || exporting || filteredTransactions.length === 0}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-[#7e22ce] border border-purple-200 font-bold text-xs sm:text-sm transition-all cursor-pointer shadow-2xs disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
+        >
+          <FileSpreadsheet size={16} />
+          <span>{exporting ? 'Exporting...' : 'Export Excel'}</span>
+        </button>
+      </div>
+
+      {/* Dedicated Filter Toolbar */}
+      <div className="bg-gray-50/70 border border-gray-100 rounded-2xl p-3 flex flex-wrap items-center gap-2.5">
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+          <input
+            type="text"
+            placeholder="Search invoice, customer, device, IMEI..."
+            value={searchTerm}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="w-full h-[42px] sm:h-[46px] pl-10 pr-4 bg-white border-2 border-gray-100 rounded-2xl focus:border-purple-500 outline-none transition-all text-xs sm:text-sm font-semibold text-black"
+          />
+        </div>
+
+        <div className="w-full sm:w-44 relative">
+          <DatePicker
             value={filterDate}
             onChange={(val) => {
               setFilterDate(val);
               setCurrentPage(1);
             }}
             clearable
-            className="w-full sm:w-40 md:w-48 h-[42px] sm:h-[48px] px-3.5 sm:px-4 py-2 sm:py-3 bg-gray-50 border-2 border-gray-100 rounded-2xl focus-within:border-purple-500 focus-within:bg-white outline-none transition-all text-xs sm:text-sm font-semibold text-gray-600"
+            className="w-full h-[42px] sm:h-[46px] px-3.5 bg-white border-2 border-gray-100 rounded-2xl focus-within:border-purple-500 outline-none transition-all text-xs sm:text-sm font-semibold text-gray-600"
             placeholder="Filter date..."
           />
+        </div>
 
-          {/* IMEI Status Dropdown */}
-          <CustomDropdown
-            value={imeiStatus}
-            onChange={(val) => {
-              setImeiStatus(val);
-              setCurrentPage(1);
-            }}
-            options={IMEI_FILTER_OPTIONS}
-            className="min-w-[190px]"
-          />
+        <CustomDropdown
+          value={imeiStatus}
+          onChange={(val) => {
+            setImeiStatus(val);
+            setCurrentPage(1);
+          }}
+          options={IMEI_FILTER_OPTIONS}
+          className="w-full sm:w-auto sm:min-w-[180px]"
+        />
 
-          {/* Payment Method Filter */}
-          <PaymentMethodDropdown 
-            value={paymentMethod}
-            onChange={(val) => {
-              setPaymentMethod(val);
-              setCurrentPage(1);
-            }}
-          />
+        <PaymentMethodDropdown
+          value={paymentMethod}
+          onChange={(val) => {
+            setPaymentMethod(val);
+            setCurrentPage(1);
+          }}
+        />
 
-          <div className="relative flex-1 sm:max-w-[280px]">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
-            <input 
-              type="text" 
-              placeholder="Search transactions..."
-              value={searchTerm}
-              onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
-              className="w-full pl-9 pr-4 py-2 sm:py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all font-semibold text-black"
-            />
+        {hasActiveFilters && (
+          <button
+            type="button"
+            onClick={handleClearFilters}
+            className="h-[42px] sm:h-[46px] px-3.5 rounded-2xl bg-white hover:bg-rose-50 text-rose-600 border-2 border-rose-100 hover:border-rose-200 font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0"
+            title="Reset all active filters"
+          >
+            <RotateCcw size={14} />
+            <span>Clear Filters</span>
+          </button>
+        )}
+      </div>
+
+      {/* Top 4-Card KPI Summary Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-br from-purple-50 via-white to-purple-50/40 border border-purple-100 shadow-2xs flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-purple-700">
+              {type === "downpayment" ? "Total Downpayments" : "Total Sales Revenue"}
+            </span>
+            <Banknote size={16} className="text-[#bd00ff] shrink-0" />
           </div>
+          <div className="text-xl sm:text-2xl font-black text-[#bd00ff] mt-1.5 truncate">
+            ₱{totalSales.toLocaleString()}
+          </div>
+          <span className="text-[11px] font-medium text-gray-500 mt-0.5 truncate">
+            {filterDate ? `For ${new Date(filterDate).toLocaleDateString()}` : 'Branch verified records'}
+          </span>
+        </div>
+
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-white border border-gray-100 shadow-2xs flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
+              Orders Found
+            </span>
+            <ReceiptText size={16} className="text-purple-600 shrink-0" />
+          </div>
+          <div className="text-xl sm:text-2xl font-black text-gray-900 mt-1.5">
+            {totalItems.toLocaleString()}
+          </div>
+          <span className="text-[11px] font-medium text-gray-500 mt-0.5 truncate">
+            Page {currentPage} of {totalPages}
+          </span>
+        </div>
+
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-white border border-gray-100 shadow-2xs flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
+              Payment Mix (This Page)
+            </span>
+            <CreditCard size={16} className="text-blue-600 shrink-0" />
+          </div>
+          <div className="flex items-baseline gap-2 mt-1.5 flex-wrap">
+            <span className="text-base sm:text-lg font-black text-emerald-700">{cashCount} Cash</span>
+            <span className="text-gray-300 font-bold">·</span>
+            <span className="text-base sm:text-lg font-black text-[#005ce6]">{digitalCount} Digital</span>
+          </div>
+          <span className="text-[11px] font-medium text-gray-500 mt-0.5 truncate">
+            Cash vs. GCash / Installments
+          </span>
+        </div>
+
+        <div className={`p-3.5 sm:p-4 rounded-2xl border shadow-2xs flex flex-col justify-between ${
+          pendingImeiCount > 0 ? 'bg-amber-50/50 border-amber-200' : 'bg-white border-gray-100'
+        }`}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
+              IMEI Linked (This Page)
+            </span>
+            <ShieldCheck size={16} className={pendingImeiCount > 0 ? 'text-amber-600 shrink-0' : 'text-emerald-600 shrink-0'} />
+          </div>
+          <div className="flex items-baseline gap-2 mt-1.5 flex-wrap">
+            <span className="text-base sm:text-lg font-black text-indigo-700">{linkedImeiCount} Linked</span>
+            <span className="text-gray-300 font-bold">·</span>
+            <span className={`text-sm sm:text-base font-black ${pendingImeiCount > 0 ? 'text-amber-700' : 'text-gray-400'}`}>
+              {pendingImeiCount} Pending
+            </span>
+          </div>
+          <span className="text-[11px] font-medium text-gray-500 mt-0.5 truncate">
+            {pendingImeiCount > 0 ? 'iPhone unit(s) awaiting IMEI' : 'All tracked units linked'}
+          </span>
         </div>
       </div>
 
-      {/* Table container */}
-      {filteredTransactions.length === 0 ? (
+      {/* Table / Card container */}
+      {loading ? (
+        <div className="py-20 flex flex-col justify-center items-center gap-3">
+          <FadeArc className="w-10 h-10 text-[#8b00cc]" />
+          <p className="text-xs sm:text-sm text-gray-500 font-medium tracking-wide">Loading Sale Records...</p>
+        </div>
+      ) : filteredTransactions.length === 0 ? (
         <div className="text-center py-12 text-gray-500 bg-gray-50/50 rounded-2xl border border-dashed border-gray-200">
           <ReceiptText className="mx-auto text-gray-400 mb-3" size={40} />
           <p className="text-base font-bold text-gray-700 mb-1">No Sale Records Found</p>
@@ -311,20 +500,18 @@ export default function CashierSaleRecord({ type = "full" }: { type?: "full" | "
         </div>
       ) : (
         <>
-          <div className="hidden md:block w-full border border-gray-200 rounded-xl mt-2 overflow-hidden overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+          <div className="hidden lg:block w-full border border-gray-200 rounded-2xl overflow-hidden">
+            <table className="w-full table-fixed text-left border-collapse">
             <thead>
               <tr className="bg-gradient-to-r from-[#BF00FF] to-[#4B0082] text-white">
-                <th className="px-5 py-4 font-semibold border-b-2 border-transparent text-sm">Transaction ID</th>
-                <th className="px-5 py-4 font-semibold border-b-2 border-transparent text-sm">Customer</th>
-                <th className="px-5 py-4 font-semibold border-b-2 border-transparent text-sm">Device</th>
-                <th className="px-5 py-4 font-semibold border-b-2 border-transparent text-sm">Payment Method</th>
-                {type === "downpayment" && <th className="px-5 py-4 font-semibold border-b-2 border-transparent text-sm">Source</th>}
-                <th className="px-5 py-4 font-semibold border-b-2 border-transparent text-sm">
+                <th className="w-[14%] px-3.5 py-3.5 font-semibold text-xs uppercase tracking-wider">Order</th>
+                <th className={`${type === "downpayment" ? "w-[19%]" : "w-[22%]"} px-3.5 py-3.5 font-semibold text-xs uppercase tracking-wider`}>Customer</th>
+                <th className={`${type === "downpayment" ? "w-[28%]" : "w-[29%]"} px-3.5 py-3.5 font-semibold text-xs uppercase tracking-wider`}>Device &amp; IMEI</th>
+                <th className="w-[12%] px-3.5 py-3.5 font-semibold text-xs uppercase tracking-wider">Payment</th>
+                <th className={`${type === "downpayment" ? "w-[16%]" : "w-[12%]"} px-3.5 py-3.5 font-semibold text-xs uppercase tracking-wider text-right`}>
                   {type === "downpayment" ? "Payment Info" : "Amount"}
                 </th>
-                <th className="px-5 py-4 font-semibold border-b-2 border-transparent text-sm">Date</th>
-                <th className="px-5 py-4 font-semibold border-b-2 border-transparent text-sm text-center">Action</th>
+                <th className="w-[11%] px-3.5 py-3.5 font-semibold text-xs uppercase tracking-wider text-right">Action</th>
               </tr>
             </thead>
             <tbody>
@@ -336,23 +523,30 @@ export default function CashierSaleRecord({ type = "full" }: { type?: "full" | "
                 <tr 
                   key={tx.id} 
                   onClick={() => setSelectedTransaction(tx)}
-                  className="hover:bg-purple-50 transition-colors border-b border-gray-100 last:border-b-0 cursor-pointer"
+                  className="hover:bg-purple-50/70 transition-colors border-b border-gray-100 last:border-b-0 cursor-pointer"
                 >
-                  <td className="px-5 py-4 font-semibold">
+                  <td className="px-3.5 py-3.5 align-middle">
                     <div className="flex flex-col items-start gap-1">
-                      {tx.isExpired && tx.status !== 'Cancelled' && (
-                        <span className="bg-red-100 text-red-700 text-[10px] px-2 py-0.5 rounded-full uppercase tracking-widest font-extrabold shadow-sm">Expired</span>
+                      <span className="text-[11px] font-mono font-bold text-gray-800 bg-gray-50 px-2 py-0.5 rounded-md border border-gray-200 whitespace-nowrap">
+                        {formatDisplayInvoiceId(tx.referenceId || tx.id, tx.branch)}
+                      </span>
+                      {(tx.isExpired && tx.status !== 'Cancelled') && (
+                        <span className="bg-red-100 text-red-700 text-[9px] px-1.5 py-0.5 rounded-full uppercase tracking-wider font-extrabold">Expired</span>
                       )}
                       {tx.status === 'Cancelled' && (
-                        <span className="bg-gray-100 text-gray-500 text-[10px] px-2 py-0.5 rounded-full uppercase tracking-widest font-extrabold shadow-sm">Cancelled</span>
+                        <span className="bg-gray-100 text-gray-500 text-[9px] px-1.5 py-0.5 rounded-full uppercase tracking-wider font-extrabold">Cancelled</span>
                       )}
-                      <span className="text-xs font-bold text-gray-700 bg-gray-50 px-2.5 py-1 rounded-md shadow-sm border border-gray-200">
-                        {formatDisplayInvoiceId(tx.referenceId || tx.id, tx.branch)}
+                      <span className="text-[11px] font-semibold text-gray-500 whitespace-nowrap">
+                        {new Date(tx.createdAt).toLocaleDateString('en-US', {
+                          year: 'numeric',
+                          month: 'short',
+                          day: 'numeric'
+                        })}
                       </span>
                     </div>
                   </td>
                   <td 
-                    className="px-5 py-4"
+                    className="px-3.5 py-3.5 align-middle"
                     onClick={(e) => {
                       e.stopPropagation();
                       setCustomerDetailsTarget({
@@ -362,33 +556,36 @@ export default function CashierSaleRecord({ type = "full" }: { type?: "full" | "
                       });
                     }}
                   >
-                    <div className="flex items-center gap-3 group/cust cursor-pointer" title="Click to view complete customer details">
-                      <div className="relative">
-                        <UserCircle2 size={36} className="text-gray-400 group-hover/cust:text-[#bd00ff] transition-colors" />
-                      </div>
-                      <div className="flex flex-col">
-                        <span className="font-bold text-gray-900 text-sm group-hover/cust:text-[#bd00ff] group-hover/cust:underline transition-colors flex items-center gap-1">
+                    <div className="flex items-center gap-2.5 group/cust cursor-pointer min-w-0" title="Click to view complete customer details">
+                      <UserCircle2 size={30} className="text-gray-400 group-hover/cust:text-[#bd00ff] transition-colors shrink-0" />
+                      <div className="flex flex-col min-w-0 flex-1">
+                        <span className="font-bold text-gray-900 text-xs sm:text-sm group-hover/cust:text-[#bd00ff] group-hover/cust:underline transition-colors truncate">
                           {tx.user?.name || 'Anonymous'}
                         </span>
-                        <span className="text-xs text-gray-500 font-semibold">{tx.user?.email}</span>
+                        <span className="text-[11px] text-gray-500 font-medium truncate">
+                          {tx.user?.email}
+                        </span>
                       </div>
                     </div>
                   </td>
-                  <td className="px-5 py-4">
-                    <div className="flex items-center gap-3">
+                  <td className="px-3.5 py-3.5 align-middle">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       {tx.device?.image ? (
-                        <img src={tx.device.image} alt={tx.device.name} className="w-10 h-10 rounded-lg object-cover bg-white border border-gray-100 shadow-sm" />
+                        <img src={tx.device.image} alt={tx.device.name} className="w-10 h-10 rounded-lg object-cover bg-white border border-gray-100 shadow-2xs shrink-0" />
                       ) : (
-                        <div className="w-10 h-10 rounded-lg bg-gray-200" />
+                        <div className="w-10 h-10 rounded-lg bg-gray-100 shrink-0" />
                       )}
-                      <div className="flex flex-col max-w-[200px]">
-                        <span className="font-bold text-gray-900 text-sm truncate">{tx.device?.name}</span>
-                        <span className="text-xs text-gray-500 font-semibold truncate">
+                      <div className="flex flex-col min-w-0 flex-1">
+                        <span className="font-bold text-gray-900 text-xs sm:text-sm truncate">{tx.device?.name}</span>
+                        <span className="text-[11px] text-gray-500 font-semibold truncate">
                           Qty: {tx.quantity} {tx.variations && `• ${formatVariations(tx.variations)}`}
                         </span>
                         {tx.imei ? (
-                          <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                            <span className="font-mono text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded w-fit">
+                          <div className="flex items-center gap-1.5 mt-1 min-w-0">
+                            <span
+                              title={tx.imei}
+                              className="font-mono text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded truncate max-w-[165px]"
+                            >
                               IMEI: {tx.imei}
                             </span>
                             <button
@@ -397,16 +594,15 @@ export default function CashierSaleRecord({ type = "full" }: { type?: "full" | "
                                 e.stopPropagation();
                                 setImeiModalTarget(tx);
                               }}
-                              className="inline-flex items-center gap-1 text-[10px] font-bold text-purple-700 hover:text-purple-900 bg-purple-50 hover:bg-purple-100 border border-purple-200 px-1.5 py-0.5 rounded transition-all cursor-pointer shadow-2xs"
+                              className="inline-flex items-center justify-center w-5 h-5 text-purple-700 hover:text-purple-900 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded transition-all cursor-pointer shadow-2xs shrink-0"
                               title="Edit IMEI"
                             >
-                              <Edit2 size={10} />
-                              <span>Edit</span>
+                              <Edit2 size={11} />
                             </button>
                           </div>
                         ) : isIPhoneProduct(tx.device?.name || '') ? (
-                          <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                            <span className="font-mono text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded w-fit">
+                          <div className="flex items-center gap-1.5 mt-1 min-w-0">
+                            <span className="font-mono text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded truncate">
                               IMEI: Pending Pickup
                             </span>
                             <button
@@ -415,83 +611,70 @@ export default function CashierSaleRecord({ type = "full" }: { type?: "full" | "
                                 e.stopPropagation();
                                 setImeiModalTarget(tx);
                               }}
-                              className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 hover:text-amber-950 bg-amber-100 hover:bg-amber-200 border border-amber-300 px-1.5 py-0.5 rounded transition-all cursor-pointer shadow-2xs"
+                              className="inline-flex items-center justify-center w-5 h-5 text-amber-800 hover:text-amber-950 bg-amber-100 hover:bg-amber-200 border border-amber-300 rounded transition-all cursor-pointer shadow-2xs shrink-0"
                               title="Assign IMEI"
                             >
-                              <Edit2 size={10} />
-                              <span>Assign</span>
+                              <Edit2 size={11} />
                             </button>
                           </div>
                         ) : null}
                       </div>
                     </div>
                   </td>
-                  <td className="px-5 py-4">
-                    {renderPaymentMethodBadge(tx.paymentType)}
+                  <td className="px-3.5 py-3.5 align-middle">
+                    <div className="flex flex-col items-start gap-1">
+                      {renderPaymentMethodBadge(tx.paymentType)}
+                      {type === "downpayment" && (
+                        <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${tx.source === 'POS' || tx.source === 'In-Store' ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700'}`}>
+                          {tx.source || 'POS'}
+                        </span>
+                      )}
+                    </div>
                   </td>
-                  {type === "downpayment" && (
-                    <td className="px-5 py-4">
-                      <span className={`text-xs font-extrabold px-3 py-1.5 rounded-full shadow-sm ${tx.source === 'POS' || tx.source === 'In-Store' ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700'}`}>
-                        {tx.source || 'POS'}
-                      </span>
-                    </td>
-                  )}
-                  <td className="px-5 py-4 min-w-[170px]">
+                  <td className="px-3.5 py-3.5 align-middle text-right">
                     {type === "downpayment" ? (
-                      <div className="flex flex-col gap-1.5">
-                        <div className="flex justify-between items-center text-xs">
-                          <span className="text-gray-500 font-bold">Downpayment:</span>
+                      <div className="flex flex-col gap-1 items-end">
+                        <div className="flex items-center gap-1.5 text-[11px] whitespace-nowrap">
+                          <span className="text-gray-500 font-bold">DP:</span>
                           <span className="font-extrabold text-green-600">₱{(tx.downpaymentAmount || tx.amount || 0).toLocaleString()}</span>
                         </div>
-                        <div className="flex justify-between items-center text-xs border-t border-gray-100 pt-1.5">
-                          <span className="text-gray-500 font-bold">Rem. Balance:</span>
+                        <div className="flex items-center gap-1.5 text-[11px] whitespace-nowrap">
+                          <span className="text-gray-500 font-bold">Bal:</span>
                           <span className={`font-extrabold ${isFullyPaid ? 'text-green-600' : 'text-red-500'}`}>
                             ₱{remBal.toLocaleString()}
                           </span>
                         </div>
-                        <div className="flex justify-between items-center text-[11px] border-t border-gray-100 pt-1">
-                          <span className="text-gray-400 font-semibold">Status:</span>
-                          <span className={`font-extrabold px-2 py-0.5 rounded text-[10px] ${isFullyPaid ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
-                            {isFullyPaid ? 'Fully Settled' : 'Active Downpayment'}
-                          </span>
-                        </div>
+                        <span className={`font-extrabold px-1.5 py-0.5 rounded text-[10px] whitespace-nowrap ${isFullyPaid ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
+                          {isFullyPaid ? 'Fully Settled' : 'Active'}
+                        </span>
                       </div>
                     ) : (
-                      <div className="flex flex-col">
-                        <span className="font-extrabold text-[#bd00ff] text-sm">
+                      <div className="flex flex-col items-end">
+                        <span className="font-extrabold text-[#bd00ff] text-sm whitespace-nowrap">
                           ₱{tx.amount > 0 ? tx.amount.toLocaleString() : (tx.device?.price || 0).toLocaleString()}
                         </span>
                         {tx.amount === 0 && <span className="text-[10px] text-gray-400 uppercase tracking-widest font-extrabold mt-0.5">Legacy</span>}
                       </div>
                     )}
                   </td>
-                  <td className="px-5 py-4">
-                    <span className="text-sm font-bold text-gray-600">
-                      {new Date(tx.createdAt).toLocaleDateString(undefined, {
-                        year: 'numeric',
-                        month: 'short',
-                        day: 'numeric'
-                      })}
-                    </span>
-                  </td>
-                  <td className="px-5 py-4 text-center">
-                    <div className="flex items-center justify-center gap-2">
+                  <td className="px-3.5 py-3.5 align-middle text-right">
+                    <div className="flex items-center justify-end gap-1.5">
                       {type === 'downpayment' && !isFullyPaid && (
                         <button
                           onClick={(e) => { e.stopPropagation(); handleSettleBalance(tx.id); }}
                           disabled={settlingTxId === tx.id}
-                          className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-lg transition-all border-none cursor-pointer shadow-sm"
+                          className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] rounded-xl transition-all border-none cursor-pointer shadow-xs whitespace-nowrap"
                           title="Settle Remaining Balance"
                         >
-                          {settlingTxId === tx.id ? 'Settling...' : 'Settle'}
+                          {settlingTxId === tx.id ? '...' : 'Settle'}
                         </button>
                       )}
                       <button 
                         onClick={(e) => { e.stopPropagation(); setSelectedTransaction(tx); }}
-                        className="px-3.5 py-1.5 rounded-xl inline-flex justify-center items-center gap-1.5 bg-[#bd00ff] text-white hover:bg-[#9c00d6] transition-all shadow-xs border-none cursor-pointer font-bold text-xs"
+                        className="px-3 py-1.5 rounded-xl inline-flex justify-center items-center gap-1 bg-[#bd00ff] text-white hover:bg-[#9c00d6] transition-all shadow-xs border-none cursor-pointer font-bold text-xs whitespace-nowrap"
                         title="View Digital Receipt"
                       >
-                        <ReceiptText size={14} /> Receipt
+                        <ReceiptText size={13} /> Receipt
                       </button>
                     </div>
                   </td>
@@ -502,8 +685,8 @@ export default function CashierSaleRecord({ type = "full" }: { type?: "full" | "
           </table>
         </div>
 
-        {/* Mobile View: Zero-Scrolling Adaptive Transaction Cards */}
-        <div className="block md:hidden flex flex-col gap-3 mt-2">
+        {/* Tablet & Mobile View: Zero-Scrolling Adaptive Transaction Cards (< lg) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:hidden gap-3 mt-1">
           {paginatedTransactions.map((tx) => {
             const remBal = tx.remainingBalance !== undefined ? tx.remainingBalance : Math.max(0, ((tx.device?.price || 0) * tx.quantity) - (tx.amount || 0));
             const isFullyPaid = tx.isSettled || remBal === 0;
@@ -512,7 +695,7 @@ export default function CashierSaleRecord({ type = "full" }: { type?: "full" | "
               <div 
                 key={`mob-${tx.id}`} 
                 onClick={() => setSelectedTransaction(tx)}
-                className="bg-white rounded-2xl border border-gray-200 p-3.5 sm:p-4 shadow-xs hover:border-purple-300 transition-all cursor-pointer flex flex-col gap-3"
+                className="bg-white rounded-2xl border border-gray-200 p-3.5 sm:p-4 shadow-xs hover:border-purple-300 transition-all cursor-pointer flex flex-col gap-3 min-w-0"
               >
                 {/* Top Strip: Transaction ID + Badges + Date */}
                 <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -584,8 +767,11 @@ export default function CashierSaleRecord({ type = "full" }: { type?: "full" | "
                       Qty: <strong className="text-gray-700">{tx.quantity}</strong> {tx.variations && `• ${formatVariations(tx.variations)}`}
                     </div>
                     {tx.imei ? (
-                      <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                        <div className="font-mono text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded w-fit">
+                      <div className="flex items-center gap-1.5 mt-1 min-w-0">
+                        <div
+                          title={tx.imei}
+                          className="font-mono text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded truncate max-w-[180px]"
+                        >
                           IMEI: {tx.imei}
                         </div>
                         <button
@@ -594,16 +780,15 @@ export default function CashierSaleRecord({ type = "full" }: { type?: "full" | "
                             e.stopPropagation();
                             setImeiModalTarget(tx);
                           }}
-                          className="inline-flex items-center gap-1 text-[10px] font-bold text-purple-700 hover:text-purple-900 bg-purple-50 hover:bg-purple-100 border border-purple-200 px-1.5 py-0.5 rounded transition-all cursor-pointer shadow-2xs"
+                          className="inline-flex items-center justify-center w-5 h-5 text-purple-700 hover:text-purple-900 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded transition-all cursor-pointer shadow-2xs shrink-0"
                           title="Edit IMEI"
                         >
                           <Edit2 size={10} />
-                          <span>Edit</span>
                         </button>
                       </div>
                     ) : isIPhoneProduct(tx.device?.name || '') ? (
-                      <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                        <div className="font-mono text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded w-fit">
+                      <div className="flex items-center gap-1.5 mt-1 min-w-0">
+                        <div className="font-mono text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded truncate">
                           IMEI: Pending Pickup
                         </div>
                         <button
@@ -612,11 +797,10 @@ export default function CashierSaleRecord({ type = "full" }: { type?: "full" | "
                             e.stopPropagation();
                             setImeiModalTarget(tx);
                           }}
-                          className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 hover:text-amber-950 bg-amber-100 hover:bg-amber-200 border border-amber-300 px-1.5 py-0.5 rounded transition-all cursor-pointer shadow-2xs"
+                          className="inline-flex items-center justify-center w-5 h-5 text-amber-800 hover:text-amber-950 bg-amber-100 hover:bg-amber-200 border border-amber-300 rounded transition-all cursor-pointer shadow-2xs shrink-0"
                           title="Assign IMEI"
                         >
                           <Edit2 size={10} />
-                          <span>Assign</span>
                         </button>
                       </div>
                     ) : null}

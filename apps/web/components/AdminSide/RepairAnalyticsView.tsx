@@ -22,6 +22,7 @@ import {
 import { useTheme } from '../../context/ThemeContext';
 import RepairBreakdownModal, { RepairBreakdownScope } from './RepairBreakdownModal';
 import { generateRepairAnalyticsPDF, GeneratedPdfResult } from '../../lib/analytics-pdf';
+import { downloadGraphixExcelReport } from '../../lib/graphix-excel';
 
 const formatCurrency = (val: number) => {
   return '₱' + (val || 0).toLocaleString('en-PH', {
@@ -51,7 +52,7 @@ interface RepairAnalyticsViewProps {
   setCustomStartDate: (d: string) => void;
   customEndDate: string;
   setCustomEndDate: (d: string) => void;
-  exportTriggerRef?: React.MutableRefObject<(() => void) | null>;
+  exportTriggerRef?: React.MutableRefObject<(() => void | Promise<void>) | null>;
   pdfGeneratorRef?: React.MutableRefObject<(() => GeneratedPdfResult | null) | null>;
 }
 
@@ -139,25 +140,50 @@ export default function RepairAnalyticsView({
       : `${selectedBranch} Branch`
     : `${userBranch || 'Tagoloan'} Branch`;
 
-  const handleDownloadCsv = () => {
-    const headers = ['Month', 'Repair Requests', 'Repair Revenue (PHP)'];
-    const csvRows = [headers.join(',')];
-    months.forEach((m, idx) => {
-      csvRows.push(`${m},${monthlyActivity[idx]},${monthlyRevenue[idx]}`);
-    });
-    csvRows.push('');
-    csvRows.push(`Total Requests,${summary.totalRequests}`);
-    csvRows.push(`Completed Repairs,${summary.completedRepairs}`);
-    csvRows.push(`Period Revenue,${summary.repairRevenue}`);
+  const handleDownloadExcel = async () => {
+    const periodLabel =
+      dateFilter === 'custom' && customStartDate && customEndDate
+        ? `${customStartDate} to ${customEndDate}`
+        : filterOptions.find((f) => f.id === dateFilter)?.label || 'This Year';
 
-    const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `Graphix_Repair_Analytics_${dateFilter.toUpperCase()}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    const rows = months.map((m, idx) => {
+      const reqCount = Number(monthlyActivity[idx] || 0);
+      const revAmount = Number(monthlyRevenue[idx] || 0);
+      return {
+        month: m,
+        requests: reqCount,
+        revenue: revAmount,
+        avgPerRequest: reqCount > 0 ? revAmount / reqCount : 0,
+      };
+    });
+
+    const completionRate =
+      summary.totalRequests > 0
+        ? `${((summary.completedRepairs / summary.totalRequests) * 100).toFixed(1)}%`
+        : '0%';
+    const dateTag = new Date().toISOString().split('T')[0];
+
+    await downloadGraphixExcelReport({
+      reportTitle: 'Repair Analytics Report',
+      sheetName: 'Repair Analytics',
+      sectionTitle: 'MONTHLY REPAIR ACTIVITY & REVENUE',
+      scopeLabel: effectiveBranchLabel,
+      filterSummary: `Period: ${periodLabel}`,
+      fileName: `Graphix_Repair_Analytics_${dateFilter.toUpperCase()}_${dateTag}.xlsx`,
+      kpis: [
+        { label: 'TOTAL REQUESTS', value: summary.totalRequests, format: 'number', color: 'FF111827' },
+        { label: 'COMPLETED REPAIRS', value: summary.completedRepairs, format: 'number', color: 'FF047857' },
+        { label: 'COMPLETION RATE', value: completionRate, format: 'text', color: 'FF6B21A8' },
+        { label: 'PERIOD REVENUE', value: summary.repairRevenue, format: 'currency', color: 'FF6B21A8' },
+      ],
+      columns: [
+        { key: 'month', header: 'Month', width: 16, type: 'bold', align: 'center' },
+        { key: 'requests', header: 'Repair Requests', width: 20, type: 'number', sumInFooter: true },
+        { key: 'revenue', header: 'Repair Revenue (PHP)', width: 24, type: 'currency', sumInFooter: true, highlightTotal: true },
+        { key: 'avgPerRequest', header: 'Avg Revenue / Request (PHP)', width: 26, type: 'currency' },
+      ],
+      rows,
+    });
   };
 
   const buildRepairPdf = (): GeneratedPdfResult | null => {
@@ -179,7 +205,7 @@ export default function RepairAnalyticsView({
 
   useEffect(() => {
     if (exportTriggerRef) {
-      exportTriggerRef.current = handleDownloadCsv;
+      exportTriggerRef.current = handleDownloadExcel;
     }
     if (pdfGeneratorRef) {
       pdfGeneratorRef.current = buildRepairPdf;

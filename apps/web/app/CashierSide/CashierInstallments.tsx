@@ -20,8 +20,17 @@ import {
 } from 'lucide-react';
 import { useBranch } from '../../context/BranchContext';
 import InstallmentApplicantDetailsModal from '../../components/AdminSide/InstallmentApplicantDetailsModal';
+import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdown';
 import { AppPagination } from '../../components/ui/pagination';
 import { FadeArc } from '../../components/ui/FadeArc';
+
+const INSTALLMENT_STATUS_FILTER_OPTIONS: DropdownOption[] = [
+  { value: 'all', label: 'All Statuses', dotColor: 'bg-purple-500' },
+  { value: 'Pending', label: 'Pending', dotColor: 'bg-amber-500' },
+  { value: 'Contacted', label: 'Contacted', dotColor: 'bg-blue-500' },
+  { value: 'Approved', label: 'Approved', dotColor: 'bg-emerald-500' },
+  { value: 'Declined', label: 'Declined', dotColor: 'bg-rose-500' },
+];
 
 interface InstallmentApplication {
   id: string;
@@ -284,20 +293,19 @@ export default function CashierInstallments() {
               />
             </div>
 
-            <select
+            <CustomDropdown
               value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value as any);
+              onChange={(val) => {
+                setStatusFilter(val as any);
                 setCurrentPage(1);
               }}
-              className="px-3.5 py-2 rounded-xl border border-purple-200 bg-white text-xs sm:text-sm font-bold text-gray-800 outline-none focus:border-[#8b00cc] cursor-pointer"
-            >
-              <option value="all">All Statuses</option>
-              <option value="Pending">Pending</option>
-              <option value="Contacted">Contacted</option>
-              <option value="Approved">Approved</option>
-              <option value="Declined">Declined</option>
-            </select>
+              options={INSTALLMENT_STATUS_FILTER_OPTIONS}
+              size="sm"
+              align="right"
+              className="w-full sm:w-[165px]"
+              buttonClassName="!h-[38px] !rounded-xl !border !border-purple-200 !bg-white hover:!border-[#8b00cc]"
+              menuClassName="min-w-[175px]"
+            />
           </div>
         </div>
 

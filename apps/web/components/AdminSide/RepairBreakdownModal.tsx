@@ -10,7 +10,7 @@ import {
   ReceiptText,
   BarChart3,
   Search,
-  Download,
+  FileSpreadsheet,
   MapPin,
   ChevronLeft,
   ChevronRight,
@@ -27,6 +27,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { generateRepairBreakdownPDF } from '../../lib/analytics-pdf';
+import { downloadGraphixExcelReport, GraphixExcelColumn } from '../../lib/graphix-excel';
 import { AppPagination } from '../ui/pagination';
 import { FadeArc } from '../ui/FadeArc';
 
@@ -110,6 +111,7 @@ export default function RepairBreakdownModal({
   const [sendNotes, setSendNotes] = useState('');
   const [isSendingPdf, setIsSendingPdf] = useState(false);
   const [sendFeedback, setSendFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [isExportingExcel, setIsExportingExcel] = useState(false);
   const [recordSearch, setRecordSearch] = useState('');
   const [debouncedRecordSearch, setDebouncedRecordSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -217,56 +219,130 @@ export default function RepairBreakdownModal({
     return (d.deviceName || '').toLowerCase().includes(deviceSearch.toLowerCase());
   });
 
-  const handleExportCsv = () => {
-    const lines: string[] = [];
-    lines.push(`"Report","${title}"`);
-    lines.push(`"Date Range","${meta.dateRangeLabel || ''}"`);
-    lines.push(`"Branch Scope","${meta.effectiveBranch || ''}"`);
-    lines.push(`"Total Repair Revenue (PHP)","${meta.totalRevenue || 0}"`);
-    lines.push(`"Completed Repairs","${meta.completedCount || 0}"`);
-    lines.push(`"Total Repair Requests","${meta.totalRequests || 0}"`);
-    lines.push('');
+  const handleExportExcel = async () => {
+    if (isExportingExcel) return;
+    setIsExportingExcel(true);
+    try {
+      const safeTitle = title.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+      const dateTag = new Date().toISOString().split('T')[0];
+      const scopeLabel = meta.effectiveBranch || (isSuperAdmin ? (modalBranch === 'all' ? 'All Branches' : `${modalBranch} Branch`) : `${userBranch || 'Tagoloan'} Branch`);
 
-    if (activeTab === 'devices') {
-      lines.push('Rank,Device / Service,Total Jobs,Completed Jobs,Avg Cost,Total Revenue,Share %,Branches');
-      filteredDevices.forEach((d) => {
-        const bStr = (d.branches || []).map((b: any) => `${b.branch}(${b.jobs})`).join('; ');
-        lines.push(
-          `${d.rank},"${(d.deviceName || '').replace(/"/g, '""')}",${d.jobCount},${d.completedCount},${d.avgCost.toFixed(2)},${d.totalRevenue.toFixed(2)},${d.percentageShare}%,"${bStr}"`
-        );
+      let sectionTitle = 'REPAIR BREAKDOWN';
+      let columns: GraphixExcelColumn[] = [];
+      let rows: Array<Record<string, unknown>> = [];
+
+      if (activeTab === 'devices') {
+        sectionTitle = 'TOP REPAIRED DEVICES & SERVICES';
+        columns = [
+          { key: 'rank', header: 'Rank', width: 9, type: 'number' },
+          { key: 'deviceName', header: 'Device / Service', width: 28, type: 'bold' },
+          { key: 'jobCount', header: 'Total Jobs', width: 13, type: 'number', sumInFooter: true },
+          { key: 'completedCount', header: 'Completed Jobs', width: 15, type: 'number', sumInFooter: true },
+          { key: 'avgCost', header: 'Avg Repair Fee (PHP)', width: 20, type: 'currency' },
+          { key: 'totalRevenue', header: 'Total Revenue (PHP)', width: 21, type: 'currency', sumInFooter: true, highlightTotal: true },
+          { key: 'share', header: 'Share (%)', width: 13, type: 'percent' },
+          { key: 'branches', header: 'Branch Split', width: 24, type: 'muted' },
+        ];
+        rows = filteredDevices.map((d) => ({
+          rank: d.rank,
+          deviceName: d.deviceName || 'Device',
+          jobCount: Number(d.jobCount || 0),
+          completedCount: Number(d.completedCount || 0),
+          avgCost: Number(d.avgCost || 0),
+          totalRevenue: Number(d.totalRevenue || 0),
+          share: Number(d.percentageShare || 0),
+          branches: (d.branches || []).map((b: any) => `${b.branch} (${b.jobs})`).join(', ') || '—',
+        }));
+      } else if (activeTab === 'branches') {
+        sectionTitle = 'BRANCH REPAIR PERFORMANCE BREAKDOWN';
+        columns = [
+          { key: 'branch', header: 'Branch', width: 18, type: 'bold', align: 'center' },
+          { key: 'address', header: 'Location', width: 28, type: 'muted' },
+          { key: 'revenue', header: 'Repair Revenue (PHP)', width: 21, type: 'currency', sumInFooter: true, highlightTotal: true },
+          { key: 'share', header: 'Share (%)', width: 13, type: 'percent' },
+          { key: 'completed', header: 'Completed Jobs', width: 15, type: 'number', sumInFooter: true },
+          { key: 'requests', header: 'Total Requests', width: 15, type: 'number', sumInFooter: true },
+          { key: 'completionRate', header: 'Completion (%)', width: 15, type: 'percent' },
+          { key: 'cashRevenue', header: 'Cash Revenue (PHP)', width: 20, type: 'currency', sumInFooter: true },
+          { key: 'gcashRevenue', header: 'GCash Revenue (PHP)', width: 20, type: 'currency', sumInFooter: true },
+        ];
+        rows = branchBreakdown.map((b) => ({
+          branch: b.branch,
+          address: b.address || '—',
+          revenue: Number(b.revenue || 0),
+          share: Number(b.sharePercent || 0),
+          completed: Number(b.completed || 0),
+          requests: Number(b.requests || 0),
+          completionRate: Number(b.completionRate || 0),
+          cashRevenue: Number(b.cashRevenue || 0),
+          gcashRevenue: Number(b.gcashRevenue || 0),
+        }));
+      } else if (activeTab === 'monthly') {
+        sectionTitle = 'MONTHLY REPAIR ANALYTICS';
+        columns = [
+          { key: 'monthLabel', header: 'Month', width: 18, type: 'bold', align: 'center' },
+          { key: 'revenue', header: 'Repair Revenue (PHP)', width: 21, type: 'currency', sumInFooter: true, highlightTotal: true },
+          { key: 'completed', header: 'Completed Jobs', width: 15, type: 'number', sumInFooter: true },
+          { key: 'requests', header: 'Total Requests', width: 15, type: 'number', sumInFooter: true },
+          { key: 'topBranch', header: 'Top Branch', width: 16, type: 'bold', align: 'center' },
+          { key: 'topDevice', header: 'Top Device', width: 24, type: 'text' },
+        ];
+        rows = monthlyAnalytics.map((m) => ({
+          monthLabel: m.monthLabel,
+          revenue: Number(m.revenue || 0),
+          completed: Number(m.completed || 0),
+          requests: Number(m.requests || 0),
+          topBranch: m.topBranch || '—',
+          topDevice: m.topDevice || '—',
+        }));
+      } else {
+        sectionTitle = 'ITEMIZED REPAIR RECORDS';
+        columns = [
+          { key: 'createdAt', header: 'Date & Time', width: 21, type: 'text', align: 'center' },
+          { key: 'referenceId', header: 'Reference ID', width: 18, type: 'textId' },
+          { key: 'deviceName', header: 'Device', width: 22, type: 'bold' },
+          { key: 'cause', header: 'Issue / Cause', width: 24, type: 'text' },
+          { key: 'technician', header: 'Technician', width: 18, type: 'text' },
+          { key: 'customerName', header: 'Customer', width: 20, type: 'text' },
+          { key: 'branch', header: 'Branch', width: 14, type: 'bold', align: 'center' },
+          { key: 'status', header: 'Status', width: 15, type: 'badge' },
+          { key: 'paymentMethod', header: 'Payment Method', width: 16, type: 'badge' },
+          { key: 'amount', header: 'Cost (PHP)', width: 18, type: 'currency', sumInFooter: true, highlightTotal: true },
+        ];
+        rows = (recordData.items || []).map((rec: any) => ({
+          createdAt: formatDateTime(rec.createdAt),
+          referenceId: rec.referenceId || '—',
+          deviceName: rec.deviceName || '—',
+          cause: rec.cause || '—',
+          technician: rec.technician || 'Unassigned',
+          customerName: rec.customerName || 'Anonymous',
+          branch: rec.branch || '—',
+          status: rec.status || 'Pending',
+          paymentMethod: rec.paymentMethod || 'Cash',
+          amount: Number(rec.amount || 0),
+        }));
+      }
+
+      await downloadGraphixExcelReport({
+        reportTitle: `Repair ${title} (${activeTab.toUpperCase()})`,
+        sheetName: `${activeTab} Repairs`,
+        sectionTitle,
+        scopeLabel,
+        filterSummary: `Date Range: ${meta.dateRangeLabel || 'Selected Period'}`,
+        fileName: `Graphix_Repair_${safeTitle}_${activeTab}_${dateTag}.xlsx`,
+        kpis: [
+          { label: 'TOTAL REPAIR REVENUE (PHP)', value: Number(meta.totalRevenue || 0), format: 'currency', color: 'FF6B21A8' },
+          { label: 'COMPLETED REPAIRS', value: Number(meta.completedCount || 0), format: 'number', color: 'FF047857' },
+          { label: 'TOTAL REPAIR REQUESTS', value: Number(meta.totalRequests || 0), format: 'number', color: 'FF111827' },
+        ],
+        columns,
+        rows,
       });
-    } else if (activeTab === 'branches') {
-      lines.push('Branch,Location,Revenue,Share %,Completed Jobs,Total Requests,Completion %,Cash Revenue,GCash Revenue');
-      branchBreakdown.forEach((b) => {
-        lines.push(
-          `"${b.branch}","${(b.address || '').replace(/"/g, '""')}",${b.revenue.toFixed(2)},${b.sharePercent}%,${b.completed},${b.requests},${b.completionRate}%,${b.cashRevenue.toFixed(2)},${b.gcashRevenue.toFixed(2)}`
-        );
-      });
-    } else if (activeTab === 'monthly') {
-      lines.push('Month,Repair Revenue,Completed Jobs,Total Requests,Top Branch,Top Device');
-      monthlyAnalytics.forEach((m) => {
-        lines.push(
-          `"${m.monthLabel}",${m.revenue.toFixed(2)},${m.completed},${m.requests},"${m.topBranch}","${(m.topDevice || '').replace(/"/g, '""')}"`
-        );
-      });
-    } else {
-      lines.push('Date,Reference ID,Device,Issue/Cause,Technician,Customer,Branch,Branch Location,Status,Payment Method,Cost');
-      (recordData.items || []).forEach((rec: any) => {
-        lines.push(
-          `"${formatDateTime(rec.createdAt)}","${rec.referenceId}","${(rec.deviceName || '').replace(/"/g, '""')}","${(rec.cause || '').replace(/"/g, '""')}","${(rec.technician || '').replace(/"/g, '""')}","${(rec.customerName || '').replace(/"/g, '""')}","${rec.branch}","${(rec.branchAddress || '').replace(/"/g, '""')}","${rec.status}","${rec.paymentMethod}",${rec.amount.toFixed(2)}`
-        );
-      });
+    } catch (err) {
+      console.error('Failed to export Repair Breakdown Excel:', err);
+    } finally {
+      setIsExportingExcel(false);
     }
-
-    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Graphix_Repair_${title.replace(/[^a-zA-Z0-9]+/g, '_')}_${activeTab}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
   };
 
   const buildRepairBreakdownPdf = () => {
@@ -384,13 +460,13 @@ export default function RepairBreakdownModal({
             <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
               <button
                 type="button"
-                onClick={handleExportCsv}
-                disabled={loading || !data}
+                onClick={handleExportExcel}
+                disabled={loading || !data || isExportingExcel}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-purple-50 text-[#5c0099] border border-purple-200 text-xs font-bold shadow-2xs disabled:opacity-50 cursor-pointer"
-                title="Export current tab to CSV"
+                title="Export current tab to styled Excel (.xlsx)"
               >
-                <Download size={14} />
-                <span className="hidden sm:inline">Export CSV</span>
+                <FileSpreadsheet size={14} />
+                <span className="hidden sm:inline">{isExportingExcel ? 'Exporting...' : 'Export Excel'}</span>
               </button>
               <button
                 type="button"

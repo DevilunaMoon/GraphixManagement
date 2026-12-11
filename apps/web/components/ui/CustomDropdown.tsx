@@ -26,6 +26,7 @@ export interface CustomDropdownProps {
   size?: 'sm' | 'md' | 'lg';
   align?: 'left' | 'right';
   direction?: 'down' | 'up';
+  disabled?: boolean;
   footerAction?: {
     label: string;
     icon?: React.ElementType;
@@ -46,6 +47,7 @@ export default function CustomDropdown({
   size = 'md',
   align = 'left',
   direction = 'down',
+  disabled = false,
   footerAction
 }: CustomDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -79,6 +81,12 @@ export default function CustomDropdown({
     };
   }, [isOpen]);
 
+  useEffect(() => {
+    if (disabled) {
+      setIsOpen(false);
+    }
+  }, [disabled]);
+
   const handleSelect = (val: string) => {
     onChange(val);
     setIsOpen(false);
@@ -97,11 +105,14 @@ export default function CustomDropdown({
       {/* Trigger Button */}
       <button
         type="button"
-        onClick={() => setIsOpen(prev => !prev)}
+        disabled={disabled}
+        onClick={() => {
+          if (!disabled) setIsOpen(prev => !prev);
+        }}
         aria-haspopup="listbox"
-        aria-expanded={isOpen}
-        className={`w-full ${sizeClasses} ${roundedClasses} bg-gray-50/90 hover:bg-white border-2 text-gray-800 transition-all cursor-pointer shadow-2xs flex items-center justify-between gap-2 outline-none select-none ${
-          isOpen
+        aria-expanded={isOpen && !disabled}
+        className={`w-full ${sizeClasses} ${roundedClasses} bg-gray-50/90 hover:bg-white border-2 text-gray-800 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs flex items-center justify-between gap-2 outline-none select-none ${
+          isOpen && !disabled
             ? 'border-[#bd00ff] ring-2 ring-purple-100 bg-white'
             : 'border-gray-100 hover:border-purple-300'
         } ${buttonClassName}`}
@@ -138,7 +149,7 @@ export default function CustomDropdown({
       </button>
 
       {/* Floating Menu */}
-      {isOpen && (
+      {isOpen && !disabled && (
         <div
           role="listbox"
           className={`absolute ${

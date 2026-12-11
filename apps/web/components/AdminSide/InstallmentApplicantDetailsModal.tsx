@@ -1,11 +1,48 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   X, User, Phone, MapPin, Calendar, Briefcase, Hash, Smartphone, 
   Building2, Eye, Lock, ShieldCheck, AlertCircle, ExternalLink, FileText,
-  Download, CheckCircle2, XCircle
+  Download, CheckCircle2, XCircle, Clock
 } from 'lucide-react';
+import DocumentImageLightbox from '../Common/DocumentImageLightbox';
+import CustomDropdown, { DropdownOption } from '../ui/CustomDropdown';
+
+const REVIEW_STATUS_OPTIONS: DropdownOption[] = [
+  {
+    value: 'Pending',
+    label: 'Pending Review',
+    icon: Clock,
+    iconColor: 'text-amber-600',
+    badgeBg: 'bg-amber-100/80',
+    dotColor: 'bg-amber-500',
+  },
+  {
+    value: 'Contacted',
+    label: 'Contacted',
+    icon: Phone,
+    iconColor: 'text-blue-600',
+    badgeBg: 'bg-blue-100/80',
+    dotColor: 'bg-blue-500',
+  },
+  {
+    value: 'Approved',
+    label: 'Approved',
+    icon: CheckCircle2,
+    iconColor: 'text-emerald-600',
+    badgeBg: 'bg-emerald-100/80',
+    dotColor: 'bg-emerald-500',
+  },
+  {
+    value: 'Declined',
+    label: 'Declined',
+    icon: XCircle,
+    iconColor: 'text-rose-600',
+    badgeBg: 'bg-rose-100/80',
+    dotColor: 'bg-rose-500',
+  },
+];
 
 interface InstallmentApplicant {
   id: string;
@@ -47,6 +84,12 @@ export default function InstallmentApplicantDetailsModal({
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [lightboxTitle, setLightboxTitle] = useState<string>('Document Image');
   const [downloadingSide, setDownloadingSide] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setLightboxUrl(null);
+    }
+  }, [isOpen, applicant?.id]);
 
   if (!isOpen || !applicant) return null;
 
@@ -130,6 +173,7 @@ export default function InstallmentApplicantDetailsModal({
   };
 
   return (
+    <>
     <div 
       className="fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-xs animate-in fade-in duration-200"
       onClick={onClose}
@@ -462,25 +506,26 @@ export default function InstallmentApplicantDetailsModal({
                           <span>Decline</span>
                         </button>
                       )}
-                      <select
+                      <CustomDropdown
                         value={applicant.status}
+                        onChange={(val) => onStatusChange(applicant.id, val)}
+                        options={REVIEW_STATUS_OPTIONS}
                         disabled={isUpdatingStatus}
-                        onChange={(e) => onStatusChange(applicant.id, e.target.value)}
-                        className={`text-xs font-black px-3 py-2 rounded-xl border outline-none cursor-pointer transition-colors ${
+                        size="sm"
+                        direction="up"
+                        align="right"
+                        className="w-full sm:w-[185px]"
+                        buttonClassName={`!rounded-xl !border ${
                           applicant.status === 'Pending'
-                            ? 'bg-amber-50 text-amber-900 border-amber-300'
+                            ? '!bg-amber-50 hover:!bg-amber-100/70 !border-amber-300 text-amber-900'
                             : applicant.status === 'Contacted'
-                              ? 'bg-blue-50 text-blue-900 border-blue-300'
+                              ? '!bg-blue-50 hover:!bg-blue-100/70 !border-blue-300 text-blue-900'
                               : applicant.status === 'Approved'
-                                ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
-                                : 'bg-rose-50 text-rose-900 border-rose-300'
+                                ? '!bg-emerald-50 hover:!bg-emerald-100/70 !border-emerald-300 text-emerald-900'
+                                : '!bg-rose-50 hover:!bg-rose-100/70 !border-rose-300 text-rose-900'
                         }`}
-                      >
-                        <option value="Pending">Pending Review</option>
-                        <option value="Contacted">Contacted</option>
-                        <option value="Approved">Approved</option>
-                        <option value="Declined">Declined</option>
-                      </select>
+                        menuClassName="min-w-[195px]"
+                      />
                     </>
                   ) : (
                     <span className={`px-3 py-1 rounded-xl text-xs font-black uppercase tracking-wider border ${
@@ -521,44 +566,17 @@ export default function InstallmentApplicantDetailsModal({
           </button>
         </div>
       </div>
-
-      {/* Lightbox for Document Full Resolution View */}
-      {lightboxUrl && (
-        <div 
-          className="fixed inset-0 z-[220] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-in fade-in"
-          onClick={() => setLightboxUrl(null)}
-        >
-          <div className="relative max-w-4xl max-h-[90vh] flex flex-col items-center gap-3">
-            <button
-              onClick={() => setLightboxUrl(null)}
-              className="absolute -top-10 right-0 p-1.5 text-white/80 hover:text-white bg-white/10 hover:bg-white/20 rounded-full transition-colors border-none cursor-pointer"
-              title="Close image"
-            >
-              <X size={20} />
-            </button>
-            <img 
-              src={lightboxUrl} 
-              alt={lightboxTitle} 
-              onClick={(e) => e.stopPropagation()}
-              className="max-w-full max-h-[78vh] object-contain rounded-2xl shadow-2xl border border-white/10" 
-            />
-            <div className="flex items-center gap-3" onClick={(e) => e.stopPropagation()}>
-              <span className="text-white text-xs font-semibold bg-black/60 px-3 py-1.5 rounded-full border border-white/20">
-                {lightboxTitle}
-              </span>
-              <button
-                type="button"
-                onClick={() => handleDownloadImage(lightboxUrl, lightboxTitle.includes('Back') ? 'Back' : 'Front')}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white text-gray-900 hover:bg-purple-100 font-bold text-xs shadow-md cursor-pointer border-none transition-colors"
-              >
-                <Download size={13} />
-                <span>Download Image</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
+
+    <DocumentImageLightbox
+      isOpen={!!lightboxUrl}
+      imageUrl={lightboxUrl}
+      title={lightboxTitle}
+      downloadFilename={`${(applicant.provider || 'Installment').replace(/[^a-zA-Z0-9]+/g, '_')}_ID_${lightboxTitle.includes('Back') ? 'Back' : 'Front'}_${(applicant.customerName || 'Applicant').replace(/[^a-zA-Z0-9]+/g, '_')}.jpg`}
+      onClose={() => setLightboxUrl(null)}
+      backLabel="Back to Details"
+    />
+    </>
   );
 }
 
