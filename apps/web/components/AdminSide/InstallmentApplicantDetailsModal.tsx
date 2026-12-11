@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   X, User, Phone, MapPin, Calendar, Briefcase, Hash, Smartphone, 
   Building2, Eye, Lock, ShieldCheck, AlertCircle, ExternalLink, FileText,
   Download, CheckCircle2, XCircle
 } from 'lucide-react';
+import DocumentImageLightbox from '../Common/DocumentImageLightbox';
 
 interface InstallmentApplicant {
   id: string;
@@ -47,6 +48,12 @@ export default function InstallmentApplicantDetailsModal({
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [lightboxTitle, setLightboxTitle] = useState<string>('Document Image');
   const [downloadingSide, setDownloadingSide] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setLightboxUrl(null);
+    }
+  }, [isOpen, applicant?.id]);
 
   if (!isOpen || !applicant) return null;
 
@@ -130,6 +137,7 @@ export default function InstallmentApplicantDetailsModal({
   };
 
   return (
+    <>
     <div 
       className="fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-xs animate-in fade-in duration-200"
       onClick={onClose}
@@ -521,44 +529,17 @@ export default function InstallmentApplicantDetailsModal({
           </button>
         </div>
       </div>
-
-      {/* Lightbox for Document Full Resolution View */}
-      {lightboxUrl && (
-        <div 
-          className="fixed inset-0 z-[220] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-in fade-in"
-          onClick={() => setLightboxUrl(null)}
-        >
-          <div className="relative max-w-4xl max-h-[90vh] flex flex-col items-center gap-3">
-            <button
-              onClick={() => setLightboxUrl(null)}
-              className="absolute -top-10 right-0 p-1.5 text-white/80 hover:text-white bg-white/10 hover:bg-white/20 rounded-full transition-colors border-none cursor-pointer"
-              title="Close image"
-            >
-              <X size={20} />
-            </button>
-            <img 
-              src={lightboxUrl} 
-              alt={lightboxTitle} 
-              onClick={(e) => e.stopPropagation()}
-              className="max-w-full max-h-[78vh] object-contain rounded-2xl shadow-2xl border border-white/10" 
-            />
-            <div className="flex items-center gap-3" onClick={(e) => e.stopPropagation()}>
-              <span className="text-white text-xs font-semibold bg-black/60 px-3 py-1.5 rounded-full border border-white/20">
-                {lightboxTitle}
-              </span>
-              <button
-                type="button"
-                onClick={() => handleDownloadImage(lightboxUrl, lightboxTitle.includes('Back') ? 'Back' : 'Front')}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white text-gray-900 hover:bg-purple-100 font-bold text-xs shadow-md cursor-pointer border-none transition-colors"
-              >
-                <Download size={13} />
-                <span>Download Image</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
+
+    <DocumentImageLightbox
+      isOpen={!!lightboxUrl}
+      imageUrl={lightboxUrl}
+      title={lightboxTitle}
+      downloadFilename={`${(applicant.provider || 'Installment').replace(/[^a-zA-Z0-9]+/g, '_')}_ID_${lightboxTitle.includes('Back') ? 'Back' : 'Front'}_${(applicant.customerName || 'Applicant').replace(/[^a-zA-Z0-9]+/g, '_')}.jpg`}
+      onClose={() => setLightboxUrl(null)}
+      backLabel="Back to Details"
+    />
+    </>
   );
 }
 

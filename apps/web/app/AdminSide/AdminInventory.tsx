@@ -17,6 +17,7 @@ import { generateProductInventoryPDF } from '../../lib/inventory-pdf';
 import { generateUniqueDeviceId } from '../../lib/unique-id';
 import { isAccessoryProduct, validateRequiredPhoneUnits } from '../../lib/imei';
 import InstallmentApplicantDetailsModal from '../../components/AdminSide/InstallmentApplicantDetailsModal';
+import DocumentImageLightbox from '../../components/Common/DocumentImageLightbox';
 import { AppPagination } from '../../components/ui/pagination';
 import { FadeArc } from '../../components/ui/FadeArc';
 
@@ -7164,51 +7165,14 @@ export default function AdminInventory() {
       )}
 
       {/* Full Resolution Valid ID Viewer Modal */}
-      {viewingValidIdUrl && (
-        <div 
-          className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
-          onClick={() => setViewingValidIdUrl(null)}
-        >
-          <div 
-            className="bg-white rounded-3xl p-4 sm:p-6 max-w-2xl w-full shadow-2xl flex flex-col gap-3 relative animate-in zoom-in-95 duration-200"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-2 border-b border-gray-100">
-              <div className="flex items-center gap-2">
-                <ShieldCheck size={18} className="text-[#5c0099]" />
-                <h4 className="text-base font-black text-gray-900 m-0">{viewingValidIdTitle}</h4>
-              </div>
-              <div className="flex items-center gap-2">
-                <a
-                  href={viewingValidIdUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="p-1.5 text-purple-700 hover:text-purple-900 hover:bg-purple-50 rounded-lg transition-colors flex items-center gap-1 text-xs font-bold"
-                  title="Open full image in new tab"
-                >
-                  <ExternalLink size={14} />
-                  <span>Full Size</span>
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setViewingValidIdUrl(null)}
-                  className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-lg cursor-pointer border-none bg-transparent"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-            </div>
-
-            <div className="w-full max-h-[70vh] overflow-hidden rounded-2xl bg-gray-950 flex items-center justify-center p-2">
-              <img 
-                src={viewingValidIdUrl} 
-                alt="Valid ID Full View" 
-                className="max-h-[66vh] max-w-full object-contain rounded-xl shadow-lg" 
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      <DocumentImageLightbox
+        isOpen={!!viewingValidIdUrl}
+        imageUrl={viewingValidIdUrl}
+        title={viewingValidIdTitle}
+        downloadFilename={`${(viewingValidIdTitle || 'Valid_ID').replace(/[^a-zA-Z0-9]+/g, '_')}.jpg`}
+        onClose={() => setViewingValidIdUrl(null)}
+        backLabel="Close Viewer"
+      />
 
       {/* Custom Read-Only Applicant Submission Details Modal */}
       <InstallmentApplicantDetailsModal
