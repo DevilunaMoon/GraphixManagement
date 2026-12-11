@@ -24,6 +24,53 @@ import {
 import { useBranch } from '../../context/BranchContext';
 import { InventoryDssCharts, RepairDssCharts, BranchSummaryItem } from '../../components/AdminSide/DssVisualizations';
 import { downloadDssExcelDataset } from '../../lib/dss-excel';
+import { AppPagination } from '../../components/ui/pagination';
+
+const TRANSFERS_PER_PAGE = 5;
+const RESTOCKS_PER_PAGE = 5;
+const OVERSTOCKS_PER_PAGE = 5;
+const REPAIRS_PER_PAGE = 5;
+const WORKLOAD_PER_PAGE = 6;
+
+function paginateItems<T>(items: T[], page: number, pageSize: number) {
+  const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const start = (safePage - 1) * pageSize;
+  return {
+    items: items.slice(start, start + pageSize),
+    safePage,
+    totalPages,
+    totalCount: items.length,
+  };
+}
+
+function DssPaginationFooter({
+  safePage,
+  totalPages,
+  pageSize,
+  totalCount,
+  onPageChange,
+}: {
+  safePage: number;
+  totalPages: number;
+  pageSize: number;
+  totalCount: number;
+  onPageChange: (page: number) => void;
+}) {
+  if (totalPages <= 1) return null;
+  return (
+    <div className="px-5 py-3.5 border-t border-gray-100 bg-gray-50/60 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <span className="text-xs font-semibold text-gray-500">
+        Showing {(safePage - 1) * pageSize + 1} to {Math.min(safePage * pageSize, totalCount)} of {totalCount}
+      </span>
+      <AppPagination
+        currentPage={safePage}
+        totalPages={totalPages}
+        onPageChange={onPageChange}
+      />
+    </div>
+  );
+}
 
 interface TransferRec {
   id: string;
@@ -116,6 +163,12 @@ export default function AdminDSS() {
 
   const [invLoading, setInvLoading] = useState(true);
   const [repLoading, setRepLoading] = useState(true);
+
+  const [transferPage, setTransferPage] = useState(1);
+  const [restockPage, setRestockPage] = useState(1);
+  const [overstockPage, setOverstockPage] = useState(1);
+  const [flaggedRepairPage, setFlaggedRepairPage] = useState(1);
+  const [workloadPage, setWorkloadPage] = useState(1);
 
   const [invData, setInvData] = useState<{
     summary: {
@@ -257,6 +310,17 @@ export default function AdminDSS() {
     fetchRepairDss();
   }, [fetchInventoryDss, fetchRepairDss]);
 
+  useEffect(() => {
+    setTransferPage(1);
+    setRestockPage(1);
+    setOverstockPage(1);
+  }, [selectedBranch, minStock, salesWindowDays]);
+
+  useEffect(() => {
+    setFlaggedRepairPage(1);
+    setWorkloadPage(1);
+  }, [selectedBranch, diagnosticDays, repairingDays]);
+
   const openTransferModal = (rec: TransferRec) => {
     setTransferModal(rec);
     setTransferQty(rec.recommendedQty);
@@ -300,6 +364,12 @@ export default function AdminDSS() {
   };
 
   const isLoading = invLoading || repLoading;
+
+  const transferPagination = paginateItems(invData?.transfers || [], transferPage, TRANSFERS_PER_PAGE);
+  const restockPagination = paginateItems(invData?.restocks || [], restockPage, RESTOCKS_PER_PAGE);
+  const overstockPagination = paginateItems(invData?.overstocks || [], overstockPage, OVERSTOCKS_PER_PAGE);
+  const flaggedRepairPagination = paginateItems(repData?.flaggedRepairs || [], flaggedRepairPage, REPAIRS_PER_PAGE);
+  const workloadPagination = paginateItems(repData?.technicianWorkload || [], workloadPage, WORKLOAD_PER_PAGE);
 
   return (
     <>
@@ -579,62 +649,71 @@ export default function AdminDSS() {
                 <p className="text-xs text-gray-500">No inter-branch transfers are currently needed for your threshold ({minStock} units).</p>
               </div>
             ) : (
-              <div className="divide-y divide-gray-100">
-                {invData.transfers.map((tr) => (
-                  <div
-                    key={tr.id}
-                    className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-purple-50/20 transition-colors"
-                  >
-                    <div className="space-y-1.5 flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
-                            tr.priority === 'CRITICAL'
-                              ? 'bg-red-100 text-red-700'
-                              : 'bg-amber-100 text-amber-800'
-                          }`}
-                        >
-                          {tr.priority}
-                        </span>
-                        <span className="text-sm font-extrabold text-gray-900">
-                          {tr.productName}
-                          {tr.variationName ? ` (${tr.variationName})` : ''}
-                        </span>
-                        <span className="text-[11px] font-semibold text-gray-400">{tr.category}</span>
+              <>
+                <div className="divide-y divide-gray-100">
+                  {transferPagination.items.map((tr) => (
+                    <div
+                      key={tr.id}
+                      className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-purple-50/20 transition-colors"
+                    >
+                      <div className="space-y-1.5 flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                              tr.priority === 'CRITICAL'
+                                ? 'bg-red-100 text-red-700'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {tr.priority}
+                          </span>
+                          <span className="text-sm font-extrabold text-gray-900">
+                            {tr.productName}
+                            {tr.variationName ? ` (${tr.variationName})` : ''}
+                          </span>
+                          <span className="text-[11px] font-semibold text-gray-400">{tr.category}</span>
+                        </div>
+
+                        <div className="flex items-center gap-2 flex-wrap text-xs font-bold">
+                          <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200/70">
+                            From {tr.fromBranch}: {tr.fromStock} in stock ({tr.fromSales30d} sold/{salesWindowDays}d)
+                          </span>
+                          <ArrowRight size={14} className="text-gray-400 shrink-0" />
+                          <span className="px-2.5 py-1 rounded-lg bg-red-50 text-red-800 border border-red-200/70">
+                            To {tr.toBranch}: {tr.toStock} in stock ({tr.toSales30d} sold/{salesWindowDays}d)
+                          </span>
+                        </div>
+
+                        <p className="text-xs text-gray-600 leading-relaxed">{tr.reason}</p>
                       </div>
 
-                      <div className="flex items-center gap-2 flex-wrap text-xs font-bold">
-                        <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200/70">
-                          From {tr.fromBranch}: {tr.fromStock} in stock ({tr.fromSales30d} sold/{salesWindowDays}d)
-                        </span>
-                        <ArrowRight size={14} className="text-gray-400 shrink-0" />
-                        <span className="px-2.5 py-1 rounded-lg bg-red-50 text-red-800 border border-red-200/70">
-                          To {tr.toBranch}: {tr.toStock} in stock ({tr.toSales30d} sold/{salesWindowDays}d)
-                        </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {tr.canExecute ? (
+                          <button
+                            type="button"
+                            onClick={() => openTransferModal(tr)}
+                            className="px-4 py-2 rounded-xl bg-[#8b00cc] hover:bg-[#7700af] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer transition-all"
+                          >
+                            <ArrowRightLeft size={14} />
+                            Transfer {tr.recommendedQty} Unit{tr.recommendedQty === 1 ? '' : 's'}
+                          </button>
+                        ) : (
+                          <span className="px-3 py-2 rounded-xl bg-gray-100 text-gray-600 text-[11px] font-semibold">
+                            Coordinate with {tr.fromBranch} / Super Admin
+                          </span>
+                        )}
                       </div>
-
-                      <p className="text-xs text-gray-600 leading-relaxed">{tr.reason}</p>
                     </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      {tr.canExecute ? (
-                        <button
-                          type="button"
-                          onClick={() => openTransferModal(tr)}
-                          className="px-4 py-2 rounded-xl bg-[#8b00cc] hover:bg-[#7700af] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer transition-all"
-                        >
-                          <ArrowRightLeft size={14} />
-                          Transfer {tr.recommendedQty} Unit{tr.recommendedQty === 1 ? '' : 's'}
-                        </button>
-                      ) : (
-                        <span className="px-3 py-2 rounded-xl bg-gray-100 text-gray-600 text-[11px] font-semibold">
-                          Coordinate with {tr.fromBranch} / Super Admin
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+                <DssPaginationFooter
+                  safePage={transferPagination.safePage}
+                  totalPages={transferPagination.totalPages}
+                  pageSize={TRANSFERS_PER_PAGE}
+                  totalCount={transferPagination.totalCount}
+                  onPageChange={setTransferPage}
+                />
+              </>
             )}
           </div>
 
@@ -662,55 +741,64 @@ export default function AdminDSS() {
                 No supplier restocks urgently required right now.
               </div>
             ) : (
-              <div className="divide-y divide-gray-100">
-                {invData.restocks.slice(0, 20).map((rs) => (
-                  <div
-                    key={rs.id}
-                    className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-amber-50/20 transition-colors"
-                  >
-                    <div className="space-y-1 flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
-                            rs.priority === 'CRITICAL'
-                              ? 'bg-red-100 text-red-700'
-                              : 'bg-amber-100 text-amber-800'
-                          }`}
-                        >
-                          {rs.currentStock === 0 ? 'OUT OF STOCK' : 'LOW STOCK'}
-                        </span>
-                        <span className="text-sm font-extrabold text-gray-900">
-                          {rs.productName}
-                          {rs.variationName ? ` (${rs.variationName})` : ''}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-md bg-purple-50 text-[#7e22ce] text-[11px] font-bold">
-                          {rs.branch}
-                        </span>
+              <>
+                <div className="divide-y divide-gray-100">
+                  {restockPagination.items.map((rs) => (
+                    <div
+                      key={rs.id}
+                      className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-amber-50/20 transition-colors"
+                    >
+                      <div className="space-y-1 flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                              rs.priority === 'CRITICAL'
+                                ? 'bg-red-100 text-red-700'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {rs.currentStock === 0 ? 'OUT OF STOCK' : 'LOW STOCK'}
+                          </span>
+                          <span className="text-sm font-extrabold text-gray-900">
+                            {rs.productName}
+                            {rs.variationName ? ` (${rs.variationName})` : ''}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-md bg-purple-50 text-[#7e22ce] text-[11px] font-bold">
+                            {rs.branch}
+                          </span>
+                        </div>
+                        <p className="text-xs text-gray-600">{rs.reason}</p>
                       </div>
-                      <p className="text-xs text-gray-600">{rs.reason}</p>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs font-black">
+                          Suggested Order: +{rs.recommendedQty}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => router.push('/admin/inventory')}
+                          className="px-3 py-1.5 rounded-lg bg-gray-900 hover:bg-gray-800 text-white text-xs font-bold cursor-pointer"
+                        >
+                          Open Inventory
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs font-black">
-                        Suggested Order: +{rs.recommendedQty}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => router.push('/admin/inventory')}
-                        className="px-3 py-1.5 rounded-lg bg-gray-900 hover:bg-gray-800 text-white text-xs font-bold cursor-pointer"
-                      >
-                        Open Inventory
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+                <DssPaginationFooter
+                  safePage={restockPagination.safePage}
+                  totalPages={restockPagination.totalPages}
+                  pageSize={RESTOCKS_PER_PAGE}
+                  totalCount={restockPagination.totalCount}
+                  onPageChange={setRestockPage}
+                />
+              </>
             )}
           </div>
 
           {/* Section C: Slow-Moving / Overstock Advisory */}
           {invData && invData.overstocks.length > 0 && (
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-              <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+              <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm sm:text-base font-black text-gray-900 flex items-center gap-2">
                     <TrendingDown size={17} className="text-slate-600" />
@@ -720,9 +808,12 @@ export default function AdminDSS() {
                     High stock with zero sales in the last {salesWindowDays} days — consider promotions or branch redistribution.
                   </p>
                 </div>
+                <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 shrink-0">
+                  {overstockPagination.totalCount} Item{overstockPagination.totalCount === 1 ? '' : 's'}
+                </span>
               </div>
               <div className="divide-y divide-gray-100">
-                {invData.overstocks.slice(0, 10).map((ov) => (
+                {overstockPagination.items.map((ov) => (
                   <div key={ov.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-2">
@@ -742,6 +833,13 @@ export default function AdminDSS() {
                   </div>
                 ))}
               </div>
+              <DssPaginationFooter
+                safePage={overstockPagination.safePage}
+                totalPages={overstockPagination.totalPages}
+                pageSize={OVERSTOCKS_PER_PAGE}
+                totalCount={overstockPagination.totalCount}
+                onPageChange={setOverstockPage}
+              />
             </div>
           )}
         </div>
@@ -792,61 +890,70 @@ export default function AdminDSS() {
                 <p className="text-xs text-gray-500">No stalled or unassigned repairs found in this branch scope.</p>
               </div>
             ) : (
-              <div className="divide-y divide-gray-100">
-                {repData.flaggedRepairs.map((rep) => (
-                  <div
-                    key={rep.id}
-                    className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-red-50/20 transition-colors"
-                  >
-                    <div className="space-y-1.5 flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
-                            rep.priority === 'HIGH'
-                              ? 'bg-red-100 text-red-700'
-                              : 'bg-amber-100 text-amber-800'
-                          }`}
-                        >
-                          {rep.priority} PRIORITY
-                        </span>
-                        <span className="text-sm font-extrabold text-gray-900">{rep.deviceName}</span>
-                        <span className="text-xs text-gray-500">• {rep.ownerName}</span>
-                        <span className="px-2 py-0.5 rounded bg-purple-50 text-[#7e22ce] text-[11px] font-bold">
-                          {rep.branch}
-                        </span>
-                        <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-[11px] font-bold">
-                          {rep.progress}
-                        </span>
-                        {rep.hasMatchingPartInStock && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">
-                            <Package size={11} />
-                            Part In Stock
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-3 flex-wrap text-xs text-gray-600">
-                        <span className="inline-flex items-center gap-1">
-                          <Clock size={12} className="text-gray-400" />
-                          Idle {rep.daysSinceUpdate}d (Open {rep.daysOpen}d)
-                        </span>
-                        <span>• Technician: <strong>{rep.technician}</strong></span>
-                        <span>• Issue: {rep.cause}</span>
-                      </div>
-
-                      <p className="text-xs text-gray-600">{rep.recommendation}</p>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => router.push('/admin/monitoring')}
-                      className="px-3.5 py-2 rounded-xl bg-white hover:bg-purple-50 border border-purple-200 text-[#7e22ce] text-xs font-bold cursor-pointer shrink-0"
+              <>
+                <div className="divide-y divide-gray-100">
+                  {flaggedRepairPagination.items.map((rep) => (
+                    <div
+                      key={rep.id}
+                      className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-red-50/20 transition-colors"
                     >
-                      Review in Monitoring
-                    </button>
-                  </div>
-                ))}
-              </div>
+                      <div className="space-y-1.5 flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                              rep.priority === 'HIGH'
+                                ? 'bg-red-100 text-red-700'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {rep.priority} PRIORITY
+                          </span>
+                          <span className="text-sm font-extrabold text-gray-900">{rep.deviceName}</span>
+                          <span className="text-xs text-gray-500">• {rep.ownerName}</span>
+                          <span className="px-2 py-0.5 rounded bg-purple-50 text-[#7e22ce] text-[11px] font-bold">
+                            {rep.branch}
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-[11px] font-bold">
+                            {rep.progress}
+                          </span>
+                          {rep.hasMatchingPartInStock && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">
+                              <Package size={11} />
+                              Part In Stock
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-3 flex-wrap text-xs text-gray-600">
+                          <span className="inline-flex items-center gap-1">
+                            <Clock size={12} className="text-gray-400" />
+                            Idle {rep.daysSinceUpdate}d (Open {rep.daysOpen}d)
+                          </span>
+                          <span>• Technician: <strong>{rep.technician}</strong></span>
+                          <span>• Issue: {rep.cause}</span>
+                        </div>
+
+                        <p className="text-xs text-gray-600">{rep.recommendation}</p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => router.push('/admin/monitoring')}
+                        className="px-3.5 py-2 rounded-xl bg-white hover:bg-purple-50 border border-purple-200 text-[#7e22ce] text-xs font-bold cursor-pointer shrink-0"
+                      >
+                        Review in Monitoring
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <DssPaginationFooter
+                  safePage={flaggedRepairPagination.safePage}
+                  totalPages={flaggedRepairPagination.totalPages}
+                  pageSize={REPAIRS_PER_PAGE}
+                  totalCount={flaggedRepairPagination.totalCount}
+                  onPageChange={setFlaggedRepairPage}
+                />
+              </>
             )}
           </div>
 
@@ -864,37 +971,46 @@ export default function AdminDSS() {
             {!repData || repData.technicianWorkload.length === 0 ? (
               <div className="p-6 text-center text-xs text-gray-500">No active repair assignments found.</div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-5">
-                {repData.technicianWorkload.map((tw) => (
-                  <div
-                    key={`${tw.technician}-${tw.branch}`}
-                    className="rounded-xl border border-gray-200 p-4 bg-gray-50/50 space-y-2"
-                  >
-                    <div className="flex items-center justify-between">
-                      <p className="text-sm font-extrabold text-gray-900 truncate">{tw.technician}</p>
-                      <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-purple-100 text-[#7e22ce]">
-                        {tw.branch}
-                      </span>
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-5">
+                  {workloadPagination.items.map((tw) => (
+                    <div
+                      key={`${tw.technician}-${tw.branch}`}
+                      className="rounded-xl border border-gray-200 p-4 bg-gray-50/50 space-y-2"
+                    >
+                      <div className="flex items-center justify-between">
+                        <p className="text-sm font-extrabold text-gray-900 truncate">{tw.technician}</p>
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-purple-100 text-[#7e22ce]">
+                          {tw.branch}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 text-center pt-1">
+                        <div className="bg-white rounded-lg p-2 border border-gray-100">
+                          <p className="text-base font-black text-gray-900">{tw.activeCount}</p>
+                          <p className="text-[10px] font-bold text-gray-500 uppercase">Active</p>
+                        </div>
+                        <div className="bg-white rounded-lg p-2 border border-gray-100">
+                          <p className="text-base font-black text-blue-700">{tw.diagnosticCount}</p>
+                          <p className="text-[10px] font-bold text-gray-500 uppercase">Diag.</p>
+                        </div>
+                        <div className="bg-white rounded-lg p-2 border border-gray-100">
+                          <p className={`text-base font-black ${tw.flaggedCount > 0 ? 'text-red-600' : 'text-emerald-600'}`}>
+                            {tw.flaggedCount}
+                          </p>
+                          <p className="text-[10px] font-bold text-gray-500 uppercase">Flagged</p>
+                        </div>
+                      </div>
                     </div>
-                    <div className="grid grid-cols-3 gap-2 text-center pt-1">
-                      <div className="bg-white rounded-lg p-2 border border-gray-100">
-                        <p className="text-base font-black text-gray-900">{tw.activeCount}</p>
-                        <p className="text-[10px] font-bold text-gray-500 uppercase">Active</p>
-                      </div>
-                      <div className="bg-white rounded-lg p-2 border border-gray-100">
-                        <p className="text-base font-black text-blue-700">{tw.diagnosticCount}</p>
-                        <p className="text-[10px] font-bold text-gray-500 uppercase">Diag.</p>
-                      </div>
-                      <div className="bg-white rounded-lg p-2 border border-gray-100">
-                        <p className={`text-base font-black ${tw.flaggedCount > 0 ? 'text-red-600' : 'text-emerald-600'}`}>
-                          {tw.flaggedCount}
-                        </p>
-                        <p className="text-[10px] font-bold text-gray-500 uppercase">Flagged</p>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+                <DssPaginationFooter
+                  safePage={workloadPagination.safePage}
+                  totalPages={workloadPagination.totalPages}
+                  pageSize={WORKLOAD_PER_PAGE}
+                  totalCount={workloadPagination.totalCount}
+                  onPageChange={setWorkloadPage}
+                />
+              </>
             )}
           </div>
         </div>
