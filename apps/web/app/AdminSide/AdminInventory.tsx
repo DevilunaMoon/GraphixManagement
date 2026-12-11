@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef, Fragment } from 'react';
 import { 
   Search, Filter, ChevronDown, ChevronUp, Trash2, ChevronLeft, ChevronRight, 
-  X, Plus, Pencil, Upload, AlertCircle, AlertTriangle, Trash, CheckCircle2, FileText, 
+  X, Plus, Pencil, Upload, AlertCircle, AlertTriangle, Trash, CheckCircle2, FileText, FileSpreadsheet,
   ArrowRightLeft, ArrowRight, RefreshCw, History, Smartphone, Building2, Package, Layers, ShieldCheck, MoreVertical,
   Image as ImageIcon, Sparkles, Percent, Clock, Tag, Flame, QrCode, ExternalLink, Eye, Phone, User,
   Laptop, Tablet, Tv, Speaker, Headphones, Box, MapPin
@@ -14,6 +14,7 @@ import { useBranch } from '../../context/BranchContext';
 import imageCompression from 'browser-image-compression';
 import CountdownTimer from '../../components/Common/CountdownTimer';
 import { generateProductInventoryPDF } from '../../lib/inventory-pdf';
+import { downloadGraphixExcelReport, GraphixExcelColumn } from '../../lib/graphix-excel';
 import { generateUniqueDeviceId } from '../../lib/unique-id';
 import { isAccessoryProduct, validateRequiredPhoneUnits } from '../../lib/imei';
 import InstallmentApplicantDetailsModal from '../../components/AdminSide/InstallmentApplicantDetailsModal';
@@ -228,6 +229,7 @@ export default function AdminInventory() {
   const [viewingValidIdTitle, setViewingValidIdTitle] = useState<string>('Verified Customer Valid ID');
   const [updatingAppId, setUpdatingAppId] = useState<string | null>(null);
   const [selectedApplicantDetails, setSelectedApplicantDetails] = useState<any | null>(null);
+  const [isExportingExcel, setIsExportingExcel] = useState(false);
 
   const openValidIdViewer = (url: string, title: string = 'Verified Customer Valid ID') => {
     setViewingValidIdUrl(url);
@@ -1983,69 +1985,165 @@ export default function AdminInventory() {
   };
 
   const downloadExcel = async () => {
+    if (isExportingExcel) return;
+    setIsExportingExcel(true);
     try {
       const res = await fetch(`/api/devices?limit=1000${selectedBranch !== 'all' ? `&branch=${encodeURIComponent(selectedBranch)}` : ''}`);
       const data = await res.json();
       const allDevices = Array.isArray(data.devices) ? data.devices : (Array.isArray(data) ? data : []);
 
-      let csvContent = isSuperAdmin
-        ? `Product Model,Product ID,Unique ID,Internal Storage,Condition,Tagoloan Stock,Villanueva Stock,Jasaan Stock,Total Stock,Price,Cost\n`
-        : `Product Model,Product ID,Unique ID,Internal Storage,Condition,${userBranch} Stock,Price,Cost\n`;
+      const branchKey = (userBranch || 'Tagoloan').trim();
+      const rows: Array<Record<string, unknown>> = [];
+      let lowOrOutCount = 0;
 
       allDevices.forEach((d: any) => {
-        const name = `"${(d.name || '').replace(/"/g, '""')}"`;
-        const condition = d.isPreOwned ? 'Pre-Owned' : 'New';
+        const condition = d.isPreOwned ? 'Pre-Owned' : 'Brand New';
 
         if (d.variations && d.variations.length > 0) {
           d.variations.forEach((v: any, vIdx: number) => {
-            const prodId = `"${(v.productId || generateAutoProductId(d.name, v.name)).replace(/"/g, '""')}"`;
-            const uniqueId = `"${(v.uniqueId || generateUniqueDeviceId(d.name, userBranch, vIdx + 1)).replace(/"/g, '""')}"`;
-            const storage = `"${(v.name || 'Standard').replace(/"/g, '""')}"`;
-            const tStock = v.tagoloanStock ?? v.branchStocks?.Tagoloan ?? 0;
-            const vStock = v.villanuevaStock ?? v.branchStocks?.Villanueva ?? 0;
-            const jStock = v.jasaanStock ?? v.branchStocks?.Jasaan ?? 0;
+            const prodId = v.productId || generateAutoProductId(d.name, v.name);
+            const uniqueId = v.uniqueId || generateUniqueDeviceId(d.name, userBranch, vIdx + 1);
+            const storage = v.name || 'Standard';
+            const tStock = Number(v.tagoloanStock ?? v.branchStocks?.Tagoloan ?? 0);
+            const vStock = Number(v.villanuevaStock ?? v.branchStocks?.Villanueva ?? 0);
+            const jStock = Number(v.jasaanStock ?? v.branchStocks?.Jasaan ?? 0);
             const tot = tStock + vStock + jStock;
-            const activeStock = userBranch === 'Villanueva' ? vStock : (userBranch === 'Jasaan' ? jStock : tStock);
-            const vPrice = v.price || d.price || 0;
-            const vCost = v.cost || d.cost || 0;
+            const activeStock =
+              branchKey.toLowerCase() === 'villanueva'
+                ? vStock
+                : branchKey.toLowerCase() === 'jasaan'
+                  ? jStock
+                  : tStock;
+            const vPrice = Number(v.price || d.price || 0);
+            const vCost = Number(v.cost || d.cost || 0);
+            const effectiveStock = isSuperAdmin ? tot : activeStock;
+            if (effectiveStock <= 3) lowOrOutCount++;
 
-            if (isSuperAdmin) {
-              csvContent += `${name},${prodId},${uniqueId},${storage},${condition},${tStock},${vStock},${jStock},${tot},${vPrice},${vCost}\n`;
-            } else {
-              csvContent += `${name},${prodId},${uniqueId},${storage},${condition},${activeStock},${vPrice},${vCost}\n`;
-            }
+            rows.push({
+              model: d.name || 'Device',
+              productId: prodId,
+              uniqueId,
+              storage,
+              condition,
+              tagoloanStock: tStock,
+              villanuevaStock: vStock,
+              jasaanStock: jStock,
+              totalStock: tot,
+              branchStock: activeStock,
+              price: vPrice,
+              cost: vCost,
+              retailValue: effectiveStock * vPrice,
+            });
           });
         } else {
-          const prodId = `"${generateAutoProductId(d.name, 'STD').replace(/"/g, '""')}"`;
-          const uniqueId = `"${generateUniqueDeviceId(d.name, userBranch, 1).replace(/"/g, '""')}"`;
-          const storage = `"Standard"`;
-          const tStock = d.tagoloanStock ?? 0;
-          const vStock = d.villanuevaStock ?? 0;
-          const jStock = d.jasaanStock ?? 0;
-          const tot = d.stock ?? (tStock + vStock + jStock);
-          const activeStock = userBranch === 'Villanueva' ? vStock : (userBranch === 'Jasaan' ? jStock : tStock);
-          const price = d.price || 0;
-          const cost = d.cost || 0;
+          const prodId = generateAutoProductId(d.name, 'STD');
+          const uniqueId = generateUniqueDeviceId(d.name, userBranch, 1);
+          const tStock = Number(d.tagoloanStock ?? 0);
+          const vStock = Number(d.villanuevaStock ?? 0);
+          const jStock = Number(d.jasaanStock ?? 0);
+          const tot = Number(d.stock ?? tStock + vStock + jStock);
+          const activeStock =
+            branchKey.toLowerCase() === 'villanueva'
+              ? vStock
+              : branchKey.toLowerCase() === 'jasaan'
+                ? jStock
+                : tStock;
+          const price = Number(d.price || 0);
+          const cost = Number(d.cost || 0);
+          const effectiveStock = isSuperAdmin ? tot : activeStock;
+          if (effectiveStock <= 3) lowOrOutCount++;
 
-          if (isSuperAdmin) {
-            csvContent += `${name},${prodId},${uniqueId},${storage},${condition},${tStock},${vStock},${jStock},${tot},${price},${cost}\n`;
-          } else {
-            csvContent += `${name},${prodId},${uniqueId},${storage},${condition},${activeStock},${price},${cost}\n`;
-          }
+          rows.push({
+            model: d.name || 'Device',
+            productId: prodId,
+            uniqueId,
+            storage: 'Standard',
+            condition,
+            tagoloanStock: tStock,
+            villanuevaStock: vStock,
+            jasaanStock: jStock,
+            totalStock: tot,
+            branchStock: activeStock,
+            price,
+            cost,
+            retailValue: effectiveStock * price,
+          });
         }
       });
 
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.setAttribute("href", url);
-      link.setAttribute("download", `Graphix_Inventory_Report_${selectedBranch}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      const columns: GraphixExcelColumn[] = isSuperAdmin
+        ? [
+            { key: 'model', header: 'Product Model', width: 26, type: 'bold' },
+            { key: 'productId', header: 'Product ID', width: 20, type: 'textId' },
+            { key: 'uniqueId', header: 'Unique ID', width: 20, type: 'textId' },
+            { key: 'storage', header: 'Internal Storage', width: 18, type: 'text', align: 'center' },
+            { key: 'condition', header: 'Condition', width: 14, type: 'badge' },
+            { key: 'tagoloanStock', header: 'Tagoloan Stock', width: 15, type: 'stock', sumInFooter: true },
+            { key: 'villanuevaStock', header: 'Villanueva Stock', width: 16, type: 'stock', sumInFooter: true },
+            { key: 'jasaanStock', header: 'Jasaan Stock', width: 14, type: 'stock', sumInFooter: true },
+            { key: 'totalStock', header: 'Total Stock', width: 14, type: 'stock', sumInFooter: true },
+            { key: 'price', header: 'Unit Price (PHP)', width: 17, type: 'currency' },
+            { key: 'cost', header: 'Unit Cost (PHP)', width: 17, type: 'currency' },
+            { key: 'retailValue', header: 'Stock Retail Value (PHP)', width: 22, type: 'currency', sumInFooter: true, highlightTotal: true },
+          ]
+        : [
+            { key: 'model', header: 'Product Model', width: 28, type: 'bold' },
+            { key: 'productId', header: 'Product ID', width: 20, type: 'textId' },
+            { key: 'uniqueId', header: 'Unique ID', width: 20, type: 'textId' },
+            { key: 'storage', header: 'Internal Storage', width: 18, type: 'text', align: 'center' },
+            { key: 'condition', header: 'Condition', width: 14, type: 'badge' },
+            { key: 'branchStock', header: `${branchKey} Stock`, width: 16, type: 'stock', sumInFooter: true },
+            { key: 'price', header: 'Unit Price (PHP)', width: 18, type: 'currency' },
+            { key: 'cost', header: 'Unit Cost (PHP)', width: 18, type: 'currency' },
+            { key: 'retailValue', header: 'Stock Retail Value (PHP)', width: 22, type: 'currency', sumInFooter: true, highlightTotal: true },
+          ];
+
+      const scopeLabel = isSuperAdmin
+        ? selectedBranch === 'all'
+          ? 'All Branches'
+          : `${selectedBranch} Branch`
+        : `${branchKey} Branch`;
+      const safeScope = scopeLabel.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+      const dateTag = new Date().toISOString().split('T')[0];
+
+      await downloadGraphixExcelReport({
+        reportTitle: 'Product Inventory Report',
+        sheetName: 'Inventory',
+        sectionTitle: 'INVENTORY STOCK & VALUATION LEDGER',
+        scopeLabel,
+        filterSummary: `Models Loaded: ${allDevices.length}  •  Variants / SKUs: ${rows.length}`,
+        fileName: `Graphix_Inventory_Report_${safeScope}_${dateTag}.xlsx`,
+        kpis: [
+          { label: 'TOTAL VARIANTS / SKUS', value: rows.length, format: 'number', color: 'FF111827' },
+          {
+            label: 'TOTAL STOCK UNITS',
+            value: 0,
+            formulaSumColumnKey: isSuperAdmin ? 'totalStock' : 'branchStock',
+            format: 'number',
+            color: 'FF6B21A8',
+          },
+          {
+            label: 'ESTIMATED RETAIL VALUE',
+            value: 0,
+            formulaSumColumnKey: 'retailValue',
+            format: 'currency',
+            color: 'FF047857',
+          },
+          {
+            label: 'LOW / OUT OF STOCK (<=3)',
+            value: lowOrOutCount,
+            format: 'number',
+            color: lowOrOutCount > 0 ? 'FFB45309' : 'FF047857',
+          },
+        ],
+        columns,
+        rows,
+      });
     } catch (e) {
       console.error(e);
-      alert("Failed to export CSV");
+      alert('Failed to export Excel report');
+    } finally {
+      setIsExportingExcel(false);
     }
   };
 
@@ -2357,8 +2455,13 @@ export default function AdminInventory() {
                 )}
               </div>
 
-              <button onClick={downloadExcel} className="flex items-center gap-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-full font-bold text-xs border border-emerald-200 transition-colors shadow-sm cursor-pointer">
-                <FileText size={13} /> Excel
+              <button
+                type="button"
+                onClick={downloadExcel}
+                disabled={isExportingExcel}
+                className="flex items-center gap-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-full font-bold text-xs border border-emerald-200 transition-colors shadow-sm cursor-pointer disabled:opacity-50"
+              >
+                <FileSpreadsheet size={13} /> {isExportingExcel ? 'Exporting...' : 'Excel'}
               </button>
             </div>
           </div>

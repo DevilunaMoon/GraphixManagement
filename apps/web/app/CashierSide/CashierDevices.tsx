@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef, Fragment } from 'react';
 import { 
   Search, Filter, ChevronDown, ChevronUp, Trash2, ChevronLeft, ChevronRight, 
-  X, Plus, Pencil, Upload, AlertCircle, AlertTriangle, Trash, CheckCircle2, FileText, 
+  X, Plus, Pencil, Upload, AlertCircle, AlertTriangle, Trash, CheckCircle2, FileText, FileSpreadsheet,
   History, Smartphone, Building2, Package, Layers, MoreVertical,
   RefreshCw, ArrowRight,
   Image as ImageIcon, Sparkles, Percent, Clock, Tag, Flame, ShoppingCart, ReceiptText,
@@ -15,6 +15,7 @@ import { useBranch } from '../../context/BranchContext';
 import imageCompression from 'browser-image-compression';
 import CountdownTimer from '../../components/Common/CountdownTimer';
 import { generateProductInventoryPDF } from '../../lib/inventory-pdf';
+import { downloadGraphixExcelReport } from '../../lib/graphix-excel';
 import { generateUniqueDeviceId } from '../../lib/unique-id';
 import { isAccessoryProduct, validateRequiredPhoneUnits } from '../../lib/imei';
 import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdown';
@@ -183,6 +184,7 @@ export default function CashierDevices() {
   const [isDiscountsLoading, setIsDiscountsLoading] = useState(false);
   const [discountFilterStatus, setDiscountFilterStatus] = useState<'ALL' | 'ACTIVE' | 'SCHEDULED' | 'EXPIRED'>('ALL');
   const [allEligibleProducts, setAllEligibleProducts] = useState<any[]>([]);
+  const [isExportingExcel, setIsExportingExcel] = useState(false);
 
   // Add Product State
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -1606,55 +1608,112 @@ export default function CashierDevices() {
     }
   };
 
-  // Excel / CSV Export
+  // Branded Excel (.xlsx) Export
   const downloadExcel = async () => {
+    if (isExportingExcel) return;
+    setIsExportingExcel(true);
     try {
       const res = await fetch(`/api/devices?branch=${encodeURIComponent(userBranch)}&limit=1000`);
       const data = await res.json();
       const allDevices = Array.isArray(data.devices) ? data.devices : (Array.isArray(data) ? data : []);
 
-      let csvContent = `Product Model,Product ID,Unique ID,Color,Internal Storage,Condition,${userBranch} Stock,Price,Discount %,Cost\n`;
+      const branchLabel = userBranch || 'Tagoloan';
+      const rows: Array<Record<string, unknown>> = [];
+      let lowOrOutCount = 0;
 
       allDevices.forEach((d: any) => {
-        const name = `"${(d.name || '').replace(/"/g, '""')}"`;
-        const condition = d.isPreOwned ? 'Pre-Owned' : 'New';
-        const discount = d.discount || 0;
+        const condition = d.isPreOwned ? 'Pre-Owned' : 'Brand New';
+        const discount = Number(d.discount || 0);
 
         if (d.variations && d.variations.length > 0) {
           d.variations.forEach((v: any, vIdx: number) => {
-            const prodId = `"${(v.productId || generateAutoProductId(d.name, v.name)).replace(/"/g, '""')}"`;
-            const uniqueId = `"${(v.uniqueId || generateUniqueDeviceId(d.name, userBranch, vIdx + 1)).replace(/"/g, '""')}"`;
+            const prodId = v.productId || generateAutoProductId(d.name, v.name);
+            const uniqueId = v.uniqueId || generateUniqueDeviceId(d.name, branchLabel, vIdx + 1);
             const { color, storage } = parseUnitDetails(d.name, v);
-            const colorStr = `"${color.replace(/"/g, '""')}"`;
-            const storageStr = `"${storage.replace(/"/g, '""')}"`;
-            const vStock = v.stock ?? 0;
-            const vPrice = v.price || d.price || 0;
-            const vCost = v.cost || d.cost || 0;
-            csvContent += `${name},${prodId},${uniqueId},${colorStr},${storageStr},${condition},${vStock},${vPrice},${discount},${vCost}\n`;
+            const vStock = Number(v.stock ?? 0);
+            const vPrice = Number(v.price || d.price || 0);
+            const vCost = Number(v.cost || d.cost || 0);
+            if (vStock <= 3) lowOrOutCount++;
+
+            rows.push({
+              model: d.name || 'Device',
+              productId: prodId,
+              uniqueId,
+              color: color || '—',
+              storage: storage || 'Standard',
+              condition,
+              stock: vStock,
+              price: vPrice,
+              discount,
+              cost: vCost,
+              retailValue: vStock * vPrice,
+            });
           });
         } else {
-          const prodId = `"${generateAutoProductId(d.name, 'STD').replace(/"/g, '""')}"`;
-          const uniqueId = `"${generateUniqueDeviceId(d.name, userBranch, 1).replace(/"/g, '""')}"`;
-          const colorStr = `"—"`;
-          const storageStr = `"Standard"`;
-          const stock = d.stock || 0;
-          const price = d.price || 0;
-          const cost = d.cost || 0;
-          csvContent += `${name},${prodId},${uniqueId},${colorStr},${storageStr},${condition},${stock},${price},${discount},${cost}\n`;
+          const prodId = generateAutoProductId(d.name, 'STD');
+          const uniqueId = generateUniqueDeviceId(d.name, branchLabel, 1);
+          const stock = Number(d.stock || 0);
+          const price = Number(d.price || 0);
+          const cost = Number(d.cost || 0);
+          if (stock <= 3) lowOrOutCount++;
+
+          rows.push({
+            model: d.name || 'Device',
+            productId: prodId,
+            uniqueId,
+            color: '—',
+            storage: 'Standard',
+            condition,
+            stock,
+            price,
+            discount,
+            cost,
+            retailValue: stock * price,
+          });
         }
       });
 
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.setAttribute("href", url);
-      link.setAttribute("download", `Graphix_${userBranch}_Inventory_Report.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      const safeBranch = branchLabel.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+      const dateTag = new Date().toISOString().split('T')[0];
+
+      await downloadGraphixExcelReport({
+        reportTitle: 'Branch Inventory Report',
+        sheetName: 'Inventory',
+        sectionTitle: `${branchLabel.toUpperCase()} INVENTORY STOCK & VALUATION`,
+        scopeLabel: `${branchLabel} Branch`,
+        filterSummary: `Models Loaded: ${allDevices.length}  •  Variants / SKUs: ${rows.length}`,
+        fileName: `Graphix_${safeBranch}_Inventory_Report_${dateTag}.xlsx`,
+        kpis: [
+          { label: 'TOTAL VARIANTS / SKUS', value: rows.length, format: 'number', color: 'FF111827' },
+          { label: 'TOTAL STOCK UNITS', value: 0, formulaSumColumnKey: 'stock', format: 'number', color: 'FF6B21A8' },
+          { label: 'ESTIMATED RETAIL VALUE', value: 0, formulaSumColumnKey: 'retailValue', format: 'currency', color: 'FF047857' },
+          {
+            label: 'LOW / OUT OF STOCK (<=3)',
+            value: lowOrOutCount,
+            format: 'number',
+            color: lowOrOutCount > 0 ? 'FFB45309' : 'FF047857',
+          },
+        ],
+        columns: [
+          { key: 'model', header: 'Product Model', width: 26, type: 'bold' },
+          { key: 'productId', header: 'Product ID', width: 20, type: 'textId' },
+          { key: 'uniqueId', header: 'Unique ID', width: 20, type: 'textId' },
+          { key: 'color', header: 'Color', width: 15, type: 'text', align: 'center' },
+          { key: 'storage', header: 'Internal Storage', width: 17, type: 'text', align: 'center' },
+          { key: 'condition', header: 'Condition', width: 14, type: 'badge' },
+          { key: 'stock', header: `${branchLabel} Stock`, width: 15, type: 'stock', sumInFooter: true },
+          { key: 'price', header: 'Unit Price (PHP)', width: 17, type: 'currency' },
+          { key: 'discount', header: 'Discount (%)', width: 13, type: 'percent' },
+          { key: 'cost', header: 'Unit Cost (PHP)', width: 17, type: 'currency' },
+          { key: 'retailValue', header: 'Stock Retail Value (PHP)', width: 22, type: 'currency', sumInFooter: true, highlightTotal: true },
+        ],
+        rows,
+      });
     } catch (e) {
       console.error(e);
-      alert("Failed to export CSV");
+      alert('Failed to export Excel report');
+    } finally {
+      setIsExportingExcel(false);
     }
   };
 
@@ -1851,8 +1910,13 @@ export default function CashierDevices() {
                 )}
               </div>
 
-              <button onClick={downloadExcel} className="flex items-center gap-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-3 py-1.5 rounded-full font-bold text-xs border border-emerald-200 transition-colors shadow-sm cursor-pointer">
-                <FileText size={13} /> Excel
+              <button
+                type="button"
+                onClick={downloadExcel}
+                disabled={isExportingExcel}
+                className="flex items-center gap-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-3 py-1.5 rounded-full font-bold text-xs border border-emerald-200 transition-colors shadow-sm cursor-pointer disabled:opacity-50"
+              >
+                <FileSpreadsheet size={13} /> {isExportingExcel ? 'Exporting...' : 'Excel'}
               </button>
             </div>
           </div>

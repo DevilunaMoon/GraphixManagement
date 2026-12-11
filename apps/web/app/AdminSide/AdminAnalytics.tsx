@@ -31,6 +31,7 @@ import YearlyBestSellersSection from '../../components/AdminSide/YearlyBestSelle
 import RepairAnalyticsView from '../../components/AdminSide/RepairAnalyticsView';
 import SalesBreakdownModal from '../../components/AdminSide/SalesBreakdownModal';
 import { generateProductAnalyticsPDF, GeneratedPdfResult } from '../../lib/analytics-pdf';
+import { downloadGraphixExcelReport } from '../../lib/graphix-excel';
 
 const formatCurrency = (val: number) => {
   return '₱' + (val || 0).toLocaleString('en-PH', {
@@ -70,8 +71,9 @@ export default function AdminAnalytics() {
   const [userGrowthData, setUserGrowthData] = useState<{ year: string, users: string, trend: string, trendUp: boolean }[]>([]);
   const [selectedYearData, setSelectedYearData] = useState<{ year: string, users: string, trend: string, trendUp: boolean } | null>(null);
   const [selectedSalesScope, setSelectedSalesScope] = useState<{ scope: 'current' | 'previous' | 'all_time'; title: string } | null>(null);
-  const repairExportRef = useRef<(() => void) | null>(null);
+  const repairExportRef = useRef<(() => void | Promise<void>) | null>(null);
   const repairPdfRef = useRef<(() => GeneratedPdfResult | null) | null>(null);
+  const [isExportingExcel, setIsExportingExcel] = useState(false);
 
   // Send PDF to Super Admin modal state
   const [sendModalOpen, setSendModalOpen] = useState(false);
@@ -139,38 +141,74 @@ export default function AdminAnalytics() {
 
   }, [selectedBranch, dateFilter, customStartDate, customEndDate, isSuperAdmin, userBranch]);
 
-  const handleDownload = () => {
-    let headers: string[] = [];
-    let rows: string[] = [];
+  const handleDownload = async () => {
+    if (isExportingExcel) return;
+    setIsExportingExcel(true);
+    try {
+      let rawEntries: Array<{ period: string; sales: number }> = [];
 
-    if (dateFilter === 'year') {
-      const currentYearNum = new Date().getFullYear();
-      const years = [
-        (currentYearNum - 4).toString(),
-        (currentYearNum - 3).toString(),
-        (currentYearNum - 2).toString(),
-        (currentYearNum - 1).toString(),
-        currentYearNum.toString()
-      ];
-      const yearlySalesMap = analyticsData?.sales?.yearlySales || {};
-      headers = ['Year', 'Sales (PHP)'];
-      rows = years.map(y => `${y},${yearlySalesMap[y] ?? 0}`);
-    } else {
-      const chartData: Array<{ label: string; value: number }> = analyticsData?.sales?.chartData || [];
-      headers = ['Timeframe', 'Sales (PHP)'];
-      rows = chartData.map(b => `"${b.label}",${b.value}`);
+      if (dateFilter === 'year') {
+        const currentYearNum = new Date().getFullYear();
+        const years = [
+          (currentYearNum - 4).toString(),
+          (currentYearNum - 3).toString(),
+          (currentYearNum - 2).toString(),
+          (currentYearNum - 1).toString(),
+          currentYearNum.toString(),
+        ];
+        const yearlySalesMap = analyticsData?.sales?.yearlySales || {};
+        rawEntries = years.map((y) => ({ period: y, sales: Number(yearlySalesMap[y] ?? 0) }));
+      } else {
+        const chartData: Array<{ label: string; value: number }> = analyticsData?.sales?.chartData || [];
+        rawEntries = chartData.map((b) => ({
+          period: String(b.label || ''),
+          sales: Number(b.value || 0),
+        }));
+      }
+
+      const totalSales = rawEntries.reduce((acc, item) => acc + item.sales, 0);
+      let peakLabel = '—';
+      let peakVal = -1;
+      rawEntries.forEach((item) => {
+        if (item.sales > peakVal) {
+          peakVal = item.sales;
+          peakLabel = item.period;
+        }
+      });
+
+      const rows = rawEntries.map((item) => ({
+        period: item.period,
+        sales: item.sales,
+        share: totalSales > 0 ? Number(((item.sales / totalSales) * 100).toFixed(1)) : 0,
+      }));
+
+      const dateTag = new Date().toISOString().split('T')[0];
+
+      await downloadGraphixExcelReport({
+        reportTitle: 'Sales Analytics Report',
+        sheetName: 'Sales Analytics',
+        sectionTitle: 'SALES PERFORMANCE BREAKDOWN',
+        scopeLabel: effectiveBranchLabel,
+        filterSummary: `Period: ${currentPeriodLabel}`,
+        fileName: `Graphix_Sales_Analytics_${dateFilter.toUpperCase()}_${dateTag}.xlsx`,
+        kpis: [
+          { label: 'TOTAL PERIOD SALES', value: 0, formulaSumColumnKey: 'sales', format: 'currency', color: 'FF6B21A8' },
+          { label: 'PEAK PERIOD', value: peakVal > 0 ? peakLabel : '—', format: 'text', color: 'FF047857' },
+          { label: 'PERIODS ANALYZED', value: rows.length, format: 'number', color: 'FF111827' },
+        ],
+        columns: [
+          { key: 'period', header: dateFilter === 'year' ? 'Year' : 'Timeframe', width: 26, type: 'bold', align: 'center' },
+          { key: 'sales', header: 'Sales (PHP)', width: 24, type: 'currency', sumInFooter: true, highlightTotal: true },
+          { key: 'share', header: 'Share (%)', width: 18, type: 'percent' },
+        ],
+        rows,
+      });
+    } catch (err) {
+      console.error('Failed to export Sales Analytics Excel:', err);
+      showReportToast('error', 'Failed to export Sales Analytics Excel report.');
+    } finally {
+      setIsExportingExcel(false);
     }
-
-    const csvRows = [headers.join(','), ...rows];
-    const csvString = csvRows.join('\n');
-    const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `Graphix_Analytics_${dateFilter.toUpperCase()}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
   };
 
   const filterOptions: Array<{ id: 'today' | 'week' | 'month' | 'year' | 'custom'; label: string }> = [
@@ -362,22 +400,34 @@ export default function AdminAnalytics() {
             </div>
 
             {analyticsView === 'product' && (
-              <button 
+              <button
+                type="button"
                 onClick={handleDownload}
-                className="flex items-center gap-2 bg-white hover:bg-purple-50 text-[#5c0099] border border-purple-200 px-3.5 py-2.5 rounded-xl font-bold text-xs transition-all shadow-xs cursor-pointer"
+                disabled={isExportingExcel}
+                className="flex items-center gap-2 bg-white hover:bg-purple-50 text-[#5c0099] border border-purple-200 px-3.5 py-2.5 rounded-xl font-bold text-xs transition-all shadow-xs cursor-pointer disabled:opacity-50"
               >
                 <FileSpreadsheet size={15} />
-                <span>Export CSV</span>
+                <span>{isExportingExcel ? 'Exporting...' : 'Export Excel'}</span>
               </button>
             )}
 
             {analyticsView === 'repair' && (
-              <button 
-                onClick={() => repairExportRef.current?.()}
-                className="flex items-center gap-2 bg-white hover:bg-purple-50 text-[#5c0099] border border-purple-200 px-3.5 py-2.5 rounded-xl font-bold text-xs transition-all shadow-xs cursor-pointer"
+              <button
+                type="button"
+                onClick={async () => {
+                  if (isExportingExcel) return;
+                  setIsExportingExcel(true);
+                  try {
+                    await repairExportRef.current?.();
+                  } finally {
+                    setIsExportingExcel(false);
+                  }
+                }}
+                disabled={isExportingExcel}
+                className="flex items-center gap-2 bg-white hover:bg-purple-50 text-[#5c0099] border border-purple-200 px-3.5 py-2.5 rounded-xl font-bold text-xs transition-all shadow-xs cursor-pointer disabled:opacity-50"
               >
                 <FileSpreadsheet size={15} />
-                <span>Export CSV</span>
+                <span>{isExportingExcel ? 'Exporting...' : 'Export Excel'}</span>
               </button>
             )}
 
