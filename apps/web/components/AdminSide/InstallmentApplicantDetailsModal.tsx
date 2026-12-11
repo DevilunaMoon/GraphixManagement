@@ -4,9 +4,45 @@ import React, { useState, useEffect } from 'react';
 import { 
   X, User, Phone, MapPin, Calendar, Briefcase, Hash, Smartphone, 
   Building2, Eye, Lock, ShieldCheck, AlertCircle, ExternalLink, FileText,
-  Download, CheckCircle2, XCircle
+  Download, CheckCircle2, XCircle, Clock
 } from 'lucide-react';
 import DocumentImageLightbox from '../Common/DocumentImageLightbox';
+import CustomDropdown, { DropdownOption } from '../ui/CustomDropdown';
+
+const REVIEW_STATUS_OPTIONS: DropdownOption[] = [
+  {
+    value: 'Pending',
+    label: 'Pending Review',
+    icon: Clock,
+    iconColor: 'text-amber-600',
+    badgeBg: 'bg-amber-100/80',
+    dotColor: 'bg-amber-500',
+  },
+  {
+    value: 'Contacted',
+    label: 'Contacted',
+    icon: Phone,
+    iconColor: 'text-blue-600',
+    badgeBg: 'bg-blue-100/80',
+    dotColor: 'bg-blue-500',
+  },
+  {
+    value: 'Approved',
+    label: 'Approved',
+    icon: CheckCircle2,
+    iconColor: 'text-emerald-600',
+    badgeBg: 'bg-emerald-100/80',
+    dotColor: 'bg-emerald-500',
+  },
+  {
+    value: 'Declined',
+    label: 'Declined',
+    icon: XCircle,
+    iconColor: 'text-rose-600',
+    badgeBg: 'bg-rose-100/80',
+    dotColor: 'bg-rose-500',
+  },
+];
 
 interface InstallmentApplicant {
   id: string;
@@ -470,25 +506,26 @@ export default function InstallmentApplicantDetailsModal({
                           <span>Decline</span>
                         </button>
                       )}
-                      <select
+                      <CustomDropdown
                         value={applicant.status}
+                        onChange={(val) => onStatusChange(applicant.id, val)}
+                        options={REVIEW_STATUS_OPTIONS}
                         disabled={isUpdatingStatus}
-                        onChange={(e) => onStatusChange(applicant.id, e.target.value)}
-                        className={`text-xs font-black px-3 py-2 rounded-xl border outline-none cursor-pointer transition-colors ${
+                        size="sm"
+                        direction="up"
+                        align="right"
+                        className="w-full sm:w-[185px]"
+                        buttonClassName={`!rounded-xl !border ${
                           applicant.status === 'Pending'
-                            ? 'bg-amber-50 text-amber-900 border-amber-300'
+                            ? '!bg-amber-50 hover:!bg-amber-100/70 !border-amber-300 text-amber-900'
                             : applicant.status === 'Contacted'
-                              ? 'bg-blue-50 text-blue-900 border-blue-300'
+                              ? '!bg-blue-50 hover:!bg-blue-100/70 !border-blue-300 text-blue-900'
                               : applicant.status === 'Approved'
-                                ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
-                                : 'bg-rose-50 text-rose-900 border-rose-300'
+                                ? '!bg-emerald-50 hover:!bg-emerald-100/70 !border-emerald-300 text-emerald-900'
+                                : '!bg-rose-50 hover:!bg-rose-100/70 !border-rose-300 text-rose-900'
                         }`}
-                      >
-                        <option value="Pending">Pending Review</option>
-                        <option value="Contacted">Contacted</option>
-                        <option value="Approved">Approved</option>
-                        <option value="Declined">Declined</option>
-                      </select>
+                        menuClassName="min-w-[195px]"
+                      />
                     </>
                   ) : (
                     <span className={`px-3 py-1 rounded-xl text-xs font-black uppercase tracking-wider border ${
