@@ -1,15 +1,17 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   MapPin,
   Package, Search, RefreshCw, AlertTriangle, CheckCircle2, 
   Wrench, Plus, Filter, X, 
   Layers, DollarSign, Smartphone, Sparkles, Box, ShieldCheck, Tag,
-  Pencil, Trash2, MoreVertical
+  Pencil, Trash2, MoreVertical, FileText, FileSpreadsheet, ChevronDown
 } from 'lucide-react';
 import { AppPagination } from '../../components/ui/pagination';
 import { FadeArc } from '../../components/ui/FadeArc';
+import { generateSparePartsInventoryPDF } from '../../lib/spare-parts-pdf';
+import { downloadGraphixExcelReport } from '../../lib/graphix-excel';
 
 interface SparePartItem {
   id: string;
@@ -93,6 +95,22 @@ export default function TechnicianInventory() {
   // 3-dots Action Menu
   const [activeActionMenuId, setActiveActionMenuId] = useState<string | null>(null);
   const [actionMenuPosition, setActionMenuPosition] = useState<{ top: number; left: number } | null>(null);
+
+  // PDF & Excel Export State
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [isExportingExcel, setIsExportingExcel] = useState(false);
+  const [isPdfMenuOpen, setIsPdfMenuOpen] = useState(false);
+  const pdfMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (pdfMenuRef.current && !pdfMenuRef.current.contains(event.target as Node)) {
+        setIsPdfMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const activeBranch = technician?.branch || 'Tagoloan';
 
@@ -332,6 +350,130 @@ export default function TechnicianInventory() {
     }
   };
 
+  const handleExportPdf = async (categoryParam?: string | null) => {
+    if (isExportingPdf) return;
+    setIsPdfMenuOpen(false);
+    setIsExportingPdf(true);
+    try {
+      const targetCategory =
+        categoryParam !== undefined
+          ? categoryParam
+          : selectedCategory !== 'All Categories'
+            ? selectedCategory
+            : null;
+
+      const exportList = items.filter((item) => {
+        const q = search.trim().toLowerCase();
+        const name = (item.name || '').toLowerCase();
+        const comp = (item.compatibleDevice || item.specs || '').toLowerCase();
+        const cat = typeof item.category === 'string' ? item.category.toLowerCase() : '';
+        const sku = (item.sku || '').toLowerCase();
+
+        const matchesSearch = !q || name.includes(q) || comp.includes(q) || cat.includes(q) || sku.includes(q);
+        const matchesCat =
+          !targetCategory ||
+          cat.includes(targetCategory.toLowerCase()) ||
+          targetCategory.toLowerCase().includes(cat);
+
+        const stock = item.stock ?? 0;
+        let matchesStock = true;
+        if (stockFilter === 'low') matchesStock = stock > 0 && stock < 5;
+        else if (stockFilter === 'out') matchesStock = stock === 0;
+
+        return matchesSearch && matchesCat && matchesStock;
+      });
+
+      await generateSparePartsInventoryPDF({
+        parts: exportList,
+        branch: activeBranch,
+        userRole: 'Technician',
+        categoryFilter: targetCategory || undefined,
+        stockFilter,
+        searchQuery: search,
+      });
+    } catch (err) {
+      console.error('Failed to export Spare Parts PDF:', err);
+      alert('Failed to export Spare Parts PDF.');
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
+
+  const handleExportExcel = async () => {
+    if (isExportingExcel) return;
+    setIsExportingExcel(true);
+    try {
+      const sourceList = filteredParts.length > 0 ? filteredParts : items;
+      const rows = sourceList.map((item) => {
+        const stock = Number(item.stock ?? 0);
+        const cost = Number(item.cost ?? 0);
+        const price = Number(item.price ?? 0);
+        const status = stock === 0 ? 'Out of Stock' : stock < 5 ? 'Low Stock' : 'In Stock';
+        return {
+          name: item.name || 'Spare Part',
+          sku: item.sku || '—',
+          compatibleDevice: item.compatibleDevice || item.specs || 'Universal',
+          category: item.category || 'General',
+          stock,
+          cost,
+          price,
+          retailValue: stock * price,
+          status,
+        };
+      });
+
+      const lowOrOutCount = rows.filter((r) => Number(r.stock) < 5).length;
+      const filterParts: string[] = [];
+      if (selectedCategory !== 'All Categories') filterParts.push(`Category: ${selectedCategory}`);
+      if (stockFilter === 'low') filterParts.push('Low Stock (<5)');
+      else if (stockFilter === 'out') filterParts.push('Out of Stock');
+      if (search.trim()) filterParts.push(`Search: "${search.trim()}"`);
+      const filterSummary =
+        filterParts.length > 0 ? filterParts.join('  •  ') : 'All Spare Parts & Materials';
+
+      const cleanBranch = activeBranch.replace(/\s*Branch$/i, '').trim() || 'Tagoloan';
+      const safeBranch = cleanBranch.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+      const dateTag = new Date().toISOString().split('T')[0];
+
+      await downloadGraphixExcelReport({
+        reportTitle: 'Spare Parts & Materials Inventory',
+        sheetName: 'Spare Parts',
+        sectionTitle: `${cleanBranch.toUpperCase()} SPARE PARTS & MATERIALS LEDGER`,
+        scopeLabel: `${cleanBranch} Branch`,
+        filterSummary,
+        fileName: `Graphix_${safeBranch}_Spare_Parts_Report_${dateTag}.xlsx`,
+        kpis: [
+          { label: 'TOTAL SPARE PARTS', value: rows.length, format: 'number', color: 'FF111827' },
+          { label: 'TOTAL STOCK UNITS', value: 0, formulaSumColumnKey: 'stock', format: 'number', color: 'FF6B21A8' },
+          { label: 'ESTIMATED STOCK VALUE', value: 0, formulaSumColumnKey: 'retailValue', format: 'currency', color: 'FF047857' },
+          {
+            label: 'LOW / OUT OF STOCK (<5)',
+            value: lowOrOutCount,
+            format: 'number',
+            color: lowOrOutCount > 0 ? 'FFB45309' : 'FF047857',
+          },
+        ],
+        columns: [
+          { key: 'name', header: 'Part / Component Name', width: 28, type: 'bold' },
+          { key: 'sku', header: 'SKU', width: 20, type: 'textId' },
+          { key: 'compatibleDevice', header: 'Compatible Device', width: 24, type: 'text' },
+          { key: 'category', header: 'Category', width: 22, type: 'text' },
+          { key: 'stock', header: `${cleanBranch} Stock`, width: 16, type: 'stock', sumInFooter: true },
+          { key: 'cost', header: 'Unit Cost (PHP)', width: 17, type: 'currency' },
+          { key: 'price', header: 'Unit Price (PHP)', width: 17, type: 'currency' },
+          { key: 'retailValue', header: 'Stock Value (PHP)', width: 20, type: 'currency', sumInFooter: true, highlightTotal: true },
+          { key: 'status', header: 'Status', width: 15, type: 'badge' },
+        ],
+        rows,
+      });
+    } catch (err) {
+      console.error('Failed to export Spare Parts Excel:', err);
+      alert('Failed to export Spare Parts Excel report.');
+    } finally {
+      setIsExportingExcel(false);
+    }
+  };
+
   return (
     <main className="flex-1 p-3.5 sm:p-6 md:p-8 flex flex-col gap-6 max-w-7xl w-full mx-auto font-['Inter']">
       {/* Header */}
@@ -356,7 +498,90 @@ export default function TechnicianInventory() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
+          {/* Branded PDF Dropdown (matches Admin / Cashier Inventory) */}
+          <div className="relative" ref={pdfMenuRef}>
+            <button
+              type="button"
+              onClick={() => setIsPdfMenuOpen((prev) => !prev)}
+              disabled={loading || isExportingPdf || items.length === 0}
+              className={`flex items-center gap-1.5 bg-rose-50 text-rose-700 hover:bg-rose-100 px-3.5 py-2.5 rounded-xl font-bold text-xs border border-rose-200 transition-all shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                isPdfMenuOpen ? 'ring-2 ring-rose-400 bg-rose-100' : ''
+              }`}
+              title="Export Spare Parts Inventory to PDF by Category or All Categories"
+            >
+              <FileText size={14} className="text-rose-600" />
+              <span>
+                {isExportingPdf
+                  ? 'Exporting...'
+                  : selectedCategory !== 'All Categories'
+                    ? `PDF (${selectedCategory})`
+                    : 'PDF'}
+              </span>
+              <ChevronDown
+                size={13}
+                className={`transition-transform duration-200 ${isPdfMenuOpen ? 'rotate-180' : ''}`}
+              />
+            </button>
+
+            {isPdfMenuOpen && (
+              <div className="absolute top-[115%] left-0 sm:left-auto sm:right-0 w-64 bg-white rounded-2xl shadow-2xl border border-rose-100 overflow-hidden z-[110] py-1.5 animate-in fade-in zoom-in-95">
+                <div className="px-3.5 py-2 border-b border-gray-100 flex items-center justify-between">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-gray-500">
+                    Export PDF by Category
+                  </span>
+                  <span className="text-[10px] bg-rose-50 text-rose-700 font-bold px-1.5 py-0.5 rounded border border-rose-200">
+                    A4 PDF
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handleExportPdf(null)}
+                  className="w-full px-3.5 py-2.5 text-left text-xs font-bold hover:bg-rose-50 flex items-center justify-between transition-colors text-gray-800 hover:text-rose-700 cursor-pointer border-none bg-transparent"
+                >
+                  <div className="flex items-center gap-2">
+                    <Package size={14} className="text-gray-400" />
+                    <span>All Categories (Full Inventory)</span>
+                  </div>
+                  <span className="text-[10px] text-gray-400 font-normal">All</span>
+                </button>
+
+                <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-gray-400 bg-gray-50 border-y border-gray-100">
+                  Select Specific Category
+                </div>
+
+                <div className="max-h-56 overflow-y-auto py-1">
+                  {PART_CATEGORIES.slice(1).map((catName) => (
+                    <button
+                      key={catName}
+                      type="button"
+                      onClick={() => handleExportPdf(catName)}
+                      className="w-full px-3.5 py-2 text-left text-xs font-semibold hover:bg-purple-50 flex items-center justify-between transition-colors text-gray-700 hover:text-[#5c0099] cursor-pointer border-none bg-transparent"
+                    >
+                      <span className="truncate pr-2 font-bold">{catName}</span>
+                      <span className="text-[10px] font-bold text-purple-600 bg-purple-50 px-1.5 py-0.5 rounded border border-purple-100 shrink-0">
+                        Export
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Branded Excel Button (matches Admin / Cashier Inventory) */}
+          <button
+            type="button"
+            onClick={handleExportExcel}
+            disabled={loading || isExportingExcel || items.length === 0}
+            className="flex items-center gap-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-3.5 py-2.5 rounded-xl font-bold text-xs border border-emerald-200 transition-colors shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            title="Export Spare Parts Inventory to Styled Excel (.xlsx)"
+          >
+            <FileSpreadsheet size={14} className="text-emerald-600" />
+            <span>{isExportingExcel ? 'Exporting...' : 'Excel'}</span>
+          </button>
+
           <button
             onClick={() => setIsAddModalOpen(true)}
             className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#8b00cc] to-[#bd00ff] hover:from-[#7a00b3] hover:to-[#a900e6] text-white font-bold text-xs transition-all shadow-md shadow-purple-500/20 flex items-center gap-2 cursor-pointer border-none"
