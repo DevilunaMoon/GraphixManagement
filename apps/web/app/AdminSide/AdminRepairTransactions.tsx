@@ -2,12 +2,14 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { ReceiptText, Search, ChevronLeft, ChevronRight, UserCircle2, Receipt, Wrench } from 'lucide-react';
+import { ReceiptText, Search, ChevronLeft, ChevronRight, UserCircle2, Receipt, Wrench, FileText, FileSpreadsheet } from 'lucide-react';
 import DatePicker from '../../components/ui/DatePicker';
 import { useBranch } from '../../context/BranchContext';
 import RepairServiceReceiptModal from '../../components/Repair/RepairServiceReceiptModal';
 import { AppPagination } from '../../components/ui/pagination';
 import { FadeArc } from '../../components/ui/FadeArc';
+import { generateCompletedRepairsPDF, CompletedRepairPdfItem } from '../../lib/completed-repairs-pdf';
+import { downloadGraphixExcelReport } from '../../lib/graphix-excel';
 
 interface Transaction {
   id: string;
@@ -62,6 +64,8 @@ export default function AdminRepairTransactions({ type = "full" }: { type?: "ful
   const itemsPerPage = 7;
 
   const [settlingTxId, setSettlingTxId] = useState<string | null>(null);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [isExportingExcel, setIsExportingExcel] = useState(false);
 
   const handleSettleBalance = async (repairId: string) => {
     try {
@@ -125,6 +129,211 @@ export default function AdminRepairTransactions({ type = "full" }: { type?: "ful
   const filteredTransactions = transactions;
   const paginatedTransactions = transactions;
 
+  const formatRepairReceiptId = (tx: Transaction) =>
+    tx.trackingNumber
+      ? tx.trackingNumber.startsWith('#')
+        ? tx.trackingNumber
+        : `#${tx.trackingNumber}`
+      : `#${tx.id.replace(/^rp_/i, '').toUpperCase()}`;
+
+  const resolveScopeLabel = (rows: Transaction[]) => {
+    if (isSuperAdmin) {
+      if (!selectedBranch || selectedBranch.toLowerCase() === 'all') return 'All Branches';
+      return selectedBranch.toLowerCase().includes('branch')
+        ? selectedBranch
+        : `${selectedBranch} Branch`;
+    }
+    const rawBranch = (rows[0]?.branch || 'Tagoloan').trim();
+    return rawBranch.toLowerCase().includes('branch')
+      ? rawBranch
+      : `${rawBranch} Branch`;
+  };
+
+  const fetchAllMatchingRepairs = async (): Promise<Transaction[]> => {
+    try {
+      const branchParam = isSuperAdmin ? selectedBranch : 'all';
+      const res = await fetch(
+        `/api/repairs/transactions?type=${type}&page=1&limit=5000&search=${encodeURIComponent(searchTerm)}&date=${filterDate}&branch=${encodeURIComponent(branchParam || 'all')}`
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (data && Array.isArray(data.transactions)) {
+          return data.transactions;
+        }
+      }
+    } catch (err) {
+      console.warn('Could not fetch full repair transactions list, falling back to current page:', err);
+    }
+    return filteredTransactions;
+  };
+
+  const handleExportPdf = async () => {
+    if (isExportingPdf || filteredTransactions.length === 0) return;
+    setIsExportingPdf(true);
+    try {
+      const allRows = await fetchAllMatchingRepairs();
+      const scopeLabel = resolveScopeLabel(allRows);
+      const mapped: CompletedRepairPdfItem[] = allRows.map((tx) => {
+        const remBal = Number(tx.remainingBalance || 0);
+        const paidAmt = Number(tx.amount || 0);
+        const totalCost = type === 'downpayment' ? paidAmt + remBal : paidAmt;
+        return {
+          receiptId: formatRepairReceiptId(tx),
+          customerName: tx.user?.name || tx.ownerName || 'Walk-in Customer',
+          customerEmail: tx.user?.email || '',
+          deviceName: tx.device?.name || tx.deviceName || 'Device',
+          issue: tx.variations || tx.cause || 'General Issue',
+          branch: (tx.branch || 'Tagoloan').replace(/ branch/i, ''),
+          technician: tx.device?.technician || tx.technician || 'Unassigned',
+          totalCost,
+          downpayment: type === 'downpayment' ? paidAmt : undefined,
+          remainingBalance: type === 'downpayment' ? remBal : undefined,
+          date: new Date(tx.createdAt).toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+          }),
+        };
+      });
+
+      await generateCompletedRepairsPDF({
+        repairs: mapped,
+        reportType: type,
+        scopeLabel,
+        userRole: isSuperAdmin ? 'Super Admin' : 'Branch Admin',
+        filterDate,
+        searchQuery: searchTerm,
+      });
+    } catch (err) {
+      console.error('Failed to export Completed Repairs PDF:', err);
+      alert('Failed to export PDF report.');
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
+
+  const handleExportExcel = async () => {
+    if (isExportingExcel || filteredTransactions.length === 0) return;
+    setIsExportingExcel(true);
+    try {
+      const allRows = await fetchAllMatchingRepairs();
+      const scopeLabel = resolveScopeLabel(allRows);
+      const safeScope = scopeLabel.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+      const dateTag = new Date().toISOString().split('T')[0];
+
+      const filterParts: string[] = [];
+      if (filterDate) filterParts.push(`Date: ${filterDate}`);
+      if (searchTerm.trim()) filterParts.push(`Search: "${searchTerm.trim()}"`);
+      const filterSummary =
+        filterParts.length > 0 ? filterParts.join('  •  ') : 'All Matching Repair Records';
+
+      if (type === 'downpayment') {
+        const rows = allRows.map((tx) => {
+          const dp = Number(tx.amount || 0);
+          const rem = Number(tx.remainingBalance || 0);
+          const isFullyPaid = tx.isSettled || rem === 0;
+          return {
+            receiptId: formatRepairReceiptId(tx),
+            customerName: tx.user?.name || tx.ownerName || 'Walk-in Customer',
+            deviceName: tx.device?.name || tx.deviceName || 'Device',
+            issue: tx.variations || tx.cause || 'General Issue',
+            branch: (tx.branch || 'Tagoloan').replace(/ branch/i, ''),
+            technician: tx.device?.technician || tx.technician || 'Unassigned',
+            downpayment: dp,
+            remainingBalance: rem,
+            totalCost: dp + rem,
+            status: isFullyPaid ? 'Completed' : 'In Progress',
+            date: new Date(tx.createdAt).toLocaleDateString('en-US', {
+              year: 'numeric',
+              month: 'short',
+              day: 'numeric',
+            }),
+          };
+        });
+
+        await downloadGraphixExcelReport({
+          reportTitle: 'Repair Downpayments Report',
+          sheetName: 'Repair Downpayments',
+          sectionTitle: 'REPAIR DOWNPAYMENTS & BALANCES LEDGER',
+          scopeLabel,
+          filterSummary,
+          fileName: `Graphix_Repair_Downpayments_${safeScope}_${dateTag}.xlsx`,
+          kpis: [
+            { label: 'ACTIVE REPAIRS', value: rows.length, format: 'number', color: 'FF111827' },
+            { label: 'DOWNPAYMENTS COLLECTED', value: 0, formulaSumColumnKey: 'downpayment', format: 'currency', color: 'FF047857' },
+            { label: 'REMAINING BALANCE', value: 0, formulaSumColumnKey: 'remainingBalance', format: 'currency', color: 'FFB45309' },
+            { label: 'TOTAL CONTRACT VALUE', value: 0, formulaSumColumnKey: 'totalCost', format: 'currency', color: 'FF6B21A8' },
+          ],
+          columns: [
+            { key: 'receiptId', header: 'Receipt ID', width: 17, type: 'textId' },
+            { key: 'customerName', header: 'Customer Name', width: 22, type: 'bold' },
+            { key: 'deviceName', header: 'Device Name', width: 20, type: 'bold' },
+            { key: 'issue', header: 'Issue / Service', width: 26, type: 'text' },
+            { key: 'branch', header: 'Branch', width: 14, type: 'bold', align: 'center' },
+            { key: 'technician', header: 'Technician', width: 18, type: 'text', align: 'center' },
+            { key: 'downpayment', header: 'Downpayment (PHP)', width: 19, type: 'currency', sumInFooter: true },
+            { key: 'remainingBalance', header: 'Balance (PHP)', width: 17, type: 'currency', sumInFooter: true },
+            { key: 'totalCost', header: 'Total Cost (PHP)', width: 19, type: 'currency', sumInFooter: true, highlightTotal: true },
+            { key: 'status', header: 'Status', width: 14, type: 'badge' },
+            { key: 'date', header: 'Date', width: 15, type: 'text', align: 'center' },
+          ],
+          rows,
+        });
+      } else {
+        const rows = allRows.map((tx) => ({
+          receiptId: formatRepairReceiptId(tx),
+          customerName: tx.user?.name || tx.ownerName || 'Walk-in Customer',
+          customerEmail: tx.user?.email || '—',
+          deviceName: tx.device?.name || tx.deviceName || 'Device',
+          issue: tx.variations || tx.cause || 'General Issue',
+          branch: (tx.branch || 'Tagoloan').replace(/ branch/i, ''),
+          technician: tx.device?.technician || tx.technician || 'Unassigned',
+          totalCost: Number(tx.amount || 0),
+          date: new Date(tx.createdAt).toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+          }),
+        }));
+
+        const paidCount = rows.filter((r) => r.totalCost > 0).length;
+        const freeCount = rows.length - paidCount;
+
+        await downloadGraphixExcelReport({
+          reportTitle: 'Completed Repairs Report',
+          sheetName: 'Completed Repairs',
+          sectionTitle: 'COMPLETED REPAIRS PAYMENT LEDGER',
+          scopeLabel,
+          filterSummary,
+          fileName: `Graphix_Completed_Repairs_${safeScope}_${dateTag}.xlsx`,
+          kpis: [
+            { label: 'TOTAL COMPLETED REPAIRS', value: rows.length, format: 'number', color: 'FF111827' },
+            { label: 'TOTAL REPAIR REVENUE', value: 0, formulaSumColumnKey: 'totalCost', format: 'currency', color: 'FF6B21A8' },
+            { label: 'PAID REPAIRS', value: paidCount, format: 'number', color: 'FF047857' },
+            { label: 'WARRANTY / FREE REPAIRS', value: freeCount, format: 'number', color: 'FF4B5563' },
+          ],
+          columns: [
+            { key: 'receiptId', header: 'Receipt ID', width: 17, type: 'textId' },
+            { key: 'customerName', header: 'Customer Name', width: 22, type: 'bold' },
+            { key: 'customerEmail', header: 'Customer Email', width: 26, type: 'muted' },
+            { key: 'deviceName', header: 'Device Name', width: 21, type: 'bold' },
+            { key: 'issue', header: 'Issue / Service', width: 28, type: 'text' },
+            { key: 'branch', header: 'Branch', width: 14, type: 'bold', align: 'center' },
+            { key: 'technician', header: 'Technician', width: 18, type: 'text', align: 'center' },
+            { key: 'totalCost', header: 'Total Cost (PHP)', width: 19, type: 'currency', sumInFooter: true, highlightTotal: true },
+            { key: 'date', header: 'Date', width: 15, type: 'text', align: 'center' },
+          ],
+          rows,
+        });
+      }
+    } catch (err) {
+      console.error('Failed to export Completed Repairs Excel:', err);
+      alert('Failed to export Excel report.');
+    } finally {
+      setIsExportingExcel(false);
+    }
+  };
+
   const startItem = totalItems === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1;
   const endItem = Math.min(currentPage * itemsPerPage, totalItems);
 
@@ -150,7 +359,7 @@ export default function AdminRepairTransactions({ type = "full" }: { type?: "ful
   return (
     <div className="flex flex-col gap-6 animate-in fade-in duration-300">
       <div className="bg-white rounded-3xl p-4 sm:p-6 md:p-8 shadow-sm border border-gray-100">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6 sm:mb-8">
+        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-6 sm:mb-8">
           <div className="flex items-center gap-3 sm:gap-4">
             <div className="w-12 h-12 sm:w-14 sm:h-14 bg-purple-100 rounded-2xl flex items-center justify-center text-purple-600 shadow-sm shrink-0">
               <Wrench size={26} className="sm:w-7 sm:h-7" />
@@ -169,7 +378,7 @@ export default function AdminRepairTransactions({ type = "full" }: { type?: "ful
             </div>
           </div>
           
-          <div className="flex flex-wrap items-center w-full md:w-auto gap-3">
+          <div className="flex flex-wrap items-center w-full lg:w-auto gap-2.5 sm:gap-3">
             {isSuperAdmin && (
               <div className="relative w-full sm:w-48">
                 <select
@@ -211,7 +420,7 @@ export default function AdminRepairTransactions({ type = "full" }: { type?: "ful
               />
             </div>
             
-            <div className="relative w-full sm:w-64 md:w-72">
+            <div className="relative w-full sm:w-60 md:w-64">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
               <input 
                 type="text" 
@@ -223,6 +432,30 @@ export default function AdminRepairTransactions({ type = "full" }: { type?: "ful
                 }}
                 className="w-full pl-11 pr-4 py-3 bg-gray-50 border-2 border-gray-100 rounded-2xl focus:border-purple-500 focus:bg-white outline-none transition-all text-sm font-semibold shadow-sm"
               />
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleExportPdf}
+                disabled={loading || isExportingPdf || filteredTransactions.length === 0}
+                className="inline-flex items-center gap-1.5 bg-rose-50 text-rose-700 hover:bg-rose-100 px-3.5 py-2.5 rounded-full font-bold text-xs border border-rose-200 transition-colors shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                title="Download A4 Landscape PDF Report"
+              >
+                <FileText size={14} className="text-rose-600" />
+                <span>{isExportingPdf ? 'Exporting...' : 'PDF'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleExportExcel}
+                disabled={loading || isExportingExcel || filteredTransactions.length === 0}
+                className="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-3.5 py-2.5 rounded-full font-bold text-xs border border-emerald-200 transition-colors shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                title="Download Styled Excel (.xlsx) Report"
+              >
+                <FileSpreadsheet size={14} className="text-emerald-600" />
+                <span>{isExportingExcel ? 'Exporting...' : 'Excel'}</span>
+              </button>
             </div>
           </div>
         </div>
