@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { History, Search, CheckCircle2, Clock, Smartphone, RefreshCw, Receipt } from 'lucide-react';
+import { History, Search, CheckCircle2, Clock, Smartphone, RefreshCw, Receipt, FileText, FileSpreadsheet } from 'lucide-react';
 import RepairServiceReceiptModal from '../../components/Repair/RepairServiceReceiptModal';
 import { AppPagination } from '../../components/ui/pagination';
+import { generateCompletedRepairsPDF, CompletedRepairPdfItem } from '../../lib/completed-repairs-pdf';
+import { downloadGraphixExcelReport } from '../../lib/graphix-excel';
 
 export default function TechnicianHistory() {
   const [repairs, setRepairs] = useState<any[]>([]);
@@ -11,6 +13,8 @@ export default function TechnicianHistory() {
   const [search, setSearch] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedReceiptDevice, setSelectedReceiptDevice] = useState<any | null>(null);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [isExportingExcel, setIsExportingExcel] = useState(false);
   const ITEMS_PER_PAGE = 7;
 
   const fetchHistory = async () => {
@@ -59,6 +63,112 @@ export default function TechnicianHistory() {
     currentPage * ITEMS_PER_PAGE
   );
 
+  const resolveScopeLabel = () => {
+    const rawBranch = (filtered[0]?.branch || repairs[0]?.branch || 'Branch').trim();
+    return rawBranch.toLowerCase().includes('branch') ? rawBranch : `${rawBranch} Branch`;
+  };
+
+  const formatReceiptId = (item: any) =>
+    item.trackingNumber
+      ? item.trackingNumber.startsWith('#')
+        ? item.trackingNumber
+        : `#${item.trackingNumber}`
+      : `#${String(item.id || '').replace(/^rp_/i, '').toUpperCase()}`;
+
+  const handleExportPdf = async () => {
+    if (isExportingPdf || filtered.length === 0) return;
+    setIsExportingPdf(true);
+    try {
+      const scopeLabel = resolveScopeLabel();
+      const mapped: CompletedRepairPdfItem[] = filtered.map((item) => ({
+        receiptId: formatReceiptId(item),
+        customerName: item.ownerName || 'Customer',
+        deviceName: item.deviceName || 'Device',
+        issue: item.cause || 'General Issue',
+        branch: (item.branch || 'Tagoloan').replace(/ branch/i, ''),
+        technician: item.technician || 'Technician',
+        totalCost: parseFloat(String(item.repairCost || 0)) || 0,
+        date: new Date(item.updatedAt || item.createdAt).toLocaleDateString('en-US', {
+          year: 'numeric',
+          month: 'short',
+          day: 'numeric',
+        }),
+      }));
+
+      await generateCompletedRepairsPDF({
+        repairs: mapped,
+        reportType: 'full',
+        scopeLabel,
+        userRole: 'Technician',
+        searchQuery: search,
+      });
+    } catch (err) {
+      console.error('Failed to export Technician Repair History PDF:', err);
+      alert('Failed to export PDF report.');
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
+
+  const handleExportExcel = async () => {
+    if (isExportingExcel || filtered.length === 0) return;
+    setIsExportingExcel(true);
+    try {
+      const scopeLabel = resolveScopeLabel();
+      const safeScope = scopeLabel.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+      const dateTag = new Date().toISOString().split('T')[0];
+
+      const rows = filtered.map((item) => ({
+        receiptId: formatReceiptId(item),
+        customerName: item.ownerName || 'Customer',
+        deviceName: item.deviceName || 'Device',
+        issue: item.cause || 'General Issue',
+        branch: (item.branch || 'Tagoloan').replace(/ branch/i, ''),
+        technician: item.technician || 'Technician',
+        totalCost: parseFloat(String(item.repairCost || 0)) || 0,
+        date: new Date(item.updatedAt || item.createdAt).toLocaleDateString('en-US', {
+          year: 'numeric',
+          month: 'short',
+          day: 'numeric',
+        }),
+      }));
+
+      const paidCount = rows.filter((r) => r.totalCost > 0).length;
+      const freeCount = rows.length - paidCount;
+
+      await downloadGraphixExcelReport({
+        reportTitle: 'Completed Repair History Report',
+        sheetName: 'Completed Repairs',
+        sectionTitle: 'TECHNICIAN COMPLETED REPAIRS LEDGER',
+        scopeLabel,
+        filterSummary: search.trim() ? `Search: "${search.trim()}"` : 'All Completed Repairs',
+        fileName: `Graphix_Technician_Completed_Repairs_${safeScope}_${dateTag}.xlsx`,
+        kpis: [
+          { label: 'TOTAL COMPLETED REPAIRS', value: rows.length, format: 'number', color: 'FF111827' },
+          { label: 'TOTAL REPAIR REVENUE', value: 0, formulaSumColumnKey: 'totalCost', format: 'currency', color: 'FF6B21A8' },
+          { label: 'PAID REPAIRS', value: paidCount, format: 'number', color: 'FF047857' },
+          { label: 'WARRANTY / FREE REPAIRS', value: freeCount, format: 'number', color: 'FF4B5563' },
+        ],
+        columns: [
+          { key: 'receiptId', header: 'Receipt ID', width: 17, type: 'textId' },
+          { key: 'customerName', header: 'Customer Name', width: 22, type: 'bold' },
+          { key: 'deviceName', header: 'Device Name', width: 22, type: 'bold' },
+          { key: 'issue', header: 'Issue / Service', width: 28, type: 'text' },
+          { key: 'branch', header: 'Branch', width: 14, type: 'bold', align: 'center' },
+          { key: 'technician', header: 'Technician', width: 18, type: 'text', align: 'center' },
+          { key: 'totalCost', header: 'Total Cost (PHP)', width: 19, type: 'currency', sumInFooter: true, highlightTotal: true },
+          { key: 'date', header: 'Completed Date', width: 16, type: 'text', align: 'center' },
+        ],
+        rows,
+      });
+    } catch (err) {
+      console.error('Failed to export Technician Repair History Excel:', err);
+      alert('Failed to export Excel report.');
+    } finally {
+      setIsExportingExcel(false);
+    }
+  };
+
   return (
     <main className="flex-1 p-3.5 sm:p-6 md:p-8 flex flex-col gap-6 max-w-7xl w-full mx-auto font-['Inter']">
       {/* Header */}
@@ -77,14 +187,38 @@ export default function TechnicianHistory() {
           </div>
         </div>
 
-        <button
-          onClick={fetchHistory}
-          disabled={loading}
-          className="px-4 py-2.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-[#8b00cc] font-bold text-xs transition-colors flex items-center gap-2 border border-purple-200 cursor-pointer"
-        >
-          <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
-          <span>Refresh</span>
-        </button>
+        <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
+          <button
+            type="button"
+            onClick={handleExportPdf}
+            disabled={loading || isExportingPdf || filtered.length === 0}
+            className="flex items-center gap-1.5 bg-rose-50 text-rose-700 hover:bg-rose-100 px-3.5 py-2.5 rounded-xl font-bold text-xs border border-rose-200 transition-colors shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            title="Download A4 Landscape PDF Report"
+          >
+            <FileText size={14} className="text-rose-600" />
+            <span>{isExportingPdf ? 'Exporting...' : 'PDF'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportExcel}
+            disabled={loading || isExportingExcel || filtered.length === 0}
+            className="flex items-center gap-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-3.5 py-2.5 rounded-xl font-bold text-xs border border-emerald-200 transition-colors shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            title="Download Styled Excel (.xlsx) Report"
+          >
+            <FileSpreadsheet size={14} className="text-emerald-600" />
+            <span>{isExportingExcel ? 'Exporting...' : 'Excel'}</span>
+          </button>
+
+          <button
+            onClick={fetchHistory}
+            disabled={loading}
+            className="px-4 py-2.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-[#8b00cc] font-bold text-xs transition-colors flex items-center gap-2 border border-purple-200 cursor-pointer"
+          >
+            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
+            <span>Refresh</span>
+          </button>
+        </div>
       </div>
 
       {/* Search */}
