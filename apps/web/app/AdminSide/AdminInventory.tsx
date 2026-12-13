@@ -17,6 +17,7 @@ import { generateProductInventoryPDF } from '../../lib/inventory-pdf';
 import { downloadGraphixExcelReport, GraphixExcelColumn } from '../../lib/graphix-excel';
 import { generateUniqueDeviceId } from '../../lib/unique-id';
 import { isAccessoryProduct, validateRequiredPhoneUnits } from '../../lib/imei';
+import { focusFieldByKey } from '../../lib/form-focus';
 import InstallmentApplicantDetailsModal from '../../components/AdminSide/InstallmentApplicantDetailsModal';
 import DocumentImageLightbox from '../../components/Common/DocumentImageLightbox';
 import AddDiscountModal from '../../components/Common/AddDiscountModal';
@@ -257,6 +258,8 @@ export default function AdminInventory() {
   const [addInvalidUnitFields, setAddInvalidUnitFields] = useState<string[]>([]);
   const [editUnitValidationError, setEditUnitValidationError] = useState<string | null>(null);
   const [editInvalidUnitFields, setEditInvalidUnitFields] = useState<string[]>([]);
+  const [addImageValidationError, setAddImageValidationError] = useState(false);
+  const [editImageValidationError, setEditImageValidationError] = useState(false);
   const [newDeviceIsPreOwned, setNewDeviceIsPreOwned] = useState(false);
   const [newDeviceImages, setNewDeviceImages] = useState<File[]>([]);
   const [newDeviceImagePreviews, setNewDeviceImagePreviews] = useState<string[]>([]);
@@ -299,6 +302,7 @@ export default function AdminInventory() {
     const newPreviews = filesToAdd.map(f => URL.createObjectURL(f));
     setNewDeviceImages(prev => [...prev, ...filesToAdd]);
     setNewDeviceImagePreviews(prev => [...prev, ...newPreviews]);
+    setAddImageValidationError(false);
   };
 
   const handleRemoveAddProductImage = (idx: number) => {
@@ -526,6 +530,7 @@ export default function AdminInventory() {
     }));
 
     setEditImages(prev => [...prev, ...newItems]);
+    setEditImageValidationError(false);
   };
 
   const handleRemoveEditImage = (idx: number) => {
@@ -586,6 +591,9 @@ export default function AdminInventory() {
     setNewDeviceImagePreviews([]);
     setNewDeviceDownpaymentImage(null);
     setNewDeviceDownpaymentImagePreview(null);
+    setAddUnitValidationError(null);
+    setAddInvalidUnitFields([]);
+    setAddImageValidationError(false);
     setAddVariants([
       { type: 'Storage', name: '32 GB', color: '', storage: '32 GB', productId: '', uniqueIds: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' },
       { type: 'Storage', name: '64 GB', color: '', storage: '64 GB', productId: '', uniqueIds: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' },
@@ -614,6 +622,9 @@ export default function AdminInventory() {
     setEditDeviceDownpaymentImage(null);
     setEditDeviceDownpaymentImagePreview(null);
     setEditVariants([]);
+    setEditUnitValidationError(null);
+    setEditInvalidUnitFields([]);
+    setEditImageValidationError(false);
   };
 
   const resetDiscountForm = () => {
@@ -1622,13 +1633,19 @@ export default function AdminInventory() {
   // Add Product Handlers
   const handleAddProduct = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!newDeviceName || !newDevicePrice || !newDeviceCategory) {
-      alert("Please fill in all required fields.");
+    if (!newDeviceName.trim()) {
+      setAddInvalidUnitFields(['add-name']);
+      focusFieldByKey('add-name');
       return;
     }
-
-    if (newDeviceImages.length === 0) {
-      alert("Please upload at least 1 product image (1 to 5 images required).");
+    if (!newDeviceCategory) {
+      setAddInvalidUnitFields(['add-category']);
+      focusFieldByKey('add-category');
+      return;
+    }
+    if (!newDevicePrice || Number(newDevicePrice) <= 0) {
+      setAddInvalidUnitFields(['add-price']);
+      focusFieldByKey('add-price');
       return;
     }
 
@@ -1645,12 +1662,21 @@ export default function AdminInventory() {
       if (!validation.valid) {
         setAddUnitValidationError(validation.error || 'Please fill in all required IMEI and Color fields.');
         setAddInvalidUnitFields(validation.invalidFields);
-        alert(validation.error || 'Please fill in all required IMEI and Color fields.');
+        if (validation.invalidFields[0]) {
+          focusFieldByKey(`add-${validation.invalidFields[0]}`);
+        }
         return;
       }
     }
     setAddUnitValidationError(null);
     setAddInvalidUnitFields([]);
+
+    if (newDeviceImages.length === 0) {
+      setAddImageValidationError(true);
+      focusFieldByKey('add-images');
+      return;
+    }
+    setAddImageValidationError(false);
 
     setIsAdding(true);
     const formData = new FormData();
@@ -1887,8 +1913,19 @@ export default function AdminInventory() {
     e.preventDefault();
     if (!productToEdit) return;
 
-    if (editImages.length === 0) {
-      alert("Product must have at least 1 image (maximum 5). Please upload an image before saving.");
+    if (!editDeviceName.trim()) {
+      setEditInvalidUnitFields(['edit-name']);
+      focusFieldByKey('edit-name');
+      return;
+    }
+    if (!editDeviceCategory) {
+      setEditInvalidUnitFields(['edit-category']);
+      focusFieldByKey('edit-category');
+      return;
+    }
+    if (!editDevicePrice || Number(editDevicePrice) <= 0) {
+      setEditInvalidUnitFields(['edit-price']);
+      focusFieldByKey('edit-price');
       return;
     }
 
@@ -1899,12 +1936,21 @@ export default function AdminInventory() {
       if (!validation.valid) {
         setEditUnitValidationError(validation.error || 'Please fill in all required IMEI and Color fields.');
         setEditInvalidUnitFields(validation.invalidFields);
-        alert(validation.error || 'Please fill in all required IMEI and Color fields.');
+        if (validation.invalidFields[0]) {
+          focusFieldByKey(`edit-${validation.invalidFields[0]}`);
+        }
         return;
       }
     }
     setEditUnitValidationError(null);
     setEditInvalidUnitFields([]);
+
+    if (editImages.length === 0) {
+      setEditImageValidationError(true);
+      focusFieldByKey('edit-images');
+      return;
+    }
+    setEditImageValidationError(false);
 
     setIsEditing(true);
 
@@ -4348,17 +4394,25 @@ export default function AdminInventory() {
               </button>
             </div>
 
-            <form onSubmit={handleAddProduct} className="flex-1 overflow-y-auto p-6 flex flex-col gap-5 text-left">
+            <form onSubmit={handleAddProduct} noValidate className="flex-1 overflow-y-auto p-6 flex flex-col gap-5 text-left">
               {/* Basic Details */}
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div className="md:col-span-2">
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Product Name / Model *</label>
                   <input
                     type="text"
+                    data-field-key="add-name"
                     placeholder="e.g. iPhone 13 Pro Max"
                     value={newDeviceName}
-                    onChange={(e) => setNewDeviceName(e.target.value)}
-                    className="w-full bg-white text-gray-900 border border-gray-300 rounded-xl p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-purple-500 placeholder:text-gray-400"
+                    onChange={(e) => {
+                      setNewDeviceName(e.target.value);
+                      if (addInvalidUnitFields.includes('add-name')) {
+                        setAddInvalidUnitFields(prev => prev.filter(k => k !== 'add-name'));
+                      }
+                    }}
+                    className={`w-full bg-white text-gray-900 border rounded-xl p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-purple-500 placeholder:text-gray-400 ${
+                      addInvalidUnitFields.includes('add-name') ? 'border-rose-400 bg-rose-50/70' : 'border-gray-300'
+                    }`}
                     required
                   />
                 </div>
@@ -4385,9 +4439,17 @@ export default function AdminInventory() {
                     </button>
                   </div>
                   <select
+                    data-field-key="add-category"
                     value={newDeviceCategory}
-                    onChange={(e) => setNewDeviceCategory(e.target.value)}
-                    className="w-full bg-white text-gray-900 border border-gray-300 rounded-xl p-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-purple-500"
+                    onChange={(e) => {
+                      setNewDeviceCategory(e.target.value);
+                      if (addInvalidUnitFields.includes('add-category')) {
+                        setAddInvalidUnitFields(prev => prev.filter(k => k !== 'add-category'));
+                      }
+                    }}
+                    className={`w-full bg-white text-gray-900 border rounded-xl p-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-purple-500 ${
+                      addInvalidUnitFields.includes('add-category') ? 'border-rose-400 bg-rose-50/70' : 'border-gray-300'
+                    }`}
                     required
                   >
                     <option value="">Select Brand...</option>
@@ -4422,13 +4484,19 @@ export default function AdminInventory() {
                   <input
                     type="number"
                     min="0"
+                    data-field-key="add-price"
                     placeholder="5999"
                     value={newDevicePrice}
                     onChange={(e) => {
                       setNewDevicePrice(e.target.value);
                       setNewDeviceCost(e.target.value);
+                      if (addInvalidUnitFields.includes('add-price')) {
+                        setAddInvalidUnitFields(prev => prev.filter(k => k !== 'add-price'));
+                      }
                     }}
-                    className="w-full bg-white border border-purple-300 rounded-xl p-2.5 text-sm font-bold text-[#5c0099] outline-none focus:ring-2 focus:ring-purple-500 placeholder:text-gray-400"
+                    className={`w-full bg-white border rounded-xl p-2.5 text-sm font-bold text-[#5c0099] outline-none focus:ring-2 focus:ring-purple-500 placeholder:text-gray-400 ${
+                      addInvalidUnitFields.includes('add-price') ? 'border-rose-400 bg-rose-50/70' : 'border-purple-300'
+                    }`}
                     required
                   />
                 </div>
@@ -4655,6 +4723,7 @@ export default function AdminInventory() {
                                     type="text"
                                     inputMode="numeric"
                                     maxLength={16}
+                                    data-field-key={`add-imei-${idx}-${uIdx}`}
                                     value={detail.imei || ''}
                                     onChange={(e) => {
                                       const cleanImei = e.target.value.replace(/\D/g, '').slice(0, 16);
@@ -4674,6 +4743,7 @@ export default function AdminInventory() {
                                   />
                                   <input
                                     type="text"
+                                    data-field-key={`add-color-${idx}-${uIdx}`}
                                     value={detail.color ?? v.color ?? ''}
                                     onChange={(e) => {
                                       const updated = [...addVariants];
@@ -4681,8 +4751,13 @@ export default function AdminInventory() {
                                       details[uIdx] = { ...(details[uIdx] || {}), color: e.target.value };
                                       updated[idx]!.unitDetails = details;
                                       setAddVariants(updated);
+                                      if (addInvalidUnitFields.includes(`color-${idx}-${uIdx}`)) {
+                                        setAddInvalidUnitFields(prev => prev.filter(k => k !== `color-${idx}-${uIdx}`));
+                                      }
                                     }}
-                                    className="w-full bg-white border border-gray-300 rounded-md px-2 py-1 text-xs font-medium text-gray-900 outline-none focus:border-purple-500"
+                                    className={`w-full bg-white border rounded-md px-2 py-1 text-xs font-medium text-gray-900 outline-none focus:border-purple-500 ${
+                                      addInvalidUnitFields.includes(`color-${idx}-${uIdx}`) ? 'border-rose-400 bg-rose-50/90' : 'border-gray-300'
+                                    }`}
                                     placeholder="Color (e.g. Black)"
                                   />
                                 </div>
@@ -4891,6 +4966,7 @@ export default function AdminInventory() {
                                                 type="text"
                                                 inputMode="numeric"
                                                 maxLength={16}
+                                                data-field-key={`add-imei-${idx}-${uIdx}`}
                                                 value={detail.imei || ''}
                                                 onChange={(e) => {
                                                   const cleanImei = e.target.value.replace(/\D/g, '').slice(0, 16);
@@ -4917,6 +4993,7 @@ export default function AdminInventory() {
                                               }`}>Color <span className="text-rose-500">*</span></span>
                                               <input
                                                 type="text"
+                                                data-field-key={`add-color-${idx}-${uIdx}`}
                                                 value={detail.color ?? v.color ?? ''}
                                                 onChange={(e) => {
                                                   const updated = [...addVariants];
@@ -4949,12 +5026,21 @@ export default function AdminInventory() {
               </div>
 
               {/* Product Images (1 to 5 Images) */}
-              <div className="bg-purple-50/50 p-4 rounded-2xl border border-purple-200 flex flex-col gap-3">
+              <div
+                data-field-key="add-images"
+                className={`p-4 rounded-2xl border flex flex-col gap-3 transition-colors ${
+                  addImageValidationError
+                    ? 'bg-rose-50/50 border-rose-400 ring-1 ring-rose-300'
+                    : 'bg-purple-50/50 border-purple-200'
+                }`}
+              >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <ImageIcon size={18} className="text-[#5c0099]" />
+                    <ImageIcon size={18} className={addImageValidationError ? 'text-rose-600' : 'text-[#5c0099]'} />
                     <h4 className="font-bold text-sm text-gray-900 uppercase tracking-wider">
-                      Product Images * <span className="text-xs font-normal text-gray-500 normal-case">({newDeviceImages.length}/5 uploaded, 1 required)</span>
+                      Product Images * <span className={`text-xs font-normal normal-case ${addImageValidationError ? 'text-rose-600 font-bold' : 'text-gray-500'}`}>
+                        ({newDeviceImages.length}/5 uploaded, 1 required{addImageValidationError ? ' — Please upload at least 1 image' : ''})
+                      </span>
                     </h4>
                   </div>
                   {newDeviceImages.length < 5 && (
@@ -5115,15 +5201,23 @@ export default function AdminInventory() {
               </button>
             </div>
 
-            <form onSubmit={handleEditSubmit} className="flex-1 overflow-y-auto p-4 sm:p-6 flex flex-col gap-5 text-left">
+            <form onSubmit={handleEditSubmit} noValidate className="flex-1 overflow-y-auto p-4 sm:p-6 flex flex-col gap-5 text-left">
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div className="md:col-span-2">
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Product Name / Model *</label>
                   <input
                     type="text"
+                    data-field-key="edit-name"
                     value={editDeviceName}
-                    onChange={(e) => setEditDeviceName(e.target.value)}
-                    className="w-full bg-white text-gray-900 border border-gray-300 rounded-xl p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-purple-500 placeholder:text-gray-400"
+                    onChange={(e) => {
+                      setEditDeviceName(e.target.value);
+                      if (editInvalidUnitFields.includes('edit-name')) {
+                        setEditInvalidUnitFields(prev => prev.filter(k => k !== 'edit-name'));
+                      }
+                    }}
+                    className={`w-full bg-white text-gray-900 border rounded-xl p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-purple-500 placeholder:text-gray-400 ${
+                      editInvalidUnitFields.includes('edit-name') ? 'border-rose-400 bg-rose-50/70' : 'border-gray-300'
+                    }`}
                     required
                   />
                 </div>
@@ -5141,9 +5235,17 @@ export default function AdminInventory() {
                 <div>
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Brand / Category *</label>
                   <select
+                    data-field-key="edit-category"
                     value={editDeviceCategory}
-                    onChange={(e) => setEditDeviceCategory(e.target.value)}
-                    className="w-full bg-white text-gray-900 border border-gray-300 rounded-xl p-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer"
+                    onChange={(e) => {
+                      setEditDeviceCategory(e.target.value);
+                      if (editInvalidUnitFields.includes('edit-category')) {
+                        setEditInvalidUnitFields(prev => prev.filter(k => k !== 'edit-category'));
+                      }
+                    }}
+                    className={`w-full bg-white text-gray-900 border rounded-xl p-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer ${
+                      editInvalidUnitFields.includes('edit-category') ? 'border-rose-400 bg-rose-50/70' : 'border-gray-300'
+                    }`}
                     required
                   >
                     <option value="">Select Brand...</option>
@@ -5179,9 +5281,17 @@ export default function AdminInventory() {
                   <input
                     type="number"
                     min="0"
+                    data-field-key="edit-price"
                     value={editDevicePrice}
-                    onChange={(e) => setEditDevicePrice(e.target.value)}
-                    className="w-full bg-white border border-gray-300 rounded-xl p-2.5 text-sm font-bold text-[#5c0099] outline-none focus:ring-2 focus:ring-purple-500 placeholder:text-gray-400"
+                    onChange={(e) => {
+                      setEditDevicePrice(e.target.value);
+                      if (editInvalidUnitFields.includes('edit-price')) {
+                        setEditInvalidUnitFields(prev => prev.filter(k => k !== 'edit-price'));
+                      }
+                    }}
+                    className={`w-full bg-white border rounded-xl p-2.5 text-sm font-bold text-[#5c0099] outline-none focus:ring-2 focus:ring-purple-500 placeholder:text-gray-400 ${
+                      editInvalidUnitFields.includes('edit-price') ? 'border-rose-400 bg-rose-50/70' : 'border-gray-300'
+                    }`}
                     required
                   />
                 </div>
@@ -5415,6 +5525,7 @@ export default function AdminInventory() {
                                           type="text"
                                           inputMode="numeric"
                                           maxLength={16}
+                                          data-field-key={`edit-imei-${idx}-${uIdx}`}
                                           value={detail.imei || ''}
                                           onChange={(e) => {
                                             const cleanImei = e.target.value.replace(/\D/g, '').slice(0, 16);
@@ -5434,6 +5545,7 @@ export default function AdminInventory() {
                                         />
                                         <input
                                           type="text"
+                                          data-field-key={`edit-color-${idx}-${uIdx}`}
                                           value={detail.color ?? v.color ?? ''}
                                           onChange={(e) => {
                                             const updated = [...editVariants];
@@ -5441,8 +5553,13 @@ export default function AdminInventory() {
                                             details[uIdx] = { ...(details[uIdx] || {}), color: e.target.value };
                                             updated[idx]!.unitDetails = details;
                                             setEditVariants(updated);
+                                            if (editInvalidUnitFields.includes(`color-${idx}-${uIdx}`)) {
+                                              setEditInvalidUnitFields(prev => prev.filter(k => k !== `color-${idx}-${uIdx}`));
+                                            }
                                           }}
-                                          className="text-xs font-medium text-gray-900 outline-none bg-transparent placeholder-gray-400 border-l border-gray-100 pl-2"
+                                          className={`text-xs font-medium text-gray-900 outline-none placeholder-gray-400 border-l pl-2 rounded ${
+                                            editInvalidUnitFields.includes(`color-${idx}-${uIdx}`) ? 'bg-rose-50/90 border-rose-400 ring-1 ring-rose-400' : 'bg-transparent border-gray-100'
+                                          }`}
                                           placeholder={v.color || 'Color'}
                                         />
                                       </div>
@@ -5661,6 +5778,7 @@ export default function AdminInventory() {
                                                     type="text"
                                                     inputMode="numeric"
                                                     maxLength={16}
+                                                    data-field-key={`edit-imei-${idx}-${uIdx}`}
                                                     value={detail.imei || ''}
                                                     onChange={(e) => {
                                                       const cleanImei = e.target.value.replace(/\D/g, '').slice(0, 16);
@@ -5687,6 +5805,7 @@ export default function AdminInventory() {
                                                   }`}>Color <span className="text-rose-500">*</span></span>
                                                   <input
                                                     type="text"
+                                                    data-field-key={`edit-color-${idx}-${uIdx}`}
                                                     value={detail.color ?? v.color ?? ''}
                                                     onChange={(e) => {
                                                       const updated = [...editVariants];
@@ -5725,12 +5844,21 @@ export default function AdminInventory() {
               </div>
 
               {/* Product Images (1 to 5 Images) */}
-              <div className="bg-purple-50/50 p-4 rounded-2xl border border-purple-200 flex flex-col gap-3">
+              <div
+                data-field-key="edit-images"
+                className={`p-4 rounded-2xl border flex flex-col gap-3 transition-colors ${
+                  editImageValidationError
+                    ? 'bg-rose-50/50 border-rose-400 ring-1 ring-rose-300'
+                    : 'bg-purple-50/50 border-purple-200'
+                }`}
+              >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <ImageIcon size={18} className="text-[#5c0099]" />
+                    <ImageIcon size={18} className={editImageValidationError ? 'text-rose-600' : 'text-[#5c0099]'} />
                     <h4 className="font-bold text-sm text-gray-900 uppercase tracking-wider">
-                      Product Images * <span className="text-xs font-normal text-gray-500 normal-case">({editImages.length}/5 uploaded, 1 required)</span>
+                      Product Images * <span className={`text-xs font-normal normal-case ${editImageValidationError ? 'text-rose-600 font-bold' : 'text-gray-500'}`}>
+                        ({editImages.length}/5 uploaded, 1 required{editImageValidationError ? ' — Please upload at least 1 image' : ''})
+                      </span>
                     </h4>
                   </div>
                   {editImages.length < 5 && (

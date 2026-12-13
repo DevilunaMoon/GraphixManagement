@@ -18,6 +18,7 @@ import { generateProductInventoryPDF } from '../../lib/inventory-pdf';
 import { downloadGraphixExcelReport } from '../../lib/graphix-excel';
 import { generateUniqueDeviceId } from '../../lib/unique-id';
 import { isAccessoryProduct, validateRequiredPhoneUnits } from '../../lib/imei';
+import { focusFieldByKey } from '../../lib/form-focus';
 import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdown';
 import { AppPagination } from '../../components/ui/pagination';
 import { FadeArc } from '../../components/ui/FadeArc';
@@ -207,6 +208,8 @@ export default function CashierDevices() {
   const [addInvalidUnitFields, setAddInvalidUnitFields] = useState<string[]>([]);
   const [editUnitValidationError, setEditUnitValidationError] = useState<string | null>(null);
   const [editInvalidUnitFields, setEditInvalidUnitFields] = useState<string[]>([]);
+  const [addImageValidationError, setAddImageValidationError] = useState(false);
+  const [editImageValidationError, setEditImageValidationError] = useState(false);
   const [newDeviceIsPreOwned, setNewDeviceIsPreOwned] = useState(false);
   const [newDeviceImages, setNewDeviceImages] = useState<File[]>([]);
   const [newDeviceImagePreviews, setNewDeviceImagePreviews] = useState<string[]>([]);
@@ -378,6 +381,9 @@ export default function CashierDevices() {
     setNewDeviceImagePreviews([]);
     setNewDeviceDownpaymentImage(null);
     setNewDeviceDownpaymentImagePreview(null);
+    setAddUnitValidationError(null);
+    setAddInvalidUnitFields([]);
+    setAddImageValidationError(false);
     setAddVariants([
       { type: 'Storage', name: '32 GB', color: '', storage: '32 GB', productId: '', uniqueIds: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' },
       { type: 'Storage', name: '64 GB', color: '', storage: '64 GB', productId: '', uniqueIds: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' },
@@ -406,6 +412,9 @@ export default function CashierDevices() {
     setEditDeviceDownpaymentImage(null);
     setEditDeviceDownpaymentImagePreview(null);
     setEditVariants([]);
+    setEditUnitValidationError(null);
+    setEditInvalidUnitFields([]);
+    setEditImageValidationError(false);
   };
 
   const resetDiscountForm = () => {
@@ -1267,6 +1276,7 @@ export default function CashierDevices() {
     const newPreviews = filesToAdd.map(f => URL.createObjectURL(f));
     setNewDeviceImages(prev => [...prev, ...filesToAdd]);
     setNewDeviceImagePreviews(prev => [...prev, ...newPreviews]);
+    setAddImageValidationError(false);
   };
 
   const handleRemoveAddProductImage = (idx: number) => {
@@ -1296,12 +1306,19 @@ export default function CashierDevices() {
 
   const handleAddProduct = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!newDeviceName || !newDevicePrice || !newDeviceCategory) {
-      alert("Please fill in all required fields.");
+    if (!newDeviceName.trim()) {
+      setAddInvalidUnitFields(['add-name']);
+      focusFieldByKey('add-name');
       return;
     }
-    if (newDeviceImages.length === 0) {
-      alert("Please upload at least 1 product image (1 to 5 images required).");
+    if (!newDeviceCategory) {
+      setAddInvalidUnitFields(['add-category']);
+      focusFieldByKey('add-category');
+      return;
+    }
+    if (!newDevicePrice || Number(newDevicePrice) <= 0) {
+      setAddInvalidUnitFields(['add-price']);
+      focusFieldByKey('add-price');
       return;
     }
 
@@ -1320,12 +1337,21 @@ export default function CashierDevices() {
       if (!validation.valid) {
         setAddUnitValidationError(validation.error || 'Please fill in all required IMEI and Color fields.');
         setAddInvalidUnitFields(validation.invalidFields);
-        alert(validation.error || 'Please fill in all required IMEI and Color fields.');
+        if (validation.invalidFields[0]) {
+          focusFieldByKey(`add-${validation.invalidFields[0]}`);
+        }
         return;
       }
     }
     setAddUnitValidationError(null);
     setAddInvalidUnitFields([]);
+
+    if (newDeviceImages.length === 0) {
+      setAddImageValidationError(true);
+      focusFieldByKey('add-images');
+      return;
+    }
+    setAddImageValidationError(false);
 
     setIsAdding(true);
     const formData = new FormData();
@@ -1548,8 +1574,19 @@ export default function CashierDevices() {
     e.preventDefault();
     if (!productToEdit) return;
 
-    if (editImages.length === 0) {
-      alert("Please keep or upload at least 1 image for the product (1 to 5 images required).");
+    if (!editDeviceName.trim()) {
+      setEditInvalidUnitFields(['edit-name']);
+      focusFieldByKey('edit-name');
+      return;
+    }
+    if (!editDeviceCategory) {
+      setEditInvalidUnitFields(['edit-category']);
+      focusFieldByKey('edit-category');
+      return;
+    }
+    if (!editDevicePrice || Number(editDevicePrice) <= 0) {
+      setEditInvalidUnitFields(['edit-price']);
+      focusFieldByKey('edit-price');
       return;
     }
 
@@ -1560,12 +1597,21 @@ export default function CashierDevices() {
       if (!validation.valid) {
         setEditUnitValidationError(validation.error || 'Please fill in all required IMEI and Color fields.');
         setEditInvalidUnitFields(validation.invalidFields);
-        alert(validation.error || 'Please fill in all required IMEI and Color fields.');
+        if (validation.invalidFields[0]) {
+          focusFieldByKey(`edit-${validation.invalidFields[0]}`);
+        }
         return;
       }
     }
     setEditUnitValidationError(null);
     setEditInvalidUnitFields([]);
+
+    if (editImages.length === 0) {
+      setEditImageValidationError(true);
+      focusFieldByKey('edit-images');
+      return;
+    }
+    setEditImageValidationError(false);
 
     setIsEditing(true);
     const formData = new FormData();
@@ -3601,17 +3647,25 @@ export default function CashierDevices() {
               </button>
             </div>
 
-            <form onSubmit={handleAddProduct} className="flex-1 overflow-y-auto p-6 flex flex-col gap-5 text-left">
+            <form onSubmit={handleAddProduct} noValidate className="flex-1 overflow-y-auto p-6 flex flex-col gap-5 text-left">
               {/* Basic Details */}
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div className="md:col-span-2">
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Product Name / Model *</label>
                   <input
                     type="text"
+                    data-field-key="add-name"
                     placeholder="e.g. iPhone 13 Pro Max"
                     value={newDeviceName}
-                    onChange={(e) => setNewDeviceName(e.target.value)}
-                    className="w-full border border-gray-300 bg-white text-gray-900 placeholder-gray-400 rounded-xl p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-purple-500 shadow-2xs"
+                    onChange={(e) => {
+                      setNewDeviceName(e.target.value);
+                      if (addInvalidUnitFields.includes('add-name')) {
+                        setAddInvalidUnitFields(prev => prev.filter(k => k !== 'add-name'));
+                      }
+                    }}
+                    className={`w-full border bg-white text-gray-900 placeholder-gray-400 rounded-xl p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-purple-500 shadow-2xs ${
+                      addInvalidUnitFields.includes('add-name') ? 'border-rose-400 bg-rose-50/70' : 'border-gray-300'
+                    }`}
                     required
                   />
                 </div>
@@ -3638,9 +3692,17 @@ export default function CashierDevices() {
                     </button>
                   </div>
                   <select
+                    data-field-key="add-category"
                     value={newDeviceCategory}
-                    onChange={(e) => setNewDeviceCategory(e.target.value)}
-                    className="w-full border border-gray-300 bg-white text-gray-900 rounded-xl p-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer shadow-2xs"
+                    onChange={(e) => {
+                      setNewDeviceCategory(e.target.value);
+                      if (addInvalidUnitFields.includes('add-category')) {
+                        setAddInvalidUnitFields(prev => prev.filter(k => k !== 'add-category'));
+                      }
+                    }}
+                    className={`w-full border bg-white text-gray-900 rounded-xl p-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer shadow-2xs ${
+                      addInvalidUnitFields.includes('add-category') ? 'border-rose-400 bg-rose-50/70' : 'border-gray-300'
+                    }`}
                     required
                   >
                     <option value="">Select Brand...</option>
@@ -3663,13 +3725,19 @@ export default function CashierDevices() {
                   <input
                     type="number"
                     min="0"
+                    data-field-key="add-price"
                     placeholder="5999"
                     value={newDevicePrice}
                     onChange={(e) => {
                       setNewDevicePrice(e.target.value);
                       setNewDeviceCost(e.target.value);
+                      if (addInvalidUnitFields.includes('add-price')) {
+                        setAddInvalidUnitFields(prev => prev.filter(k => k !== 'add-price'));
+                      }
                     }}
-                    className="w-full bg-white border border-purple-300 rounded-xl p-2.5 text-sm font-bold text-[#5c0099] outline-none focus:ring-2 focus:ring-purple-500 placeholder:text-gray-400"
+                    className={`w-full bg-white border rounded-xl p-2.5 text-sm font-bold text-[#5c0099] outline-none focus:ring-2 focus:ring-purple-500 placeholder:text-gray-400 ${
+                      addInvalidUnitFields.includes('add-price') ? 'border-rose-400 bg-rose-50/70' : 'border-purple-300'
+                    }`}
                     required
                   />
                 </div>
@@ -3849,6 +3917,7 @@ export default function CashierDevices() {
                                     type="text"
                                     inputMode="numeric"
                                     maxLength={16}
+                                    data-field-key={`add-imei-${idx}-${uIdx}`}
                                     value={detail.imei || ''}
                                     onChange={(e) => {
                                       const cleanImei = e.target.value.replace(/\D/g, '').slice(0, 16);
@@ -3868,6 +3937,7 @@ export default function CashierDevices() {
                                   />
                                   <input
                                     type="text"
+                                    data-field-key={`add-color-${idx}-${uIdx}`}
                                     value={detail.color ?? v.color ?? ''}
                                     onChange={(e) => {
                                       const updated = [...addVariants];
@@ -4036,6 +4106,7 @@ export default function CashierDevices() {
                                                 type="text"
                                                 inputMode="numeric"
                                                 maxLength={16}
+                                                data-field-key={`add-imei-${idx}-${uIdx}`}
                                                 value={detail.imei || ''}
                                                 onChange={(e) => {
                                                   const cleanImei = e.target.value.replace(/\D/g, '').slice(0, 16);
@@ -4062,6 +4133,7 @@ export default function CashierDevices() {
                                               }`}>Color <span className="text-rose-500">*</span></span>
                                               <input
                                                 type="text"
+                                                data-field-key={`add-color-${idx}-${uIdx}`}
                                                 value={detail.color ?? v.color ?? ''}
                                                 onChange={(e) => {
                                                   const updated = [...addVariants];
@@ -4094,12 +4166,21 @@ export default function CashierDevices() {
               </div>
 
               {/* Product Images (1 to 5 Images) */}
-              <div className="bg-purple-50/50 p-4 rounded-2xl border border-purple-200 flex flex-col gap-3">
+              <div
+                data-field-key="add-images"
+                className={`p-4 rounded-2xl border flex flex-col gap-3 transition-colors ${
+                  addImageValidationError
+                    ? 'bg-rose-50/50 border-rose-400 ring-1 ring-rose-300'
+                    : 'bg-purple-50/50 border-purple-200'
+                }`}
+              >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <ImageIcon size={18} className="text-[#5c0099]" />
+                    <ImageIcon size={18} className={addImageValidationError ? 'text-rose-600' : 'text-[#5c0099]'} />
                     <h4 className="font-bold text-sm text-gray-900 uppercase tracking-wider">
-                      Product Images * <span className="text-xs font-normal text-gray-500 normal-case">({newDeviceImages.length}/5 uploaded, 1 required)</span>
+                      Product Images * <span className={`text-xs font-normal normal-case ${addImageValidationError ? 'text-rose-600 font-bold' : 'text-gray-500'}`}>
+                        ({newDeviceImages.length}/5 uploaded, 1 required{addImageValidationError ? ' — Please upload at least 1 image' : ''})
+                      </span>
                     </h4>
                   </div>
                   {newDeviceImages.length < 5 && (
@@ -4260,15 +4341,23 @@ export default function CashierDevices() {
               </button>
             </div>
 
-            <form onSubmit={handleEditProductSubmit} className="flex-1 overflow-y-auto p-6 flex flex-col gap-5 text-left">
+            <form onSubmit={handleEditProductSubmit} noValidate className="flex-1 overflow-y-auto p-6 flex flex-col gap-5 text-left">
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div className="md:col-span-2">
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Product Name / Model *</label>
                   <input
                     type="text"
+                    data-field-key="edit-name"
                     value={editDeviceName}
-                    onChange={(e) => setEditDeviceName(e.target.value)}
-                    className="w-full border border-gray-300 bg-white text-gray-900 placeholder-gray-400 rounded-xl p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-purple-500 shadow-2xs"
+                    onChange={(e) => {
+                      setEditDeviceName(e.target.value);
+                      if (editInvalidUnitFields.includes('edit-name')) {
+                        setEditInvalidUnitFields(prev => prev.filter(k => k !== 'edit-name'));
+                      }
+                    }}
+                    className={`w-full border bg-white text-gray-900 placeholder-gray-400 rounded-xl p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-purple-500 shadow-2xs ${
+                      editInvalidUnitFields.includes('edit-name') ? 'border-rose-400 bg-rose-50/70' : 'border-gray-300'
+                    }`}
                     required
                   />
                 </div>
@@ -4286,9 +4375,17 @@ export default function CashierDevices() {
                 <div>
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Brand / Category *</label>
                   <select
+                    data-field-key="edit-category"
                     value={editDeviceCategory}
-                    onChange={(e) => setEditDeviceCategory(e.target.value)}
-                    className="w-full border border-gray-300 bg-white text-gray-900 rounded-xl p-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer shadow-2xs"
+                    onChange={(e) => {
+                      setEditDeviceCategory(e.target.value);
+                      if (editInvalidUnitFields.includes('edit-category')) {
+                        setEditInvalidUnitFields(prev => prev.filter(k => k !== 'edit-category'));
+                      }
+                    }}
+                    className={`w-full border bg-white text-gray-900 rounded-xl p-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer shadow-2xs ${
+                      editInvalidUnitFields.includes('edit-category') ? 'border-rose-400 bg-rose-50/70' : 'border-gray-300'
+                    }`}
                     required
                   >
                     <option value="">Select Brand...</option>
@@ -4322,9 +4419,17 @@ export default function CashierDevices() {
                   <input
                     type="number"
                     min="0"
+                    data-field-key="edit-price"
                     value={editDevicePrice}
-                    onChange={(e) => setEditDevicePrice(e.target.value)}
-                    className="w-full border border-gray-300 bg-white text-[#5c0099] placeholder-gray-400 rounded-xl p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-purple-500 shadow-2xs"
+                    onChange={(e) => {
+                      setEditDevicePrice(e.target.value);
+                      if (editInvalidUnitFields.includes('edit-price')) {
+                        setEditInvalidUnitFields(prev => prev.filter(k => k !== 'edit-price'));
+                      }
+                    }}
+                    className={`w-full border bg-white text-[#5c0099] placeholder-gray-400 rounded-xl p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-purple-500 shadow-2xs ${
+                      editInvalidUnitFields.includes('edit-price') ? 'border-rose-400 bg-rose-50/70' : 'border-gray-300'
+                    }`}
                     required
                   />
                 </div>
@@ -4517,6 +4622,7 @@ export default function CashierDevices() {
                                                   type="text"
                                                   inputMode="numeric"
                                                   maxLength={16}
+                                                  data-field-key={`edit-imei-${idx}-${uIdx}`}
                                                   value={detail.imei || ''}
                                                   onChange={(e) => {
                                                     const cleanImei = e.target.value.replace(/\D/g, '').slice(0, 16);
@@ -4543,6 +4649,7 @@ export default function CashierDevices() {
                                                 }`}>Color <span className="text-rose-500">*</span></span>
                                                 <input
                                                   type="text"
+                                                  data-field-key={`edit-color-${idx}-${uIdx}`}
                                                   value={detail.color ?? v.color ?? ''}
                                                   onChange={(e) => {
                                                     const updated = [...editVariants];
@@ -4580,9 +4687,19 @@ export default function CashierDevices() {
               </div>
 
               {/* Photos Edit */}
-              <div className="flex flex-col gap-2">
+              <div
+                data-field-key="edit-images"
+                className={`flex flex-col gap-2 rounded-2xl p-3 border transition-colors ${
+                  editImageValidationError
+                    ? 'bg-rose-50/50 border-rose-400 ring-1 ring-rose-300'
+                    : 'border-transparent'
+                }`}
+              >
                 <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block">
-                  Product Photos (1 to 5 Images) *
+                  Product Photos (1 to 5 Images) *{' '}
+                  {editImageValidationError && (
+                    <span className="text-rose-600 font-bold normal-case">— Please upload at least 1 image</span>
+                  )}
                 </label>
                 <div className="flex flex-wrap items-center gap-3">
                   {editImages.map((item, idx) => (
@@ -4617,6 +4734,7 @@ export default function CashierDevices() {
                               file
                             }));
                             setEditImages(prev => [...prev, ...toAdd]);
+                            setEditImageValidationError(false);
                           }
                         }}
                         className="hidden"
