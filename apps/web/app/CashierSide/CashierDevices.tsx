@@ -356,7 +356,7 @@ export default function CashierDevices() {
   // Discard / Form Termination Modal State
   const [discardModalState, setDiscardModalState] = useState<{
     isOpen: boolean;
-    target: 'add_product' | 'edit_product' | null;
+    target: 'add_product' | 'edit_product' | 'discount' | null;
   }>({ isOpen: false, target: null });
 
   const resetAddProductForm = () => {
@@ -408,7 +408,137 @@ export default function CashierDevices() {
     setEditVariants([]);
   };
 
-  const requestCloseModal = (target: 'add_product' | 'edit_product') => {
+  const resetDiscountForm = () => {
+    setDiscountModalOpen(false);
+    setDiscountDeviceId('');
+    setDiscountVariantId('');
+    setDiscountBrandFilter('ALL');
+    setDiscountType('PERCENTAGE');
+    setDiscountValue('');
+    setDiscountStartDate(getTodayDateString());
+    setDiscountStartTime('00:00');
+    setDiscountEndDate('');
+    setDiscountEndTime('23:59');
+    setDiscountError(null);
+  };
+
+  const addProductInitialSnapshotRef = useRef<string | null>(null);
+  const editProductInitialSnapshotRef = useRef<string | null>(null);
+  const discountInitialSnapshotRef = useRef<string | null>(null);
+  const currentEditProductSnapshotRef = useRef<string>('');
+
+  const getAddProductSnapshot = () =>
+    JSON.stringify({
+      newDeviceName,
+      newDeviceCost,
+      newDevicePrice,
+      newDeviceDiscount,
+      newDeviceDiscountStartDate,
+      newDeviceDiscountEndDate,
+      newDeviceCategory,
+      newDeviceType,
+      newDeviceSpecs,
+      newDeviceIsPreOwned,
+      newDeviceAsLowAs,
+      newDeviceWarranty,
+      newDeviceDownpayment,
+      newDeviceImagesCount: newDeviceImages.length,
+      hasDownpaymentImg: Boolean(newDeviceDownpaymentImage),
+      addVariants,
+    });
+
+  const getEditProductSnapshot = (variantsOverride = editVariants) =>
+    JSON.stringify({
+      editDeviceName,
+      editDeviceCost,
+      editDevicePrice,
+      editDeviceDiscount,
+      editDeviceDiscountStartDate,
+      editDeviceDiscountEndDate,
+      editDeviceCategory,
+      editDeviceType,
+      editDeviceSpecs,
+      editDeviceIsPreOwned,
+      editDeviceAsLowAs,
+      editDeviceWarranty,
+      editDeviceDownpayment,
+      editImages: editImages.map((img) => ({ id: img.id, type: img.type, url: img.url })),
+      hasDownpaymentImgFile: Boolean(editDeviceDownpaymentImage),
+      editDeviceDownpaymentImagePreview,
+      editVariants: variantsOverride,
+    });
+
+  const getDiscountSnapshot = () =>
+    JSON.stringify({
+      discountBrandFilter,
+      discountDeviceId,
+      discountVariantId,
+      discountType,
+      discountValue,
+      discountStartDate,
+      discountStartTime,
+      discountEndDate,
+      discountEndTime,
+    });
+
+  currentEditProductSnapshotRef.current = getEditProductSnapshot();
+
+  useEffect(() => {
+    if (isAddModalOpen) {
+      if (addProductInitialSnapshotRef.current === null) {
+        addProductInitialSnapshotRef.current = getAddProductSnapshot();
+      }
+    } else {
+      addProductInitialSnapshotRef.current = null;
+    }
+  }, [isAddModalOpen]);
+
+  useEffect(() => {
+    if (isEditModalOpen) {
+      if (editProductInitialSnapshotRef.current === null) {
+        editProductInitialSnapshotRef.current = getEditProductSnapshot();
+      }
+    } else {
+      editProductInitialSnapshotRef.current = null;
+    }
+  }, [isEditModalOpen]);
+
+  useEffect(() => {
+    if (discountModalOpen) {
+      if (discountInitialSnapshotRef.current === null) {
+        discountInitialSnapshotRef.current = getDiscountSnapshot();
+      }
+    } else {
+      discountInitialSnapshotRef.current = null;
+    }
+  }, [discountModalOpen]);
+
+  const requestCloseModal = (target: 'add_product' | 'edit_product' | 'discount') => {
+    if (target === 'add_product') {
+      const isDirty =
+        addProductInitialSnapshotRef.current !== null &&
+        getAddProductSnapshot() !== addProductInitialSnapshotRef.current;
+      if (!isDirty) {
+        resetAddProductForm();
+        return;
+      }
+    } else if (target === 'edit_product') {
+      const isDirty =
+        editProductInitialSnapshotRef.current !== null &&
+        getEditProductSnapshot() !== editProductInitialSnapshotRef.current;
+      if (!isDirty) {
+        resetEditProductForm();
+        return;
+      }
+    } else if (target === 'discount') {
+      const isDirty =
+        discountInitialSnapshotRef.current !== null &&
+        getDiscountSnapshot() !== discountInitialSnapshotRef.current;
+      if (!isDirty) {
+        resetDiscountForm();
+        return;
+      }
+    }
     setDiscardModalState({ isOpen: true, target });
   };
 
@@ -417,6 +547,8 @@ export default function CashierDevices() {
       resetAddProductForm();
     } else if (discardModalState.target === 'edit_product') {
       resetEditProductForm();
+    } else if (discardModalState.target === 'discount') {
+      resetDiscountForm();
     }
     setDiscardModalState({ isOpen: false, target: null });
   };
@@ -1364,8 +1496,11 @@ export default function CashierDevices() {
           const colorStockMap: Record<string, Record<string, number>> =
             detail?.branchAvailability?.[activeBranch]?.variantColorStock || {};
 
-          setEditVariants((prev) =>
-            prev.map((v) => {
+          setEditVariants((prev) => {
+            const wasClean =
+              editProductInitialSnapshotRef.current !== null &&
+              editProductInitialSnapshotRef.current === currentEditProductSnapshotRef.current;
+            const next = prev.map((v) => {
               const matchedUnits = branchUnits.filter(
                 (u) =>
                   (v.id && u.variationId === v.id) ||
@@ -1398,8 +1533,12 @@ export default function CashierDevices() {
               }
 
               return { ...v, color: nextColor, unitDetails };
-            })
-          );
+            });
+            if (wasClean) {
+              editProductInitialSnapshotRef.current = getEditProductSnapshot(next);
+            }
+            return next;
+          });
         })
         .catch(() => {});
     }
@@ -2895,7 +3034,7 @@ export default function CashierDevices() {
       {/* ========================================================== */}
       <AddDiscountModal
         isOpen={discountModalOpen}
-        onClose={() => setDiscountModalOpen(false)}
+        onClose={() => requestCloseModal('discount')}
         onSubmit={handleSaveDiscount}
         products={allEligibleProducts.length > 0 ? allEligibleProducts : products}
         categories={categories}

@@ -630,7 +630,125 @@ export default function AdminInventory() {
     setDiscountError(null);
   };
 
+  const addProductInitialSnapshotRef = useRef<string | null>(null);
+  const editProductInitialSnapshotRef = useRef<string | null>(null);
+  const discountInitialSnapshotRef = useRef<string | null>(null);
+  const currentEditProductSnapshotRef = useRef<string>('');
+
+  const getAddProductSnapshot = () =>
+    JSON.stringify({
+      newDeviceName,
+      newDeviceCost,
+      newDevicePrice,
+      newDeviceDiscount,
+      newDeviceDiscountStartDate,
+      newDeviceDiscountEndDate,
+      newDeviceCategory,
+      newDeviceType,
+      newDeviceSpecs,
+      newDeviceIsPreOwned,
+      newDeviceAsLowAs,
+      newDeviceWarranty,
+      newDeviceDownpayment,
+      newDeviceBranch,
+      newDeviceImagesCount: newDeviceImages.length,
+      hasDownpaymentImg: Boolean(newDeviceDownpaymentImage),
+      addVariants,
+    });
+
+  const getEditProductSnapshot = (variantsOverride = editVariants) =>
+    JSON.stringify({
+      editDeviceName,
+      editDeviceCost,
+      editDevicePrice,
+      editDeviceDiscount,
+      editDeviceDiscountStartDate,
+      editDeviceDiscountEndDate,
+      editDeviceCategory,
+      editDeviceType,
+      editDeviceSpecs,
+      editDeviceIsPreOwned,
+      editDeviceAsLowAs,
+      editDeviceWarranty,
+      editDeviceDownpayment,
+      editImages: editImages.map((img) => ({ id: img.id, type: img.type, url: img.url })),
+      hasDownpaymentImgFile: Boolean(editDeviceDownpaymentImage),
+      editDeviceDownpaymentImagePreview,
+      editVariants: variantsOverride,
+    });
+
+  const getDiscountSnapshot = () =>
+    JSON.stringify({
+      discountBrandFilter,
+      discountDeviceId,
+      discountVariantId,
+      discountBranch,
+      discountType,
+      discountValue,
+      discountStartDate,
+      discountStartTime,
+      discountEndDate,
+      discountEndTime,
+    });
+
+  currentEditProductSnapshotRef.current = getEditProductSnapshot();
+
+  useEffect(() => {
+    if (isAddModalOpen) {
+      if (addProductInitialSnapshotRef.current === null) {
+        addProductInitialSnapshotRef.current = getAddProductSnapshot();
+      }
+    } else {
+      addProductInitialSnapshotRef.current = null;
+    }
+  }, [isAddModalOpen]);
+
+  useEffect(() => {
+    if (isEditModalOpen) {
+      if (editProductInitialSnapshotRef.current === null) {
+        editProductInitialSnapshotRef.current = getEditProductSnapshot();
+      }
+    } else {
+      editProductInitialSnapshotRef.current = null;
+    }
+  }, [isEditModalOpen]);
+
+  useEffect(() => {
+    if (discountModalOpen) {
+      if (discountInitialSnapshotRef.current === null) {
+        discountInitialSnapshotRef.current = getDiscountSnapshot();
+      }
+    } else {
+      discountInitialSnapshotRef.current = null;
+    }
+  }, [discountModalOpen]);
+
   const requestCloseModal = (target: 'add_product' | 'edit_product' | 'discount') => {
+    if (target === 'add_product') {
+      const isDirty =
+        addProductInitialSnapshotRef.current !== null &&
+        getAddProductSnapshot() !== addProductInitialSnapshotRef.current;
+      if (!isDirty) {
+        resetAddProductForm();
+        return;
+      }
+    } else if (target === 'edit_product') {
+      const isDirty =
+        editProductInitialSnapshotRef.current !== null &&
+        getEditProductSnapshot() !== editProductInitialSnapshotRef.current;
+      if (!isDirty) {
+        resetEditProductForm();
+        return;
+      }
+    } else if (target === 'discount') {
+      const isDirty =
+        discountInitialSnapshotRef.current !== null &&
+        getDiscountSnapshot() !== discountInitialSnapshotRef.current;
+      if (!isDirty) {
+        resetDiscountForm();
+        return;
+      }
+    }
     setDiscardModalState({ isOpen: true, target });
   };
 
@@ -1716,8 +1834,11 @@ export default function AdminInventory() {
           const colorStockMap: Record<string, Record<string, number>> =
             detail?.branchAvailability?.[activeBranch]?.variantColorStock || {};
 
-          setEditVariants((prev) =>
-            prev.map((v) => {
+          setEditVariants((prev) => {
+            const wasClean =
+              editProductInitialSnapshotRef.current !== null &&
+              editProductInitialSnapshotRef.current === currentEditProductSnapshotRef.current;
+            const next = prev.map((v) => {
               const matchedUnits = branchUnits.filter(
                 (u) =>
                   (v.id && u.variationId === v.id) ||
@@ -1750,8 +1871,12 @@ export default function AdminInventory() {
               }
 
               return { ...v, color: nextColor, unitDetails };
-            })
-          );
+            });
+            if (wasClean) {
+              editProductInitialSnapshotRef.current = getEditProductSnapshot(next);
+            }
+            return next;
+          });
         })
         .catch(() => {});
     }
