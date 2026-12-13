@@ -69,8 +69,11 @@ export default function DatePicker({
 
       {isOpen && (
         <div 
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm animate-in fade-in duration-200 p-3 overscroll-contain"
-          onClick={() => setIsOpen(false)}
+          className="fixed inset-0 z-[250] flex items-center justify-center bg-black/50 backdrop-blur-sm animate-in fade-in duration-200 p-3 overscroll-contain"
+          onClick={(e) => {
+            e.stopPropagation();
+            setIsOpen(false);
+          }}
         >
           <div 
             className="bg-white rounded-3xl shadow-2xl border border-purple-100 p-4 sm:p-5 relative animate-in zoom-in-95 duration-200 flex flex-col items-center max-w-[94vw] overflow-hidden"
