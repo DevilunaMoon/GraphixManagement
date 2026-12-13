@@ -175,7 +175,7 @@ function AppPagination({
   const tokens = buildPageTokens(safeCurrent, totalPages);
 
   return (
-    <Pagination className={`w-auto mx-0 ${className}`}>
+    <Pagination className={`!w-auto !mx-0 shrink-0 ${className}`}>
       <PaginationContent>
         <PaginationItem>
           <PaginationPrevious

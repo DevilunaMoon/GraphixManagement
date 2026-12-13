@@ -209,7 +209,7 @@ export default function TechnicianNotifications() {
               : 'flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-purple-100'
           }
         >
-          <span className="text-xs font-semibold text-gray-500">
+          <span className="text-xs font-semibold text-gray-500 whitespace-nowrap shrink-0">
             Showing <span className="text-gray-900 font-bold">{totalCount === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1}</span> to <span className="text-gray-900 font-bold">{Math.min(currentPage * itemsPerPage, totalCount)}</span> of <span className="text-gray-900 font-bold">{totalCount}</span> notifications
           </span>
 

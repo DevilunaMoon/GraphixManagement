@@ -558,7 +558,7 @@ export default function CustomerNotifications() {
                   : 'flex flex-col sm:flex-row items-center justify-between gap-3 mt-8 pt-5 border-t border-purple-100'
               }
             >
-              <span className="text-xs font-semibold text-gray-500">
+              <span className="text-xs font-semibold text-gray-500 whitespace-nowrap shrink-0">
                 Showing {(currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, totalCount)} of {totalCount} notifications
               </span>
 
