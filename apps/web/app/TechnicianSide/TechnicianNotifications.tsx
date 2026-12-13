@@ -200,9 +200,15 @@ export default function TechnicianNotifications() {
         </div>
       )}
 
-      {/* Pagination Controls */}
+      {/* Sticky Bottom Pagination Bar */}
       {totalCount > 0 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-purple-100">
+        <div
+          className={
+            totalPages > 1
+              ? 'sticky bottom-4 z-30 mt-2 flex flex-col sm:flex-row items-center justify-between gap-2.5 bg-white/92 backdrop-blur-md px-4 sm:px-5 py-3 rounded-2xl border border-purple-200/80 shadow-[0_8px_30px_rgba(92,0,153,0.12)]'
+              : 'flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-purple-100'
+          }
+        >
           <span className="text-xs font-semibold text-gray-500">
             Showing <span className="text-gray-900 font-bold">{totalCount === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1}</span> to <span className="text-gray-900 font-bold">{Math.min(currentPage * itemsPerPage, totalCount)}</span> of <span className="text-gray-900 font-bold">{totalCount}</span> notifications
           </span>
@@ -210,7 +216,10 @@ export default function TechnicianNotifications() {
           <AppPagination
             currentPage={currentPage}
             totalPages={totalPages}
-            onPageChange={handlePageChange}
+            onPageChange={(p) => {
+              handlePageChange(p);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
           />
         </div>
       )}

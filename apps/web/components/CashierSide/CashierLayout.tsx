@@ -223,7 +223,7 @@ function CashierLayoutContent({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className={`${bgClass} min-h-screen flex overflow-x-hidden font-['Inter'] transition-colors duration-300`}>
+    <div className={`${bgClass} min-h-screen flex overflow-x-clip font-['Inter'] transition-colors duration-300`}>
       {/* Mobile Header (Single unified header bar on mobile) */}
       <div className={`md:hidden w-full h-[60px] bg-gradient-to-r ${styles.gradient} px-3 sm:px-4 flex items-center justify-between fixed top-0 left-0 z-40 shadow-md transition-all duration-300`}>
         <div className="flex items-center gap-2.5">

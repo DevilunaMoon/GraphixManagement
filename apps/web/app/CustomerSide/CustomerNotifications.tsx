@@ -549,9 +549,15 @@ export default function CustomerNotifications() {
             )}
           </div>
 
-          {/* Pagination (10 notifications per page) */}
+          {/* Sticky Bottom Pagination Bar (10 notifications per page) */}
           {!loading && totalCount > 0 && (
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-8 pt-5 border-t border-purple-100">
+            <div
+              className={
+                totalPages > 1
+                  ? 'sticky bottom-4 z-30 mt-6 flex flex-col sm:flex-row items-center justify-between gap-2.5 bg-white/92 backdrop-blur-md px-4 sm:px-5 py-3 rounded-2xl border border-purple-200/80 shadow-[0_8px_30px_rgba(92,0,153,0.12)]'
+                  : 'flex flex-col sm:flex-row items-center justify-between gap-3 mt-8 pt-5 border-t border-purple-100'
+              }
+            >
               <span className="text-xs font-semibold text-gray-500">
                 Showing {(currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, totalCount)} of {totalCount} notifications
               </span>
