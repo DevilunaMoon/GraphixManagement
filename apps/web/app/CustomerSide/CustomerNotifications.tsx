@@ -553,19 +553,11 @@ export default function CustomerNotifications() {
 
         {/* Sticky Bottom Pagination Bar (10 notifications per page) */}
         {!loading && totalCount > 0 && (
-          <div
-            className={`${
-              totalPages > 1 ? 'sticky bottom-4 z-30' : ''
-            } flex flex-col sm:flex-row items-center justify-between gap-2.5 bg-white/92 backdrop-blur-md px-4 sm:px-5 py-3 rounded-2xl border border-purple-200/80 shadow-[0_8px_30px_rgba(92,0,153,0.12)]`}
-          >
+          <div className="sticky bottom-4 z-30 flex flex-col sm:flex-row items-center justify-between gap-2.5 bg-white/92 backdrop-blur-md px-4 sm:px-5 py-3 rounded-2xl border border-purple-200/80 shadow-[0_8px_30px_rgba(92,0,153,0.12)]">
             <span className="text-xs font-semibold text-gray-500 whitespace-nowrap shrink-0">
-              Showing {(currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, totalCount)} of {totalCount} notifications
-              {totalPages > 1 && (
-                <>
-                  {' '}• Page <span className="text-gray-900 font-bold">{currentPage}</span> of{' '}
-                  <span className="text-gray-900 font-bold">{totalPages}</span>
-                </>
-              )}
+              Showing {(currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, totalCount)} of {totalCount} notifications • Page{' '}
+              <span className="text-gray-900 font-bold">{currentPage}</span> of{' '}
+              <span className="text-gray-900 font-bold">{Math.max(1, totalPages)}</span>
             </span>
 
             <AppPagination
@@ -575,6 +567,7 @@ export default function CustomerNotifications() {
                 setCurrentPage(p);
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
+              showWhenSinglePage
             />
           </div>
         )}

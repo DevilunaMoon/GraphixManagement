@@ -136,6 +136,7 @@ export interface AppPaginationProps {
   totalPages: number;
   onPageChange: (page: number) => void;
   className?: string;
+  showWhenSinglePage?: boolean;
 }
 
 /**
@@ -168,11 +169,13 @@ function AppPagination({
   totalPages,
   onPageChange,
   className = "",
+  showWhenSinglePage = false,
 }: AppPaginationProps) {
-  if (totalPages <= 1) return null;
+  if (!showWhenSinglePage && totalPages <= 1) return null;
 
-  const safeCurrent = Math.min(Math.max(1, currentPage), totalPages);
-  const tokens = buildPageTokens(safeCurrent, totalPages);
+  const safeTotal = Math.max(1, totalPages);
+  const safeCurrent = Math.min(Math.max(1, currentPage), safeTotal);
+  const tokens = buildPageTokens(safeCurrent, safeTotal);
 
   return (
     <Pagination className={`!w-auto !mx-0 shrink-0 ${className}`}>
@@ -207,9 +210,9 @@ function AppPagination({
 
         <PaginationItem>
           <PaginationNext
-            disabled={safeCurrent >= totalPages}
+            disabled={safeCurrent >= safeTotal}
             onClick={() => {
-              if (safeCurrent < totalPages) onPageChange(safeCurrent + 1);
+              if (safeCurrent < safeTotal) onPageChange(safeCurrent + 1);
             }}
           />
         </PaginationItem>

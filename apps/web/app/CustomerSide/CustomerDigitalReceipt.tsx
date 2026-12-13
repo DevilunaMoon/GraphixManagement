@@ -33,6 +33,16 @@ export default function CustomerDigitalReceipt({ user }: { user?: any }) {
   const [activeTab, setActiveTab] = useState<'orders' | 'installments'>('orders');
   const [installmentApps, setInstallmentApps] = useState<any[]>([]);
   const [isInstallmentsLoading, setIsInstallmentsLoading] = useState(false);
+  const [installmentPage, setInstallmentPage] = useState(1);
+  const installmentsPerPage = 5;
+
+  const installmentTotalCount = installmentApps.length;
+  const installmentTotalPages = Math.max(1, Math.ceil(installmentTotalCount / installmentsPerPage));
+  const safeInstallmentPage = Math.min(Math.max(1, installmentPage), installmentTotalPages);
+  const paginatedInstallments = installmentApps.slice(
+    (safeInstallmentPage - 1) * installmentsPerPage,
+    safeInstallmentPage * installmentsPerPage
+  );
 
   const [isSortOpen, setIsSortOpen] = useState(false);
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
@@ -297,6 +307,7 @@ export default function CustomerDigitalReceipt({ user }: { user?: any }) {
           </div>
 
           {activeTab === 'installments' ? (
+            <>
             <div className="flex flex-col gap-3.5 flex-1">
               {isInstallmentsLoading ? (
                 <div className="flex flex-col items-center justify-center py-20 gap-3 my-auto">
@@ -321,7 +332,7 @@ export default function CustomerDigitalReceipt({ user }: { user?: any }) {
                   </button>
                 </div>
               ) : (
-                installmentApps.map((app) => {
+                paginatedInstallments.map((app) => {
                   const isSkyro = String(app.provider || '').toLowerCase().includes('skyro');
                   const isApproved = app.status === 'Approved';
                   const isDeclined = app.status === 'Declined';
@@ -407,6 +418,27 @@ export default function CustomerDigitalReceipt({ user }: { user?: any }) {
                 })
               )}
             </div>
+
+            {!isInstallmentsLoading && installmentTotalCount > 0 && (
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 mt-8 pt-4 border-t border-purple-100">
+                <span className="text-xs font-semibold text-gray-500 whitespace-nowrap shrink-0">
+                  Showing {(safeInstallmentPage - 1) * installmentsPerPage + 1}–{Math.min(safeInstallmentPage * installmentsPerPage, installmentTotalCount)} of {installmentTotalCount}{' '}
+                  {installmentTotalCount === 1 ? 'application' : 'applications'} • Page{' '}
+                  <span className="text-gray-900 font-bold">{safeInstallmentPage}</span> of{' '}
+                  <span className="text-gray-900 font-bold">{installmentTotalPages}</span>
+                </span>
+                <AppPagination
+                  currentPage={safeInstallmentPage}
+                  totalPages={installmentTotalPages}
+                  onPageChange={(p) => {
+                    setInstallmentPage(p);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  showWhenSinglePage
+                />
+              </div>
+            )}
+            </>
           ) : (
           <>
           {/* Receipts List */}
@@ -505,12 +537,22 @@ export default function CustomerDigitalReceipt({ user }: { user?: any }) {
           </div>
 
           {/* Pagination */}
-          {!isLoading && totalPages > 1 && (
-            <div className="flex justify-center items-center mt-8 pt-4 border-t border-purple-100">
+          {!isLoading && totalCount > 0 && (
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 mt-8 pt-4 border-t border-purple-100">
+              <span className="text-xs font-semibold text-gray-500 whitespace-nowrap shrink-0">
+                Showing {(currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, totalCount)} of {totalCount}{' '}
+                {totalCount === 1 ? 'receipt' : 'receipts'} • Page{' '}
+                <span className="text-gray-900 font-bold">{currentPage}</span> of{' '}
+                <span className="text-gray-900 font-bold">{Math.max(1, totalPages)}</span>
+              </span>
               <AppPagination
                 currentPage={currentPage}
                 totalPages={totalPages}
-                onPageChange={setCurrentPage}
+                onPageChange={(p) => {
+                  setCurrentPage(p);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                showWhenSinglePage
               />
             </div>
           )}

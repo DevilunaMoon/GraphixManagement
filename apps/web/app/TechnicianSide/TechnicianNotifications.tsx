@@ -424,27 +424,20 @@ export default function TechnicianNotifications() {
 
       {/* Sticky Bottom Footer / Pagination Bar */}
       {totalCount > 0 && (
-        <div
-          className={`${
-            totalPages > 1 ? 'sticky bottom-4 z-30' : ''
-          } flex flex-col sm:flex-row items-center justify-between gap-2.5 bg-white/92 backdrop-blur-md px-4 sm:px-5 py-3 rounded-2xl border border-purple-200/80 shadow-[0_8px_30px_rgba(92,0,153,0.12)]`}
-        >
+        <div className="sticky bottom-4 z-30 flex flex-col sm:flex-row items-center justify-between gap-2.5 bg-white/92 backdrop-blur-md px-4 sm:px-5 py-3 rounded-2xl border border-purple-200/80 shadow-[0_8px_30px_rgba(92,0,153,0.12)]">
           <span className="text-xs font-semibold text-gray-500 whitespace-nowrap shrink-0">
             Showing <span className="text-gray-900 font-bold">{totalCount === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1}</span> to{' '}
             <span className="text-gray-900 font-bold">{Math.min(currentPage * itemsPerPage, totalCount)}</span> of{' '}
-            <span className="text-gray-900 font-bold">{totalCount}</span> notifications
-            {totalPages > 1 && (
-              <>
-                {' '}• Page <span className="text-gray-900 font-bold">{currentPage}</span> of{' '}
-                <span className="text-gray-900 font-bold">{totalPages}</span>
-              </>
-            )}
+            <span className="text-gray-900 font-bold">{totalCount}</span> notifications • Page{' '}
+            <span className="text-gray-900 font-bold">{currentPage}</span> of{' '}
+            <span className="text-gray-900 font-bold">{Math.max(1, totalPages)}</span>
           </span>
 
           <AppPagination
             currentPage={currentPage}
             totalPages={totalPages}
             onPageChange={handlePageChange}
+            showWhenSinglePage
           />
         </div>
       )}
