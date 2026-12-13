@@ -479,7 +479,7 @@ function CashierLayoutContent({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Dashboard Content Container */}
-        <div className="flex-1 p-2 sm:p-4 md:p-8 w-full overflow-y-auto">
+        <div className="flex-1 p-2 sm:p-4 md:p-8 w-full">
           {children}
         </div>
       </main>
