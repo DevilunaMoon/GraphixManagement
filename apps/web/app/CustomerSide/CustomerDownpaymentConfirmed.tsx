@@ -74,7 +74,19 @@ function CustomerDownpaymentConfirmedContent() {
       const canvas = await html2canvas(content, {
         scale: 3, // High quality scale
         useCORS: true,
-        backgroundColor: '#ffffff'
+        backgroundColor: '#ffffff',
+        onclone: (clonedDoc) => {
+          const root = clonedDoc.getElementById('thermal-receipt-container');
+          if (root) {
+            root.style.overflow = 'visible';
+            root.style.lineHeight = '1.5';
+            root.querySelectorAll('*').forEach((el: any) => {
+              if (el.style) {
+                el.style.overflow = 'visible';
+              }
+            });
+          }
+        }
       });
 
       // Restore styling
