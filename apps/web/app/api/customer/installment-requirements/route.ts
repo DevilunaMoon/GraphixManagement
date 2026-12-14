@@ -5,7 +5,7 @@ import { ensureInstallmentTableExists } from '../../../../lib/installment';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
     await ensureInstallmentTableExists();
     const session = await getSession();
@@ -14,12 +14,39 @@ export async function GET() {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const { searchParams } = new URL(req.url);
+    const sortParam = searchParams.get('sort') === 'asc' ? 'asc' : 'desc';
+    const pageParam = searchParams.get('page');
+    const limitParam = searchParams.get('limit');
+    const where = { customerId: session.userId };
+
+    if (pageParam || limitParam) {
+      const page = Math.max(1, parseInt(pageParam || '1', 10) || 1);
+      const limit = Math.min(50, Math.max(1, parseInt(limitParam || '5', 10) || 5));
+
+      const [total, applications] = await Promise.all([
+        (prisma as any).installmentApplication.count({ where }),
+        (prisma as any).installmentApplication.findMany({
+          where,
+          orderBy: { createdAt: sortParam },
+          skip: (page - 1) * limit,
+          take: limit
+        })
+      ]);
+
+      const totalPages = Math.max(1, Math.ceil(total / limit));
+      return NextResponse.json({ applications, total, totalPages, page, limit }, { status: 200 });
+    }
+
     const applications = await (prisma as any).installmentApplication.findMany({
-      where: { customerId: session.userId },
-      orderBy: { createdAt: 'desc' }
+      where,
+      orderBy: { createdAt: sortParam }
     });
 
-    return NextResponse.json({ applications }, { status: 200 });
+    return NextResponse.json(
+      { applications, total: applications.length, totalPages: 1, page: 1, limit: applications.length },
+      { status: 200 }
+    );
   } catch (error: any) {
     console.error("Error fetching customer installment applications:", error);
     return NextResponse.json({ error: error?.message || "Failed to fetch installment applications" }, { status: 500 });

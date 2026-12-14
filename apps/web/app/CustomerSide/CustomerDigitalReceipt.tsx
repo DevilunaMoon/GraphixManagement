@@ -1,11 +1,19 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { Pencil, Receipt, ChevronDown, UserCircle2, User, Sparkles, FileText, Calendar, Building2, ShoppingBag, ArrowUpDown, QrCode, CreditCard, CheckCircle2, Clock, XCircle, Phone } from 'lucide-react';
+import { Pencil, Receipt, UserCircle2, User, Sparkles, FileText, Calendar, Building2, ShoppingBag, ArrowUpDown, QrCode, CreditCard, CheckCircle2, Clock, XCircle, Phone } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { resolveDisplayUniqueId } from '../../lib/unique-id';
 import { AppPagination } from '../../components/ui/pagination';
 import { FadeArc } from '../../components/ui/FadeArc';
+import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdown';
+
+const ITEMS_PER_PAGE = 5;
+
+const SORT_OPTIONS: DropdownOption[] = [
+  { value: 'newest', label: 'Newest First', icon: ArrowUpDown, iconColor: 'text-[#8b00cc]', badgeBg: 'bg-purple-50' },
+  { value: 'oldest', label: 'Oldest First', icon: ArrowUpDown, iconColor: 'text-[#8b00cc]', badgeBg: 'bg-purple-50' }
+];
 
 interface ReceiptItem {
   id: string;
@@ -32,24 +40,16 @@ export default function CustomerDigitalReceipt({ user }: { user?: any }) {
   
   const [activeTab, setActiveTab] = useState<'orders' | 'installments'>('orders');
   const [installmentApps, setInstallmentApps] = useState<any[]>([]);
-  const [isInstallmentsLoading, setIsInstallmentsLoading] = useState(false);
+  const [isInstallmentsLoading, setIsInstallmentsLoading] = useState(true);
   const [installmentPage, setInstallmentPage] = useState(1);
-  const installmentsPerPage = 5;
+  const [installmentTotalPages, setInstallmentTotalPages] = useState(1);
+  const [installmentTotalCount, setInstallmentTotalCount] = useState(0);
+  const [installmentSortOrder, setInstallmentSortOrder] = useState<'newest' | 'oldest'>('newest');
 
-  const installmentTotalCount = installmentApps.length;
-  const installmentTotalPages = Math.max(1, Math.ceil(installmentTotalCount / installmentsPerPage));
-  const safeInstallmentPage = Math.min(Math.max(1, installmentPage), installmentTotalPages);
-  const paginatedInstallments = installmentApps.slice(
-    (safeInstallmentPage - 1) * installmentsPerPage,
-    safeInstallmentPage * installmentsPerPage
-  );
-
-  const [isSortOpen, setIsSortOpen] = useState(false);
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
   const [currentPage, setCurrentPage] = useState(1);
   const [receipts, setReceipts] = useState<ReceiptItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const itemsPerPage = 5;
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
 
@@ -64,23 +64,32 @@ export default function CustomerDigitalReceipt({ user }: { user?: any }) {
 
   useEffect(() => {
     setIsInstallmentsLoading(true);
-    fetch('/api/customer/installment-requirements', { cache: 'no-store' })
+    const dbSortOrder = installmentSortOrder === 'newest' ? 'desc' : 'asc';
+    fetch(`/api/customer/installment-requirements?page=${installmentPage}&limit=${ITEMS_PER_PAGE}&sort=${dbSortOrder}`, { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data && Array.isArray(data.applications)) {
           setInstallmentApps(data.applications);
+          setInstallmentTotalCount(typeof data.total === 'number' ? data.total : data.applications.length);
+          setInstallmentTotalPages(data.totalPages || 1);
         } else {
           setInstallmentApps([]);
+          setInstallmentTotalCount(0);
+          setInstallmentTotalPages(1);
         }
       })
-      .catch(() => setInstallmentApps([]))
+      .catch(() => {
+        setInstallmentApps([]);
+        setInstallmentTotalCount(0);
+        setInstallmentTotalPages(1);
+      })
       .finally(() => setIsInstallmentsLoading(false));
-  }, []);
+  }, [installmentPage, installmentSortOrder]);
 
   useEffect(() => {
     setIsLoading(true);
     const dbSortOrder = sortOrder === 'newest' ? 'desc' : 'asc';
-    fetch(`/api/purchases?page=${currentPage}&limit=${itemsPerPage}&sort=${dbSortOrder}`)
+    fetch(`/api/purchases?page=${currentPage}&limit=${ITEMS_PER_PAGE}&sort=${dbSortOrder}`)
       .then(res => {
         if (!res.ok) throw new Error("Failed to load");
         return res.json();
@@ -156,7 +165,7 @@ export default function CustomerDigitalReceipt({ user }: { user?: any }) {
   };
 
   return (
-    <main className="flex-1 p-4 sm:p-6 md:p-10 font-['Inter'] flex justify-center overflow-y-auto bg-[#fbfaff]">
+    <main className="flex-1 p-4 sm:p-6 md:p-10 font-['Inter'] flex justify-center bg-[#fbfaff]">
       <div className="w-full max-w-6xl flex flex-col md:flex-row gap-6">
 
         {/* Left Sidebar */}
@@ -229,51 +238,40 @@ export default function CustomerDigitalReceipt({ user }: { user?: any }) {
               {/* Top Toolbar / Sort Controls */}
               {activeTab === 'orders' ? (
                 <div className="flex items-center gap-2.5 w-full sm:w-auto justify-between sm:justify-end">
-                  <span className="text-xs font-bold text-purple-700 bg-purple-50 border border-purple-100 px-3 py-1.5 rounded-xl">
+                  <span className="text-xs font-bold text-purple-700 bg-purple-50 border border-purple-100 px-3 py-1.5 rounded-xl whitespace-nowrap">
                     {totalCount} {totalCount === 1 ? 'Order' : 'Orders'}
                   </span>
 
-                  {/* Custom Sort Dropdown */}
-                  <div className="relative">
-                    <button 
-                      onClick={() => setIsSortOpen(!isSortOpen)}
-                      className="flex items-center gap-2 px-3.5 py-1.5 border border-purple-200/80 rounded-xl bg-purple-50/60 text-gray-800 font-bold text-xs cursor-pointer hover:border-[#8b00cc] hover:bg-purple-50 transition-colors"
-                    >
-                      <ArrowUpDown size={13} className="text-[#8b00cc]" />
-                      <span>{sortOrder === 'newest' ? 'Newest First' : 'Oldest First'}</span>
-                      <ChevronDown size={14} className={`transition-transform duration-200 text-gray-500 ${isSortOpen ? 'rotate-180' : ''}`} />
-                    </button>
-                    
-                    {isSortOpen && (
-                      <ul className="absolute top-full right-0 w-[140px] mt-1.5 bg-white border border-purple-100 rounded-2xl shadow-xl list-none p-1.5 m-0 overflow-hidden z-20 animate-in fade-in zoom-in-95">
-                        <li 
-                          onClick={() => { setSortOrder('newest'); setIsSortOpen(false); setCurrentPage(1); }}
-                          className={`px-3 py-2 cursor-pointer font-bold text-xs rounded-xl transition-colors ${
-                            sortOrder === 'newest' 
-                              ? 'bg-purple-50 text-[#8b00cc]' 
-                              : 'text-gray-700 hover:bg-purple-50/60 hover:text-[#8b00cc]'
-                          }`}
-                        >
-                          Newest First
-                        </li>
-                        <li 
-                          onClick={() => { setSortOrder('oldest'); setIsSortOpen(false); setCurrentPage(1); }}
-                          className={`px-3 py-2 cursor-pointer font-bold text-xs rounded-xl transition-colors ${
-                            sortOrder === 'oldest' 
-                              ? 'bg-purple-50 text-[#8b00cc]' 
-                              : 'text-gray-700 hover:bg-purple-50/60 hover:text-[#8b00cc]'
-                          }`}
-                        >
-                          Oldest First
-                        </li>
-                      </ul>
-                    )}
-                  </div>
+                  <CustomDropdown
+                    value={sortOrder}
+                    onChange={(val) => {
+                      setSortOrder(val as 'newest' | 'oldest');
+                      setCurrentPage(1);
+                    }}
+                    options={SORT_OPTIONS}
+                    size="sm"
+                    align="right"
+                    className="w-[155px]"
+                  />
                 </div>
               ) : (
-                <span className="text-xs font-bold text-purple-700 bg-purple-50 border border-purple-100 px-3 py-1.5 rounded-xl">
-                  {installmentApps.length} {installmentApps.length === 1 ? 'Application' : 'Applications'}
-                </span>
+                <div className="flex items-center gap-2.5 w-full sm:w-auto justify-between sm:justify-end">
+                  <span className="text-xs font-bold text-purple-700 bg-purple-50 border border-purple-100 px-3 py-1.5 rounded-xl whitespace-nowrap">
+                    {installmentTotalCount} {installmentTotalCount === 1 ? 'Application' : 'Applications'}
+                  </span>
+
+                  <CustomDropdown
+                    value={installmentSortOrder}
+                    onChange={(val) => {
+                      setInstallmentSortOrder(val as 'newest' | 'oldest');
+                      setInstallmentPage(1);
+                    }}
+                    options={SORT_OPTIONS}
+                    size="sm"
+                    align="right"
+                    className="w-[155px]"
+                  />
+                </div>
               )}
             </div>
 
@@ -301,7 +299,7 @@ export default function CustomerDigitalReceipt({ user }: { user?: any }) {
                 }`}
               >
                 <CreditCard size={14} />
-                <span>Installments ({installmentApps.length})</span>
+                <span>Installments ({installmentTotalCount})</span>
               </button>
             </div>
           </div>
@@ -332,7 +330,7 @@ export default function CustomerDigitalReceipt({ user }: { user?: any }) {
                   </button>
                 </div>
               ) : (
-                paginatedInstallments.map((app) => {
+                installmentApps.map((app) => {
                   const isSkyro = String(app.provider || '').toLowerCase().includes('skyro');
                   const isApproved = app.status === 'Approved';
                   const isDeclined = app.status === 'Declined';
@@ -420,15 +418,15 @@ export default function CustomerDigitalReceipt({ user }: { user?: any }) {
             </div>
 
             {!isInstallmentsLoading && installmentTotalCount > 0 && (
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 mt-8 pt-4 border-t border-purple-100">
+              <div className="sticky bottom-4 z-20 mt-6 bg-white/95 backdrop-blur-md border border-purple-100 rounded-2xl shadow-lg px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-2.5">
                 <span className="text-xs font-semibold text-gray-500 whitespace-nowrap shrink-0">
-                  Showing {(safeInstallmentPage - 1) * installmentsPerPage + 1}–{Math.min(safeInstallmentPage * installmentsPerPage, installmentTotalCount)} of {installmentTotalCount}{' '}
-                  {installmentTotalCount === 1 ? 'application' : 'applications'} • Page{' '}
-                  <span className="text-gray-900 font-bold">{safeInstallmentPage}</span> of{' '}
-                  <span className="text-gray-900 font-bold">{installmentTotalPages}</span>
+                  Showing {(installmentPage - 1) * ITEMS_PER_PAGE + 1}–{Math.min(installmentPage * ITEMS_PER_PAGE, installmentTotalCount)} of {installmentTotalCount}{' '}
+                  {installmentTotalCount === 1 ? 'application' : 'applications'} (5/page) • Page{' '}
+                  <span className="text-gray-900 font-bold">{installmentPage}</span> of{' '}
+                  <span className="text-gray-900 font-bold">{Math.max(1, installmentTotalPages)}</span>
                 </span>
                 <AppPagination
-                  currentPage={safeInstallmentPage}
+                  currentPage={installmentPage}
                   totalPages={installmentTotalPages}
                   onPageChange={(p) => {
                     setInstallmentPage(p);
@@ -538,10 +536,10 @@ export default function CustomerDigitalReceipt({ user }: { user?: any }) {
 
           {/* Pagination */}
           {!isLoading && totalCount > 0 && (
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 mt-8 pt-4 border-t border-purple-100">
+            <div className="sticky bottom-4 z-20 mt-6 bg-white/95 backdrop-blur-md border border-purple-100 rounded-2xl shadow-lg px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-2.5">
               <span className="text-xs font-semibold text-gray-500 whitespace-nowrap shrink-0">
-                Showing {(currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, totalCount)} of {totalCount}{' '}
-                {totalCount === 1 ? 'receipt' : 'receipts'} • Page{' '}
+                Showing {(currentPage - 1) * ITEMS_PER_PAGE + 1}–{Math.min(currentPage * ITEMS_PER_PAGE, totalCount)} of {totalCount}{' '}
+                {totalCount === 1 ? 'receipt' : 'receipts'} (5/page) • Page{' '}
                 <span className="text-gray-900 font-bold">{currentPage}</span> of{' '}
                 <span className="text-gray-900 font-bold">{Math.max(1, totalPages)}</span>
               </span>
