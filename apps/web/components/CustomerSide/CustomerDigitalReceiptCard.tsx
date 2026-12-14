@@ -6,6 +6,7 @@ import { jsPDF } from 'jspdf';
 import { formatDisplayInvoiceId, getBranchCode } from '../../lib/invoice';
 import { isIPhoneProduct } from '../../lib/imei';
 import { resolveDisplayUniqueId } from '../../lib/unique-id';
+import { GRAPHIX_LOGO_BASE64 } from '../../lib/graphix-logo-base64';
 
 export interface ReceiptCartItem {
   id?: string;
@@ -297,7 +298,10 @@ export default function CustomerDigitalReceiptCard({
             }
           </style>
         </head>
-        <body>${receiptText}</body>
+        <body>
+          ${GRAPHIX_LOGO_BASE64 ? `<div style="text-align:center;margin-bottom:6px;"><img src="${GRAPHIX_LOGO_BASE64}" alt="GraphiX Logo" style="width:44px;height:44px;border-radius:9999px;object-fit:cover;border:1px solid #e5e7eb;" /></div>` : ''}
+          ${receiptText}
+        </body>
       </html>
     `);
     printWindow.document.close();
@@ -359,6 +363,15 @@ export default function CustomerDigitalReceiptCard({
           }
           y += Math.max(1, lines.length) * 3.3;
         };
+
+        // 0. GraphiX Store Logo
+        const logoSize = 14;
+        if (!isMeasureOnly && GRAPHIX_LOGO_BASE64) {
+          try {
+            doc.addImage(GRAPHIX_LOGO_BASE64, 'JPEG', centerX - logoSize / 2, y, logoSize, logoSize);
+          } catch {}
+        }
+        y += logoSize + 4;
 
         // 1. Store Header
         if (!isMeasureOnly) {
@@ -609,7 +622,7 @@ export default function CustomerDigitalReceiptCard({
 
       // 1. Dry run using live measurer for accurate wrapped height
       const measurer = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [pageWidth, 250] });
-      const endContentY = renderContent(measurer, 8, true);
+      const endContentY = renderContent(measurer, 6, true);
       const pageHeight = Math.max(115, endContentY + 5);
 
       // 2. Live document creation matching crisp white 80mm thermal slip
@@ -623,7 +636,7 @@ export default function CustomerDigitalReceiptCard({
       pdf.rect(0, 0, pageWidth, pageHeight, 'F');
 
       // 3. Render content onto live document
-      renderContent(pdf, 8, false);
+      renderContent(pdf, 6, false);
 
       pdf.save(`GraphiX_Store_Receipt_${shortTransId.replace('#', '')}.pdf`);
     } catch (err) {
@@ -702,6 +715,15 @@ export default function CustomerDigitalReceiptCard({
         >
           {/* Header & Store Info */}
           <div className="text-center font-mono">
+            {GRAPHIX_LOGO_BASE64 && (
+              <div className="flex justify-center mb-2">
+                <img
+                  src={GRAPHIX_LOGO_BASE64}
+                  alt="GraphiX Logo"
+                  className="w-12 h-12 rounded-full object-cover border border-gray-200"
+                />
+              </div>
+            )}
             <div className="font-bold text-[13px] tracking-wider uppercase leading-normal">
               GRAPHIX STORE
             </div>

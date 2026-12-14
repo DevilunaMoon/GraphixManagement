@@ -5,6 +5,7 @@ import { ChevronLeft, Printer, Download } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { formatRepairReceiptId } from '../../lib/invoice';
+import { GRAPHIX_LOGO_BASE64 } from '../../lib/graphix-logo-base64';
 
 export interface RepairItemPart {
   qty: number;
@@ -85,7 +86,7 @@ export default function RepairServiceReceiptModal({
 
   // 2. Machine ID & Metadata
   const machineId = "MIN: 22112113365644135";
-  
+
   const rawDate = device.createdAt ? new Date(device.createdAt) : new Date();
   const formattedDate = rawDate.toLocaleString('en-US', {
     month: 'long',
@@ -385,16 +386,16 @@ export default function RepairServiceReceiptModal({
   return (
     <>
       {/* Modal Overlay */}
-      <div 
+      <div
         className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto overscroll-contain"
         onClick={onClose}
       >
-        <div 
+        <div
           className="bg-white rounded-2xl sm:rounded-3xl p-3 sm:p-6 max-w-[420px] w-full flex flex-col gap-4 shadow-2xl animate-in zoom-in-95 my-auto max-h-[92dvh] overflow-y-auto overscroll-contain border border-gray-200"
           onClick={e => e.stopPropagation()}
           style={{ WebkitOverflowScrolling: 'touch' }}
         >
-          
+
           {/* Navigation & Actions Bar */}
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-gray-100">
             {/* < Back Button */}
@@ -447,6 +448,15 @@ export default function RepairServiceReceiptModal({
 
               {/* [HEADER] (Centered) */}
               <div className="text-center font-mono">
+                {GRAPHIX_LOGO_BASE64 && (
+                  <div className="flex justify-center mb-2">
+                    <img
+                      src={GRAPHIX_LOGO_BASE64}
+                      alt="GraphiX Logo"
+                      className="w-12 h-12 rounded-full object-cover border border-gray-200"
+                    />
+                  </div>
+                )}
                 <div className="font-bold text-[13px] tracking-wider uppercase leading-normal">GRAPHIX STORE</div>
                 <div className="text-[11px] uppercase leading-normal">BRANCH: {branchName}</div>
                 <div className="text-[10px] leading-normal">{machineId}</div>

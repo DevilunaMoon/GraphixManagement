@@ -5,6 +5,7 @@ import { ChevronLeft, Printer, Download } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import { formatDisplayInvoiceId } from '../../lib/invoice';
 import { resolveDisplayUniqueId } from '../../lib/unique-id';
+import { GRAPHIX_LOGO_BASE64 } from '../../lib/graphix-logo-base64';
 
 export interface StandardReceiptItem {
   id?: string;
@@ -377,6 +378,15 @@ export default function StandardDigitalReceipt({
           y += Math.max(1, lines.length) * 3.3;
         };
 
+        // 0. GraphiX Store Logo
+        const logoSize = 14;
+        if (doc && GRAPHIX_LOGO_BASE64) {
+          try {
+            doc.addImage(GRAPHIX_LOGO_BASE64, 'JPEG', centerX - logoSize / 2, y, logoSize, logoSize);
+          } catch {}
+        }
+        y += logoSize + 4;
+
         // 1. Store Header
         if (doc) {
           doc.setFont('courier', 'bold');
@@ -574,13 +584,14 @@ export default function StandardDigitalReceipt({
       measurer.setFont('courier', 'normal');
       const endY = (() => {
         // Measure with measurer font context for accurate wrapped line heights
-        let measureY = 8;
+        let measureY = 6;
         const measureWrapped = (text: string, width: number, fontSize: number, style: 'normal' | 'bold' = 'normal') => {
           measurer.setFont('courier', style);
           measurer.setFontSize(fontSize);
           return measurer.splitTextToSize(text || '', width) as string[];
         };
 
+        measureY += 18; // Logo height + spacing
         measureY += 4.2 + 3.6 + 3.5 + 3.4 + 3.8; // Header + divider
         measureY += 3.8 + 3.6 + 3.8; // Title + divider
 
@@ -630,7 +641,7 @@ export default function StandardDigitalReceipt({
 
       pdf.setFillColor(255, 255, 255);
       pdf.rect(0, 0, pageWidth, pageHeight, 'F');
-      renderContent(pdf, 8);
+      renderContent(pdf, 6);
 
       const safeFilename = `GraphiX_Invoice_${shortTransId.replace(/[^a-zA-Z0-9_-]/g, '')}.pdf`;
       pdf.save(safeFilename);
@@ -698,6 +709,15 @@ export default function StandardDigitalReceipt({
         >
           {/* [HEADER] (Centered) */}
           <div className="text-center font-mono">
+            {GRAPHIX_LOGO_BASE64 && (
+              <div className="flex justify-center mb-2">
+                <img
+                  src={GRAPHIX_LOGO_BASE64}
+                  alt="GraphiX Logo"
+                  className="w-12 h-12 rounded-full object-cover border border-gray-200"
+                />
+              </div>
+            )}
             <div className="font-bold text-[13px] tracking-wider uppercase leading-normal">GRAPHIX STORE</div>
             <div className="text-[11px] uppercase leading-normal">BRANCH: {branchHeaderLabel}</div>
             <div className="text-[10px] leading-normal">{machineId}</div>
