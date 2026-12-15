@@ -1,12 +1,13 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { Pencil, Receipt, UserCircle2, User, Sparkles, FileText, Calendar, Building2, ShoppingBag, ArrowUpDown, QrCode, CreditCard, CheckCircle2, Clock, XCircle, Phone } from 'lucide-react';
+import { Pencil, Receipt, UserCircle2, User, Sparkles, FileText, Calendar, Building2, ShoppingBag, ArrowUpDown, QrCode, CreditCard, CheckCircle2, Clock, XCircle, Phone, Eye } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { resolveDisplayUniqueId } from '../../lib/unique-id';
 import { AppPagination } from '../../components/ui/pagination';
 import { FadeArc } from '../../components/ui/FadeArc';
 import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdown';
+import InstallmentApplicantDetailsModal from '../../components/AdminSide/InstallmentApplicantDetailsModal';
 
 const ITEMS_PER_PAGE = 5;
 
@@ -45,6 +46,7 @@ export default function CustomerDigitalReceipt({ user }: { user?: any }) {
   const [installmentTotalPages, setInstallmentTotalPages] = useState(1);
   const [installmentTotalCount, setInstallmentTotalCount] = useState(0);
   const [installmentSortOrder, setInstallmentSortOrder] = useState<'newest' | 'oldest'>('newest');
+  const [selectedInstallmentApp, setSelectedInstallmentApp] = useState<any | null>(null);
 
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
   const [currentPage, setCurrentPage] = useState(1);
@@ -338,12 +340,21 @@ export default function CustomerDigitalReceipt({ user }: { user?: any }) {
                   return (
                     <div
                       key={app.id}
-                      className={`p-4 sm:p-5 rounded-2xl border flex flex-col gap-3 transition-all ${
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setSelectedInstallmentApp(app)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedInstallmentApp(app);
+                        }
+                      }}
+                      className={`p-4 sm:p-5 rounded-2xl border flex flex-col gap-3 transition-all cursor-pointer hover:shadow-md ${
                         isApproved
-                          ? 'bg-emerald-50/40 border-emerald-200 shadow-xs'
+                          ? 'bg-emerald-50/40 border-emerald-200 hover:border-emerald-300 shadow-xs'
                           : isDeclined
-                            ? 'bg-rose-50/30 border-rose-200'
-                            : 'bg-white border-purple-100/90 hover:border-purple-200'
+                            ? 'bg-rose-50/30 border-rose-200 hover:border-rose-300'
+                            : 'bg-white border-purple-100/90 hover:border-purple-300'
                       }`}
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -391,6 +402,10 @@ export default function CustomerDigitalReceipt({ user }: { user?: any }) {
                         <span className="inline-flex items-center gap-1">
                           <Calendar size={13} className="text-gray-400" />
                           Submitted {new Date(app.createdAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-[#8b00cc] font-bold ml-auto">
+                          <Eye size={13} />
+                          View Details
                         </span>
                       </div>
 
@@ -560,6 +575,13 @@ export default function CustomerDigitalReceipt({ user }: { user?: any }) {
         </section>
 
       </div>
+
+      <InstallmentApplicantDetailsModal
+        isOpen={Boolean(selectedInstallmentApp)}
+        applicant={selectedInstallmentApp}
+        onClose={() => setSelectedInstallmentApp(null)}
+        readOnlyCustomerView
+      />
     </main>
   );
 }

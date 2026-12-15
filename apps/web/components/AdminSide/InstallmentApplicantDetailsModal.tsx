@@ -72,6 +72,7 @@ interface InstallmentApplicantDetailsModalProps {
   onClose: () => void;
   onStatusChange?: (appId: string, newStatus: string) => void;
   isUpdatingStatus?: boolean;
+  readOnlyCustomerView?: boolean;
 }
 
 export default function InstallmentApplicantDetailsModal({
@@ -80,6 +81,7 @@ export default function InstallmentApplicantDetailsModal({
   onClose,
   onStatusChange,
   isUpdatingStatus = false,
+  readOnlyCustomerView = false,
 }: InstallmentApplicantDetailsModalProps) {
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [lightboxTitle, setLightboxTitle] = useState<string>('Document Image');
@@ -233,7 +235,15 @@ export default function InstallmentApplicantDetailsModal({
           <div className="p-3.5 rounded-2xl bg-purple-50/70 border border-purple-200/80 flex items-start gap-3">
             <ShieldCheck size={18} className="text-[#8b00cc] shrink-0 mt-0.5" />
             <div className="text-xs text-purple-950 leading-relaxed font-medium">
-              <span className="font-bold text-[#690099]">Official Customer Requirement Submission:</span> The fields below are exact values submitted by the applicant through the Customer Portal. All personal information and submitted documents are displayed in <strong>view-only mode</strong> to preserve record integrity.
+              {readOnlyCustomerView ? (
+                <>
+                  <span className="font-bold text-[#690099]">Official Requirement Submission:</span> The fields below are the exact values and valid ID images you submitted through the Customer Portal. All personal information and submitted documents are displayed in <strong>view-only mode</strong> to preserve record integrity.
+                </>
+              ) : (
+                <>
+                  <span className="font-bold text-[#690099]">Official Customer Requirement Submission:</span> The fields below are exact values submitted by the applicant through the Customer Portal. All personal information and submitted documents are displayed in <strong>view-only mode</strong> to preserve record integrity.
+                </>
+              )}
             </div>
           </div>
 
@@ -415,13 +425,15 @@ export default function InstallmentApplicantDetailsModal({
                     <label className="text-xs font-extrabold text-gray-700 uppercase tracking-wider">
                       4. Phone Number
                     </label>
-                    <a 
-                      href={`tel:${applicant.customerPhone}`}
-                      className="text-[10px] font-bold text-purple-700 hover:underline flex items-center gap-0.5"
-                    >
-                      <span>Call</span>
-                      <ExternalLink size={10} />
-                    </a>
+                    {!readOnlyCustomerView && (
+                      <a 
+                        href={`tel:${applicant.customerPhone}`}
+                        className="text-[10px] font-bold text-purple-700 hover:underline flex items-center gap-0.5"
+                      >
+                        <span>Call</span>
+                        <ExternalLink size={10} />
+                      </a>
+                    )}
                   </div>
                   <div className="relative">
                     <Phone size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -477,12 +489,14 @@ export default function InstallmentApplicantDetailsModal({
                     Application Review Status
                   </span>
                   <span className="text-[11px] text-gray-500 font-medium">
-                    Current stage of customer's installment process
+                    {readOnlyCustomerView
+                      ? 'Current stage of your installment application'
+                      : "Current stage of customer's installment process"}
                   </span>
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
-                  {onStatusChange ? (
+                  {!readOnlyCustomerView && onStatusChange ? (
                     <>
                       {applicant.status !== 'Approved' && (
                         <button
@@ -549,13 +563,20 @@ export default function InstallmentApplicantDetailsModal({
 
         {/* Modal Footer */}
         <div className="p-4 sm:p-5 border-t border-gray-100 bg-gray-50 flex items-center justify-between gap-3">
-          <a
-            href={`tel:${applicant.customerPhone}`}
-            className="px-4 py-2.5 rounded-xl bg-purple-100 hover:bg-purple-200 text-[#690099] font-bold text-xs transition-colors flex items-center gap-1.5 no-underline"
-          >
-            <Phone size={14} />
-            <span>Call Applicant ({applicant.customerPhone})</span>
-          </a>
+          {readOnlyCustomerView ? (
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-500">
+              <Lock size={13} className="text-amber-600" />
+              View-only copy of your submitted requirements
+            </span>
+          ) : (
+            <a
+              href={`tel:${applicant.customerPhone}`}
+              className="px-4 py-2.5 rounded-xl bg-purple-100 hover:bg-purple-200 text-[#690099] font-bold text-xs transition-colors flex items-center gap-1.5 no-underline"
+            >
+              <Phone size={14} />
+              <span>Call Applicant ({applicant.customerPhone})</span>
+            </a>
+          )}
 
           <button
             type="button"
