@@ -3,12 +3,24 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import {
   ChevronLeft, ChevronRight, Minus, Plus, UserCircle2, ShoppingCart,
-  CheckCircle, Star, ChevronDown, MapPin, Clock, Lock, FileText,
+  CheckCircle, Star, CreditCard, MapPin, Clock, Lock, FileText,
   UploadCloud, X, ShieldCheck, AlertCircle, Sparkles, Phone, User, Calendar, Briefcase, Hash, ZoomIn
 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import CountdownTimer from '../../components/Common/CountdownTimer';
 import { FadeArc } from '../../components/ui/FadeArc';
+import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdown';
+
+const INSTALLMENT_PROVIDER_OPTIONS: DropdownOption[] = [
+  { value: '', label: 'Installment Option', icon: CreditCard, iconColor: 'text-[#8b00cc]', badgeBg: 'bg-purple-100/80' },
+  { value: 'Skyro', label: 'Skyro', imageSrc: '/Images/skyro-logo.jpg', imageClassName: 'object-cover bg-blue-600' },
+  { value: 'Home Credit', label: 'Home Credit', imageSrc: '/Images/home-credit-logo.jpg', imageClassName: 'object-contain bg-white p-0.5' },
+];
+
+const INCOME_SOURCE_OPTIONS: DropdownOption[] = [
+  { value: 'Business', label: 'Business', icon: Briefcase, iconColor: 'text-[#8b00cc]', badgeBg: 'bg-purple-50' },
+  { value: 'Salary', label: 'Salary', icon: Briefcase, iconColor: 'text-indigo-600', badgeBg: 'bg-indigo-50' },
+];
 
 interface Comment {
   id: string;
@@ -819,24 +831,19 @@ function CustomerProductInfoContent() {
                   </span>
 
                   {/* Installment Provider Dropdown (Skyro / Home Credit) */}
-                  <div className="relative inline-flex items-center">
-                    <select
-                      id="installmentProviderSelect"
-                      value={installmentProvider}
-                      onChange={(e) => {
-                        setInstallmentProvider(e.target.value);
-                        setReqSelectedIdType('');
-                      }}
-                      className="bg-purple-50/70 border border-purple-200 hover:border-[#8b00cc] text-[#8b00cc] font-black text-xs rounded-xl px-3 py-1 pr-7 appearance-none outline-none transition-all cursor-pointer shadow-2xs focus:ring-2 focus:ring-[#8b00cc]/20"
-                    >
-                      <option value="" className="text-gray-500 font-semibold">Installment Option</option>
-                      <option value="Skyro" className="text-black font-semibold">Skyro</option>
-                      <option value="Home Credit" className="text-black font-semibold">Home Credit</option>
-                    </select>
-                    <div className="absolute inset-y-0 right-0 flex items-center pr-2 pointer-events-none text-[#8b00cc]">
-                      <ChevronDown size={14} strokeWidth={2.5} />
-                    </div>
-                  </div>
+                  <CustomDropdown
+                    value={installmentProvider}
+                    onChange={(val) => {
+                      setInstallmentProvider(val);
+                      setReqSelectedIdType('');
+                    }}
+                    options={INSTALLMENT_PROVIDER_OPTIONS}
+                    size="sm"
+                    variant="rounded"
+                    className="!w-auto min-w-[172px]"
+                    buttonClassName="!h-[32px] !rounded-xl !border !border-purple-200 hover:!border-[#8b00cc] !bg-purple-50/70 hover:!bg-purple-50 !px-2.5 shadow-2xs"
+                    menuClassName="min-w-[195px]"
+                  />
 
                   {/* Send Requirements Button (Locked until Skyro or Home Credit is chosen) */}
                   <button
@@ -1640,22 +1647,17 @@ function CustomerProductInfoContent() {
                           <label className="text-xs font-extrabold text-gray-700 uppercase tracking-wider">
                             6. Source of Income <span className="text-rose-500">*</span>
                           </label>
-                          <div className="relative">
-                            <Briefcase size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-                            <select
-                              required
-                              value={reqIncomeSource}
-                              onChange={(e) => setReqIncomeSource(e.target.value)}
-                              className="w-full h-11 pl-10 pr-9 bg-gray-50/60 focus:bg-white border-2 border-gray-200 focus:border-[#8b00cc] rounded-xl text-sm font-semibold text-gray-900 outline-none transition-colors appearance-none cursor-pointer"
-                            >
-                              <option value="" disabled className="text-gray-400">Select Income</option>
-                              <option value="Business" className="text-gray-900">Business</option>
-                              <option value="Salary" className="text-gray-900">Salary</option>
-                            </select>
-                            <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-gray-400">
-                              <ChevronDown size={14} strokeWidth={2.5} />
-                            </div>
-                          </div>
+                          <CustomDropdown
+                            value={reqIncomeSource}
+                            onChange={(val) => setReqIncomeSource(val)}
+                            options={INCOME_SOURCE_OPTIONS}
+                            placeholder="Select Income"
+                            placeholderIcon={Briefcase}
+                            direction="up"
+                            className="w-full"
+                            buttonClassName="!h-11 !rounded-xl !bg-gray-50/60 hover:!bg-white !border-gray-200 hover:!border-[#8b00cc] !text-sm"
+                            menuClassName="w-full !max-w-none"
+                          />
                         </div>
 
                         {/* 7. Reference No. */}
