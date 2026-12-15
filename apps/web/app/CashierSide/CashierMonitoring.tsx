@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { 
   Pencil, FileText, Search, AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, 
   ChevronDown, Upload, Wrench, Receipt, Building2, Eye, Smartphone, HelpCircle, 
@@ -214,6 +214,63 @@ export default function CashierMonitoring() {
   const [editCashAmount, setEditCashAmount] = useState<string>('');
   const [editGcashAmount, setEditGcashAmount] = useState<string>('');
   const [editPaymentDetails, setEditPaymentDetails] = useState<PaymentDetails | null>(null);
+  const editInitialSnapshotRef = useRef<string | null>(null);
+
+  const getEditFormSnapshot = () =>
+    JSON.stringify({
+      editBrand,
+      editCustomBrand,
+      editDeviceType,
+      editCustomDeviceType,
+      editDeviceName,
+      editImei,
+      editProblem,
+      editCustomProblem,
+      editProblemDescription,
+      editSuggestedRepair,
+      editSuggestionForRepair,
+      editIsWorking,
+      editHasPhysicalDamage,
+      editBranch,
+      editOwnerName,
+      editCustomerPhone,
+      editCustomerEmail,
+      editProgress,
+      editCause,
+      editTechnician,
+      editRepairCost,
+      editDownpayment,
+      editRepairHistory,
+      editExistingPhotos,
+      editNewPhotosCount: editNewPhotos.length,
+      hasEditImage: Boolean(editImage),
+      editImagePreview,
+      editMaterials,
+      editPaymentMethod,
+      editCashAmount,
+      editGcashAmount,
+    });
+
+  useEffect(() => {
+    if (editModalOpen) {
+      if (editInitialSnapshotRef.current === null) {
+        editInitialSnapshotRef.current = getEditFormSnapshot();
+      }
+    } else {
+      editInitialSnapshotRef.current = null;
+    }
+  }, [editModalOpen]);
+
+  const requestCloseEditModal = () => {
+    const isDirty =
+      editInitialSnapshotRef.current !== null &&
+      getEditFormSnapshot() !== editInitialSnapshotRef.current;
+    if (!isDirty) {
+      setEditModalOpen(false);
+      return;
+    }
+    setDiscardEditConfirmOpen(true);
+  };
 
   const progressLevels = ['Accepted', 'Diagnostic', 'Repairing', 'Completed'];
   const initialProgressIndex = progressLevels.indexOf(initialEditProgress);
@@ -1184,7 +1241,7 @@ export default function CashierMonitoring() {
       {editModalOpen && deviceToEdit && (
         <div
           className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 overscroll-contain"
-          onClick={() => setDiscardEditConfirmOpen(true)}
+          onClick={requestCloseEditModal}
         >
           <div
             className="bg-white rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 md:p-8 max-w-4xl w-full flex flex-col gap-4 sm:gap-6 shadow-2xl animate-in zoom-in-95 max-h-[92vh] overflow-y-auto overscroll-contain border border-purple-100"
@@ -1203,7 +1260,7 @@ export default function CashierMonitoring() {
                 </div>
               </div>
               <button 
-                onClick={() => setDiscardEditConfirmOpen(true)} 
+                onClick={requestCloseEditModal} 
                 className="text-gray-400 hover:text-black transition-colors font-bold text-xl cursor-pointer bg-transparent border-none p-1"
               >
                 ✕
@@ -1629,7 +1686,7 @@ export default function CashierMonitoring() {
             {/* Footer */}
             <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
                <button 
-                 onClick={() => setDiscardEditConfirmOpen(true)}
+                 onClick={requestCloseEditModal}
                  className="px-6 py-2.5 border border-gray-300 text-gray-600 rounded-xl font-medium hover:bg-gray-50 transition-colors cursor-pointer bg-white"
                >
                  Cancel

@@ -420,7 +420,7 @@ export default function CustomerNotifications() {
   };
 
   return (
-    <main className="flex-1 p-3.5 sm:p-6 md:p-8 font-['Inter'] flex justify-center overflow-y-auto w-full">
+    <main className="flex-1 p-3.5 sm:p-6 md:p-8 font-['Inter'] flex justify-center w-full">
       <div className="w-full max-w-7xl flex flex-col gap-5 sm:gap-6">
         
         <section className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-8 md:p-10 shadow-sm border border-purple-100/90 flex flex-col min-h-[500px] w-full">
@@ -549,25 +549,28 @@ export default function CustomerNotifications() {
             )}
           </div>
 
-          {/* Pagination (10 notifications per page) */}
-          {!loading && totalCount > 0 && (
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-8 pt-5 border-t border-purple-100">
-              <span className="text-xs font-semibold text-gray-500">
-                Showing {(currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, totalCount)} of {totalCount} notifications
-              </span>
-
-              <AppPagination
-                currentPage={currentPage}
-                totalPages={totalPages}
-                onPageChange={(p) => {
-                  setCurrentPage(p);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-              />
-            </div>
-          )}
-
         </section>
+
+        {/* Sticky Bottom Pagination Bar (10 notifications per page) */}
+        {!loading && totalCount > 0 && (
+          <div className="sticky bottom-4 z-30 flex flex-col sm:flex-row items-center justify-between gap-2.5 bg-white/92 backdrop-blur-md px-4 sm:px-5 py-3 rounded-2xl border border-purple-200/80 shadow-[0_8px_30px_rgba(92,0,153,0.12)]">
+            <span className="text-xs font-semibold text-gray-500 whitespace-nowrap shrink-0">
+              Showing {(currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, totalCount)} of {totalCount} notifications • Page{' '}
+              <span className="text-gray-900 font-bold">{currentPage}</span> of{' '}
+              <span className="text-gray-900 font-bold">{Math.max(1, totalPages)}</span>
+            </span>
+
+            <AppPagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={(p) => {
+                setCurrentPage(p);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              showWhenSinglePage
+            />
+          </div>
+        )}
 
       </div>
 

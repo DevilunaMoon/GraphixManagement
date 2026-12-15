@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { 
   Building2, 
@@ -75,6 +75,41 @@ export default function AdminBranches() {
   const [formGcashQrCode, setFormGcashQrCode] = useState<string | null>(null);
   const [uploadingQr, setUploadingQr] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const branchInitialSnapshotRef = useRef<string | null>(null);
+
+  const getBranchFormSnapshot = () =>
+    JSON.stringify({
+      formName,
+      formAddress,
+      formPhone,
+      formEmail,
+      formStatus,
+      formGcashName,
+      formGcashNumber,
+      formGcashQrCode,
+    });
+
+  useEffect(() => {
+    if (isAddModalOpen || isEditModalOpen) {
+      if (branchInitialSnapshotRef.current === null) {
+        branchInitialSnapshotRef.current = getBranchFormSnapshot();
+      }
+    } else {
+      branchInitialSnapshotRef.current = null;
+    }
+  }, [isAddModalOpen, isEditModalOpen]);
+
+  const requestCloseBranchModal = () => {
+    const isDirty =
+      branchInitialSnapshotRef.current !== null &&
+      getBranchFormSnapshot() !== branchInitialSnapshotRef.current;
+    if (!isDirty) {
+      setIsAddModalOpen(false);
+      setIsEditModalOpen(false);
+      return;
+    }
+    setDiscardConfirmOpen(true);
+  };
 
   // Delete State
   const [branchToDelete, setBranchToDelete] = useState<BranchMetricItem | null>(null);
@@ -664,7 +699,7 @@ export default function AdminBranches() {
       {(isAddModalOpen || isEditModalOpen) && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-6 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
-          onClick={() => setDiscardConfirmOpen(true)}
+          onClick={requestCloseBranchModal}
         >
           <div
             className="bg-white rounded-3xl p-6 md:p-8 max-w-4xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-gray-100 animate-in zoom-in-95 duration-200"
@@ -686,7 +721,7 @@ export default function AdminBranches() {
               </div>
               <button 
                 type="button"
-                onClick={() => setDiscardConfirmOpen(true)}
+                onClick={requestCloseBranchModal}
                 className="w-9 h-9 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-500 hover:text-black flex items-center justify-center transition-colors cursor-pointer border-none"
               >
                 <X size={18} />
@@ -873,7 +908,7 @@ export default function AdminBranches() {
               <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
                 <button
                   type="button"
-                  onClick={() => setDiscardConfirmOpen(true)}
+                  onClick={requestCloseBranchModal}
                   className="px-6 py-3 rounded-xl border border-gray-200 text-gray-700 font-bold text-sm hover:bg-gray-50 transition-colors cursor-pointer bg-transparent"
                 >
                   Cancel

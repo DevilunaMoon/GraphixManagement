@@ -436,13 +436,20 @@ export default function AdminNotifications() {
         )}
       </div>
 
-      {/* Pagination Controls */}
-      {totalPages > 1 && (
-        <div className="flex justify-center items-center gap-2 mt-4 bg-white/95 backdrop-blur-md p-4 rounded-2xl border border-purple-500/15 shadow-[0_8px_32px_rgba(0,0,0,0.05)]">
+      {/* Sticky Bottom Pagination Bar */}
+      {notifications.length > 0 && (
+        <div className="sticky bottom-4 z-30 mt-2 flex flex-col sm:flex-row justify-between items-center gap-2.5 bg-white/92 backdrop-blur-md px-4 sm:px-5 py-3 rounded-2xl border border-purple-200/80 shadow-[0_8px_30px_rgba(92,0,153,0.12)]">
+          <span className="text-xs font-semibold text-gray-500 whitespace-nowrap shrink-0">
+            Page <span className="text-gray-900 font-bold">{page}</span> of <span className="text-gray-900 font-bold">{Math.max(1, totalPages)}</span>
+          </span>
           <AppPagination
             currentPage={page}
             totalPages={totalPages}
-            onPageChange={(p) => setPage(p)}
+            onPageChange={(p) => {
+              setPage(p);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            showWhenSinglePage
           />
         </div>
       )}

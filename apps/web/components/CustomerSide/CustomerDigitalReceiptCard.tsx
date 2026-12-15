@@ -2,11 +2,11 @@
 
 import React, { useRef, useState } from 'react';
 import { Download, Receipt, Printer, Lock } from 'lucide-react';
-import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { formatDisplayInvoiceId, getBranchCode } from '../../lib/invoice';
 import { isIPhoneProduct } from '../../lib/imei';
 import { resolveDisplayUniqueId } from '../../lib/unique-id';
+import { GRAPHIX_LOGO_BASE64 } from '../../lib/graphix-logo-base64';
 
 export interface ReceiptCartItem {
   id?: string;
@@ -298,7 +298,10 @@ export default function CustomerDigitalReceiptCard({
             }
           </style>
         </head>
-        <body>${receiptText}</body>
+        <body>
+          ${GRAPHIX_LOGO_BASE64 ? `<div style="text-align:center;margin-bottom:6px;"><img src="${GRAPHIX_LOGO_BASE64}" alt="GraphiX Logo" style="width:44px;height:44px;border-radius:9999px;object-fit:cover;border:1px solid #e5e7eb;" /></div>` : ''}
+          ${receiptText}
+        </body>
       </html>
     `);
     printWindow.document.close();
@@ -322,63 +325,87 @@ export default function CustomerDigitalReceiptCard({
       setIsExportingPDF(true);
 
       const pageWidth = 80; // 80mm POS standard width
-      const cardMarginX = 2; // 2mm card margin
-      const cardMarginY = 2.5; // 2.5mm top/bottom margin
-      const cardWidth = pageWidth - (cardMarginX * 2); // 76mm
-      const leftPad = 5.5; // inner content left (mm)
-      const rightPad = 74.5; // inner content right (mm)
-      const centerX = 40; // center coordinate (mm)
+      const leftPad = 5;
+      const rightPad = 75;
+      const centerX = 40;
+      const fullWidth = rightPad - leftPad;
+      const dashedDivider = '----------------------------------------';
 
-      // Function to render content (dryRun to calculate exact height or live to draw)
-      const renderContent = (doc: jsPDF | null, startY: number): number => {
+      // Function to render or measure content accurately using a live jsPDF instance
+      const renderContent = (doc: jsPDF, startY: number, isMeasureOnly = false): number => {
         let y = startY;
 
-        // Helper for drawing dashed divider
         const drawDivider = (divY: number) => {
-          if (doc) {
-            doc.setDrawColor(209, 213, 219);
-            doc.setLineWidth(0.35);
-            doc.setLineDashPattern([1, 1], 0);
-            doc.line(leftPad, divY, rightPad, divY);
+          doc.setFont('courier', 'normal');
+          doc.setFontSize(7.5);
+          if (!isMeasureOnly) {
+            doc.setTextColor(0, 0, 0);
+            doc.text(dashedDivider, centerX, divY, { align: 'center' });
           }
+          return divY + 3.8;
         };
 
+        const drawKvRow = (label: string, val: string, boldVal = false, fontSize = 7.2) => {
+          const valWidth = 43;
+          doc.setFont('courier', boldVal ? 'bold' : 'normal');
+          doc.setFontSize(fontSize);
+          const lines = doc.splitTextToSize(val || '', valWidth) as string[];
+          if (!isMeasureOnly) {
+            doc.setFont('courier', 'normal');
+            doc.setTextColor(55, 65, 81);
+            doc.text(label, leftPad, y);
+
+            doc.setFont('courier', boldVal ? 'bold' : 'normal');
+            doc.setTextColor(0, 0, 0);
+            lines.forEach((line, idx) => {
+              doc.text(line, rightPad, y + idx * 3.2, { align: 'right' });
+            });
+          }
+          y += Math.max(1, lines.length) * 3.3;
+        };
+
+        // 0. GraphiX Store Logo
+        const logoSize = 14;
+        if (!isMeasureOnly && GRAPHIX_LOGO_BASE64) {
+          try {
+            doc.addImage(GRAPHIX_LOGO_BASE64, 'JPEG', centerX - logoSize / 2, y, logoSize, logoSize);
+          } catch {}
+        }
+        y += logoSize + 4;
+
         // 1. Store Header
-        if (doc) {
-          doc.setFont('helvetica', 'bold');
+        if (!isMeasureOnly) {
+          doc.setFont('courier', 'bold');
           doc.setFontSize(10.5);
           doc.setTextColor(0, 0, 0);
           doc.text('GRAPHIX STORE', centerX, y, { align: 'center' });
         }
         y += 4.2;
 
-        if (doc) {
-          doc.setFont('helvetica', 'bold');
+        if (!isMeasureOnly) {
+          doc.setFont('courier', 'normal');
           doc.setFontSize(8);
-          doc.setTextColor(31, 41, 55);
-          doc.text(branchLocation, centerX, y, { align: 'center' });
+          doc.text(`BRANCH: ${branchLocation.toUpperCase()}`, centerX, y, { align: 'center' });
         }
         y += 3.6;
 
-        if (doc) {
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(7);
-          doc.setTextColor(107, 114, 128);
+        if (!isMeasureOnly) {
+          doc.setFont('courier', 'normal');
+          doc.setFontSize(7.2);
           doc.text(machineId, centerX, y, { align: 'center' });
         }
-        y += 3.4;
+        y += 3.5;
 
-        if (doc) {
-          doc.setFontSize(7);
-          doc.setTextColor(75, 85, 99);
-          doc.text(timestamp, centerX, y, { align: 'center' });
+        if (!isMeasureOnly) {
+          doc.setFontSize(7.2);
+          doc.text(`DATE: ${timestamp}`, centerX, y, { align: 'center' });
         }
-        y += 2.5;
+        y += 2.6;
 
-        // Badge
+        // Status Badge
         const badgeHeight = 4.2;
         const badgeY = y;
-        if (doc) {
+        if (!isMeasureOnly) {
           doc.setLineWidth(0.25);
           doc.setLineDashPattern([], 0);
 
@@ -386,19 +413,19 @@ export default function CustomerDigitalReceiptCard({
             if (isLocked) {
               doc.setFillColor(239, 246, 255);
               doc.setDrawColor(147, 197, 253);
-              const bw = 62;
+              const bw = 64;
               doc.roundedRect(centerX - (bw / 2), badgeY, bw, badgeHeight, 1, 1, 'FD');
-              doc.setFont('helvetica', 'bold');
-              doc.setFontSize(5.8);
+              doc.setFont('courier', 'bold');
+              doc.setFontSize(5.5);
               doc.setTextColor(30, 64, 175);
               doc.text('GCASH PAYMENT (FOR CASHIER VERIFICATION)', centerX, badgeY + 3, { align: 'center' });
             } else {
               doc.setFillColor(236, 253, 245);
               doc.setDrawColor(110, 231, 183);
-              const bw = 54;
+              const bw = 60;
               doc.roundedRect(centerX - (bw / 2), badgeY, bw, badgeHeight, 1, 1, 'FD');
-              doc.setFont('helvetica', 'bold');
-              doc.setFontSize(6);
+              doc.setFont('courier', 'bold');
+              doc.setFontSize(5.7);
               doc.setTextColor(6, 95, 70);
               doc.text('OFFICIAL SALES INVOICE (VERIFIED PAID)', centerX, badgeY + 3, { align: 'center' });
             }
@@ -406,301 +433,210 @@ export default function CustomerDigitalReceiptCard({
             if (isLocked) {
               doc.setFillColor(254, 243, 199);
               doc.setDrawColor(252, 211, 77);
-              const bw = 56;
+              const bw = 62;
               doc.roundedRect(centerX - (bw / 2), badgeY, bw, badgeHeight, 1, 1, 'FD');
-              doc.setFont('helvetica', 'bold');
-              doc.setFontSize(5.8);
+              doc.setFont('courier', 'bold');
+              doc.setFontSize(5.5);
               doc.setTextColor(146, 64, 14);
               doc.text('UNVERIFIED RESERVATION (8H CLAIM LIMIT)', centerX, badgeY + 3, { align: 'center' });
             } else {
               doc.setFillColor(254, 243, 199);
               doc.setDrawColor(252, 211, 77);
-              const bw = 54;
+              const bw = 60;
               doc.roundedRect(centerX - (bw / 2), badgeY, bw, badgeHeight, 1, 1, 'FD');
-              doc.setFont('helvetica', 'bold');
-              doc.setFontSize(6);
+              doc.setFont('courier', 'bold');
+              doc.setFontSize(5.7);
               doc.setTextColor(146, 64, 14);
               doc.text('OFFICIAL SALES INVOICE (VERIFIED PAID)', centerX, badgeY + 3, { align: 'center' });
             }
           }
         }
-        y += badgeHeight + 3;
+        y += badgeHeight + 3.2;
 
-        // Divider
-        drawDivider(y);
-        y += 4.5;
+        y = drawDivider(y);
 
         // 2. Invoice Title & ID
-        if (doc) {
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(8);
-          doc.setTextColor(15, 23, 42);
-          const invoiceTitle = isLocked
-            ? (isGcashOrder ? 'GCASH PAYMENT PROOF (FOR VERIFICATION)' : 'RESERVATION CLAIM SLIP (UNPAID)')
-            : 'SALES INVOICE';
-          doc.text(invoiceTitle, centerX, y, { align: 'center' });
+        const invoiceTitle = isLocked
+          ? (isGcashOrder ? 'GCASH PAYMENT PROOF (FOR VERIFICATION)' : 'RESERVATION CLAIM SLIP (UNPAID)')
+          : 'SALES INVOICE';
+        doc.setFont('courier', 'bold');
+        doc.setFontSize(8.2);
+        const titleLines = doc.splitTextToSize(invoiceTitle, fullWidth) as string[];
+        if (!isMeasureOnly) {
+          doc.setTextColor(0, 0, 0);
+          titleLines.forEach((line, idx) => {
+            doc.text(line, centerX, y + idx * 3.4, { align: 'center' });
+          });
         }
-        y += 3.8;
+        y += Math.max(1, titleLines.length) * 3.6;
 
-        if (doc) {
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(8.5);
-          doc.setTextColor(126, 34, 206);
+        if (!isMeasureOnly) {
+          doc.setFont('courier', 'bold');
+          doc.setFontSize(8.2);
+          doc.setTextColor(0, 0, 0);
           doc.text(shortTransId, centerX, y, { align: 'center' });
         }
-        y += 3.5;
+        y += 3.6;
 
-        // Divider
-        drawDivider(y);
-        y += 4.2;
+        y = drawDivider(y);
 
-        // 3. Cart Items Breakdown
-        resolvedItems.forEach((item) => {
-          if (doc) {
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(7.5);
+        // 3. Cart Items Breakdown (Full Wrapping — Zero Truncation)
+        resolvedItems.forEach((item, itemIdx) => {
+          const nameText = item.name.toUpperCase();
+          doc.setFont('courier', 'bold');
+          doc.setFontSize(7.6);
+          const nameLines = doc.splitTextToSize(nameText, 44) as string[];
+
+          if (!isMeasureOnly) {
             doc.setTextColor(0, 0, 0);
-            const nameText = item.name.toUpperCase();
-            const safeName = doc.splitTextToSize(nameText, 44);
-            doc.text(safeName[0] || nameText, leftPad, y);
-
+            nameLines.forEach((line, idx) => {
+              doc.text(line, leftPad, y + idx * 3.3);
+            });
             const itemTotalStr = `${item.total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} V`;
             doc.text(itemTotalStr, rightPad, y, { align: 'right' });
           }
-          y += 3.5;
+          y += Math.max(1, nameLines.length) * 3.4;
 
-          if (doc) {
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(7);
-            doc.setTextColor(75, 85, 99);
-            const varStr = item.variations ? `(${item.variations})` : '';
-            const itemQtyVar = `Item: ${item.quantity}x ${varStr}`.trim();
-            const safeVar = doc.splitTextToSize(itemQtyVar, 44);
-            doc.text(safeVar[0] || itemQtyVar, leftPad, y);
+          const varStr = item.variations ? `(${item.variations})` : '';
+          const itemQtyVar = `Item: ${item.quantity}x ${varStr}`.trim();
+          doc.setFont('courier', 'normal');
+          doc.setFontSize(7);
+          const varLines = doc.splitTextToSize(itemQtyVar, 44) as string[];
 
+          if (!isMeasureOnly) {
+            doc.setTextColor(55, 65, 81);
+            varLines.forEach((line, idx) => {
+              doc.text(line, leftPad, y + idx * 3.1);
+            });
             const unitPriceStr = `${item.quantity} @ ${item.unitPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
             doc.text(unitPriceStr, rightPad, y, { align: 'right' });
           }
-          y += 3.5;
+          y += Math.max(1, varLines.length) * 3.2;
 
           const rawUid = item.imei || data?.imei;
           const resolvedUids = rawUid
             ? String(rawUid).split(',').map(s => s.trim()).filter(Boolean).map((u, uIdx) => resolveDisplayUniqueId(u, item.name || data?.deviceName, branchLocation, uIdx + 1, shortTransId))
             : [resolveDisplayUniqueId(null, item.name || data?.deviceName, branchLocation, 1, shortTransId)];
           const resolvedImeis = extractDeviceImeis(item.deviceImei || data?.deviceImei, item.imei || data?.imei);
+
           resolvedUids.forEach(u => {
-            if (doc) {
-              doc.setFont('helvetica', 'bold');
-              doc.setFontSize(6.5);
-              doc.setTextColor(31, 41, 55);
-              doc.text(`Unique ID: ${u}`, leftPad, y);
+            doc.setFont('courier', 'bold');
+            doc.setFontSize(7);
+            const uidLines = doc.splitTextToSize(`Unique ID: ${u}`, fullWidth) as string[];
+            if (!isMeasureOnly) {
+              doc.setTextColor(0, 0, 0);
+              uidLines.forEach((line, idx) => {
+                doc.text(line, leftPad, y + idx * 3.1);
+              });
             }
-            y += 3.2;
+            y += Math.max(1, uidLines.length) * 3.2;
           });
           resolvedImeis.forEach(imeiVal => {
-            if (doc) {
-              doc.setFont('helvetica', 'bold');
-              doc.setFontSize(6.5);
-              doc.setTextColor(31, 41, 55);
-              doc.text(`Device IMEI: ${imeiVal}`, leftPad, y);
+            doc.setFont('courier', 'normal');
+            doc.setFontSize(7);
+            const imeiLines = doc.splitTextToSize(`Device IMEI: ${imeiVal}`, fullWidth) as string[];
+            if (!isMeasureOnly) {
+              doc.setTextColor(55, 65, 81);
+              imeiLines.forEach((line, idx) => {
+                doc.text(line, leftPad, y + idx * 3.1);
+              });
             }
-            y += 3.2;
+            y += Math.max(1, imeiLines.length) * 3.2;
           });
+
+          if (itemIdx < resolvedItems.length - 1) y += 1.5;
         });
 
-        // Divider
-        drawDivider(y);
-        y += 4.2;
+        y += 0.6;
+        y = drawDivider(y);
 
         // 4. Financial Totals & Payment Method
-        if (doc) {
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(8.5);
+        if (!isMeasureOnly) {
+          doc.setFont('courier', 'bold');
+          doc.setFontSize(8.6);
           doc.setTextColor(0, 0, 0);
-          doc.text('Total', leftPad, y);
+          doc.text('TOTAL', leftPad, y);
           doc.text(`Php ${grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, rightPad, y, { align: 'right' });
         }
-        y += 3.8;
+        y += 3.9;
 
         if (paymentMethod === 'Cash') {
-          if (doc) {
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(7.5);
-            doc.setTextColor(55, 65, 81);
-            doc.text('Cash', leftPad, y);
-            doc.text(`Php ${(tenderedCash || grandTotal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, rightPad, y, { align: 'right' });
-          }
-          y += 3.5;
-
-          if (doc) {
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(7.5);
-            doc.setTextColor(15, 23, 42);
-            doc.text('Change', leftPad, y);
-            doc.text(`Php ${changeAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, rightPad, y, { align: 'right' });
-          }
-          y += 4;
+          drawKvRow('Payment Method:', 'Cash', true, 7.2);
+          drawKvRow('Cash Received', `Php ${(tenderedCash || grandTotal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, false, 7.2);
+          drawKvRow('Change', `Php ${changeAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, true, 7.2);
         } else {
-          if (doc) {
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(7.5);
-            doc.setTextColor(55, 65, 81);
-            doc.text('GCash', leftPad, y);
-            doc.text(`Php ${grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, rightPad, y, { align: 'right' });
-          }
-          y += 3.5;
-
-          if (doc) {
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(7.5);
-            doc.setTextColor(15, 23, 42);
-            doc.text('Change', leftPad, y);
-            doc.text('Php 0.00', rightPad, y, { align: 'right' });
-          }
-          y += 4;
+          drawKvRow('Payment Method:', paymentMethod, true, 7.2);
+          drawKvRow(`${paymentMethod} Paid`, `Php ${grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, false, 7.2);
+          drawKvRow('Change', 'Php 0.00', true, 7.2);
         }
 
-        if (doc) {
-          doc.setFont('helvetica', 'bold');
+        y += 1.2;
+        if (!isMeasureOnly) {
+          doc.setFont('courier', 'bold');
           doc.setFontSize(7.5);
-          doc.setTextColor(31, 41, 55);
+          doc.setTextColor(0, 0, 0);
           doc.text(`*** ${totalItemCount} ITEM(S) ***`, centerX, y, { align: 'center' });
         }
         y += 3.5;
 
-        // Divider
-        drawDivider(y);
-        y += 4;
+        y = drawDivider(y);
 
         // 5. BIR 12% Tax Breakdown
-        if (doc) {
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(7);
-          doc.setTextColor(75, 85, 99);
+        drawKvRow('VATable Sales', vatableSales.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), false, 7.0);
+        drawKvRow('VAT Amount', vatAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), false, 7.0);
+        drawKvRow('VAT Exempt Sales', '0.00', false, 7.0);
+        drawKvRow('Zero Rated Sales', '0.00', false, 7.0);
 
-          doc.text('VATable Sales', leftPad, y);
-          doc.text(vatableSales.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), rightPad, y, { align: 'right' });
-        }
-        y += 3.2;
-
-        if (doc) {
-          doc.text('VAT Amount', leftPad, y);
-          doc.text(vatAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), rightPad, y, { align: 'right' });
-        }
-        y += 3.2;
-
-        if (doc) {
-          doc.text('VAT Exempt Sales', leftPad, y);
-          doc.text('0.00', rightPad, y, { align: 'right' });
-        }
-        y += 3.2;
-
-        if (doc) {
-          doc.text('Zero Rated Sales', leftPad, y);
-          doc.text('0.00', rightPad, y, { align: 'right' });
-        }
-        y += 3.2;
-
-        // Divider
-        drawDivider(y);
-        y += 4;
+        y += 0.5;
+        y = drawDivider(y);
 
         // 6. Customer & Audit Details
-        if (doc) {
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(7);
-          doc.setTextColor(55, 65, 81);
-          doc.text('Sold To:', leftPad, y);
-          doc.setTextColor(0, 0, 0);
-          doc.text(customerName, rightPad, y, { align: 'right' });
-        }
-        y += 3.2;
+        drawKvRow('Sold To:', customerName, true, 7.2);
+        drawKvRow('Email:', customerEmail, false, 7.0);
+        drawKvRow('Phone:', cleanPhone, true, 7.2);
+        drawKvRow('Store Agent:', storeAgent, false, 7.0);
+        drawKvRow('Global Trans No.', shortTransId, true, 7.2);
 
-        if (doc) {
-          doc.setFont('helvetica', 'normal');
-          doc.setTextColor(75, 85, 99);
-          doc.text('Email:', leftPad, y);
-          doc.setTextColor(31, 41, 55);
-          doc.text(customerEmail, rightPad, y, { align: 'right' });
-        }
-        y += 3.2;
-
-        if (doc) {
-          doc.setTextColor(75, 85, 99);
-          doc.text('Phone:', leftPad, y);
-          doc.setFont('helvetica', 'bold');
-          doc.setTextColor(0, 0, 0);
-          doc.text(cleanPhone, rightPad, y, { align: 'right' });
-        }
-        y += 3.2;
-
-        if (doc) {
-          doc.setFont('helvetica', 'normal');
-          doc.setTextColor(75, 85, 99);
-          doc.text('Store Agent:', leftPad, y);
-          doc.setTextColor(31, 41, 55);
-          doc.text(storeAgent, rightPad, y, { align: 'right' });
-        }
-        y += 3.2;
-
-        if (doc) {
-          doc.setTextColor(75, 85, 99);
-          doc.text('Global Trans No.', leftPad, y);
-          doc.setFont('helvetica', 'bold');
-          doc.setTextColor(126, 34, 206);
-          doc.text(shortTransId, rightPad, y, { align: 'right' });
-        }
-        y += 3.5;
-
-        // Divider
-        drawDivider(y);
-        y += 4.5;
+        y += 0.5;
+        y = drawDivider(y);
 
         // 7. Footer Note
-        if (doc) {
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(7);
-          doc.setTextColor(107, 114, 128);
+        if (!isMeasureOnly) {
+          doc.setFont('courier', 'bold');
+          doc.setFontSize(7.4);
+          doc.setTextColor(0, 0, 0);
           doc.text('Thank you for shopping at GraphiX Store!', centerX, y, { align: 'center' });
         }
-        y += 3.2;
+        y += 3.4;
 
-        if (doc) {
-          doc.setFontSize(6.5);
-          doc.setTextColor(156, 163, 175);
+        if (!isMeasureOnly) {
+          doc.setFont('courier', 'normal');
+          doc.setFontSize(6.8);
+          doc.setTextColor(75, 85, 99);
           doc.text('Keep this receipt for warranty claims.', centerX, y, { align: 'center' });
         }
-        y += 3.5;
+        y += 3.2;
 
         return y;
       };
 
-      // 1. Dry run to calculate exact content height
-      const startContentY = cardMarginY + 6;
-      const endContentY = renderContent(null, startContentY);
-      const cardHeight = (endContentY - cardMarginY) + 2; // Snug bottom border with exact padding
-      const pageHeight = cardHeight + (cardMarginY * 2);
+      // 1. Dry run using live measurer for accurate wrapped height
+      const measurer = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [pageWidth, 250] });
+      const endContentY = renderContent(measurer, 6, true);
+      const pageHeight = Math.max(115, endContentY + 5);
 
-      // 2. Live document creation with exact dimensions
+      // 2. Live document creation matching crisp white 80mm thermal slip
       const pdf = new jsPDF({
         orientation: 'portrait',
         unit: 'mm',
         format: [pageWidth, pageHeight]
       });
 
-      // Pure white page background
       pdf.setFillColor(255, 255, 255);
       pdf.rect(0, 0, pageWidth, pageHeight, 'F');
 
-      // Card Background with rounded dashed border
-      pdf.setFillColor(250, 250, 249); // #fafaf9
-      pdf.setDrawColor(209, 213, 219); // #d1d5db
-      pdf.setLineWidth(0.4);
-      pdf.setLineDashPattern([1.2, 1.2], 0);
-      pdf.roundedRect(cardMarginX, cardMarginY, cardWidth, cardHeight, 3.5, 3.5, 'FD');
-
       // 3. Render content onto live document
-      renderContent(pdf, startContentY);
+      renderContent(pdf, 6, false);
 
       pdf.save(`GraphiX_Store_Receipt_${shortTransId.replace('#', '')}.pdf`);
     } catch (err) {
@@ -763,69 +699,92 @@ export default function CustomerDigitalReceiptCard({
         </div>
       </div>
 
-      {/* 3. On-screen 80mm Thermal Receipt Card */}
-      <div className="flex justify-center w-full">
-        <div 
+      {/* 3. On-screen 80mm Thermal Receipt Card (Consistent with Repair & Standard Thermal Slips) */}
+      <div className="flex justify-center w-full py-1">
+        <div
           ref={receiptRef}
-          id="onscreen-thermal-receipt" 
-          className="w-full max-w-[420px] bg-[#fafaf9] border-2 border-dashed border-gray-300 rounded-2xl p-6 sm:p-7 shadow-xs font-sans text-xs text-gray-900 leading-relaxed"
+          id="onscreen-thermal-receipt"
+          style={{
+            fontFamily: "'Courier New', Courier, monospace",
+            lineHeight: "1.5",
+            color: "#000000",
+            backgroundColor: "#ffffff",
+            letterSpacing: "0.01em"
+          }}
+          className="w-[320px] max-w-[320px] bg-white text-black p-5 sm:p-6 shadow-md border border-gray-300 rounded-sm font-mono text-[11px] select-text"
         >
-          
           {/* Header & Store Info */}
-          <div className="text-center pb-3 border-b border-dashed border-gray-300">
-            <h3 className="text-base font-black tracking-widest uppercase m-0 text-black">
+          <div className="text-center font-mono">
+            {GRAPHIX_LOGO_BASE64 && (
+              <div className="flex justify-center mb-2">
+                <img
+                  src={GRAPHIX_LOGO_BASE64}
+                  alt="GraphiX Logo"
+                  className="w-12 h-12 rounded-full object-cover border border-gray-200"
+                />
+              </div>
+            )}
+            <div className="font-bold text-[13px] tracking-wider uppercase leading-normal">
               GRAPHIX STORE
-            </h3>
-            <p className="text-xs font-bold text-gray-800 m-0 mt-0.5">
-              {branchLocation}
-            </p>
-            <p className="text-[11px] text-gray-500 m-0 mt-0.5">
+            </div>
+            <div className="text-[11px] uppercase leading-normal">
+              BRANCH: {branchLocation.toUpperCase()}
+            </div>
+            <div className="text-[10px] leading-normal">
               {machineId}
-            </p>
-            <p className="text-[11px] text-gray-600 m-0 mt-0.5">
-              {timestamp}
-            </p>
+            </div>
+            <div className="text-[10px] leading-normal">
+              DATE: {timestamp}
+            </div>
             {isGcashOrder ? (
-              <p className={`text-[10px] font-black rounded px-2.5 py-0.5 mt-1.5 inline-block border uppercase tracking-tight ${
-                isLocked 
-                  ? 'text-blue-800 bg-blue-50 border-blue-300' 
+              <p className={`text-[9.5px] font-bold rounded px-2 py-0.5 mt-1.5 inline-block border uppercase tracking-tight font-sans ${
+                isLocked
+                  ? 'text-blue-800 bg-blue-50 border-blue-300'
                   : 'text-emerald-800 bg-emerald-50 border-emerald-300'
               }`}>
                 {isLocked ? 'GCASH PAYMENT (FOR CASHIER VERIFICATION)' : 'OFFICIAL SALES INVOICE (VERIFIED PAID)'}
               </p>
             ) : isCashOrder ? (
-              <p className="text-[10px] font-black text-amber-800 bg-amber-50 rounded px-2.5 py-0.5 mt-1.5 inline-block border border-amber-300 uppercase tracking-tight">
+              <p className="text-[9.5px] font-bold text-amber-800 bg-amber-50 rounded px-2 py-0.5 mt-1.5 inline-block border border-amber-300 uppercase tracking-tight font-sans">
                 {isLocked ? 'UNVERIFIED RESERVATION (8H CLAIM LIMIT)' : 'OFFICIAL SALES INVOICE (VERIFIED PAID)'}
               </p>
             ) : null}
           </div>
 
+          <div className="text-center select-none my-1.5 text-[11px] leading-normal text-black tracking-tight font-mono">
+            ----------------------------------------
+          </div>
+
           {/* Invoice Header */}
-          <div className="py-2.5 border-b border-dashed border-gray-300 text-center">
-            <span className="font-extrabold text-xs tracking-wider block text-gray-900 uppercase">
-              {isLocked 
-                ? (isGcashOrder ? 'GCASH PAYMENT PROOF (FOR VERIFICATION)' : 'RESERVATION CLAIM SLIP (UNPAID)') 
+          <div className="text-center font-mono py-0.5">
+            <div className="font-bold text-xs uppercase tracking-wide leading-normal">
+              {isLocked
+                ? (isGcashOrder ? 'GCASH PAYMENT PROOF (FOR VERIFICATION)' : 'RESERVATION CLAIM SLIP (UNPAID)')
                 : 'SALES INVOICE'}
-            </span>
-            <span className="font-bold text-xs text-[#7e22ce] font-mono mt-0.5 block">{shortTransId}</span>
+            </div>
+            <div className="font-bold text-xs leading-normal">{shortTransId}</div>
+          </div>
+
+          <div className="text-center select-none my-1.5 text-[11px] leading-normal text-black tracking-tight font-mono">
+            ----------------------------------------
           </div>
 
           {/* Cart Item Breakdown */}
-          <div className="py-3 border-b border-dashed border-gray-300 flex flex-col gap-2.5">
+          <div className="flex flex-col gap-2 font-mono">
             {resolvedItems.map((item, idx) => (
-              <div key={idx} className="flex flex-col gap-0.5">
-                <div className="flex justify-between items-start font-bold text-black text-xs">
-                  <span className="truncate pr-2">{item.name.toUpperCase()}</span>
-                  <span className="shrink-0 font-bold font-mono">
-                    {item.total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} V
+              <div key={idx} className="flex flex-col gap-0.5 leading-normal">
+                <div className="flex justify-between items-baseline gap-2 font-bold">
+                  <span className="uppercase break-words">{item.name}</span>
+                  <span className="shrink-0 text-right whitespace-nowrap font-mono">
+                    {item.total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} V
                   </span>
                 </div>
-                <div className="flex justify-between items-center text-[11px] text-gray-600">
-                  <span className="truncate pr-2">
+                <div className="flex justify-between items-baseline gap-2 text-[10px] text-gray-800">
+                  <span className="break-words">
                     Item: {item.quantity}x {item.variations ? `(${item.variations})` : ''}
                   </span>
-                  <span className="shrink-0 font-mono">
-                    {item.quantity} @ {item.unitPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  <span className="shrink-0 text-right whitespace-nowrap">
+                    {item.quantity} @ {item.unitPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
                 </div>
                 {(() => {
@@ -837,19 +796,13 @@ export default function CustomerDigitalReceiptCard({
                   return (
                     <div className="flex flex-col gap-0.5 mt-0.5">
                       {resolvedUids.map((u, uIdx) => (
-                        <div key={uIdx} className="font-mono font-bold text-[10px] text-gray-800 text-left flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[#5c0099]">● Unique ID:</span>
-                          <span className="bg-purple-50 text-purple-900 border border-purple-200/80 px-1 py-0.2 rounded text-[9.5px]">
-                            {u}
-                          </span>
+                        <div key={uIdx} className="text-[10px] text-black font-bold break-words">
+                          Unique ID: {u}
                         </div>
                       ))}
                       {resolvedImeis.map((imeiVal, iIdx) => (
-                        <div key={`imei-${iIdx}`} className="font-mono font-bold text-[10px] text-gray-800 text-left flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[#5c0099]">● Device IMEI:</span>
-                          <span className="bg-gray-100 text-gray-900 border border-gray-200 px-1 py-0.2 rounded text-[9.5px]">
-                            {imeiVal}
-                          </span>
+                        <div key={`imei-${iIdx}`} className="text-[10px] text-gray-800 break-words">
+                          Device IMEI: {imeiVal}
                         </div>
                       ))}
                     </div>
@@ -859,92 +812,127 @@ export default function CustomerDigitalReceiptCard({
             ))}
           </div>
 
+          <div className="text-center select-none my-1.5 text-[11px] leading-normal text-black tracking-tight font-mono">
+            ----------------------------------------
+          </div>
+
           {/* Financial Totals & Payment Method */}
-          <div className="py-3 border-b border-dashed border-gray-300 flex flex-col gap-1.5">
-            <div className="flex justify-between items-center font-black text-black text-sm">
-              <span>Total</span>
-              <span className="font-mono">Php {grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+          <div className="flex flex-col gap-1 font-mono leading-normal">
+            <div className="flex justify-between items-baseline gap-2 font-bold text-xs">
+              <span>TOTAL</span>
+              <span className="shrink-0 text-right font-mono">
+                Php {grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
             </div>
 
             {paymentMethod === 'Cash' ? (
               <>
-                <div className="flex justify-between items-center text-gray-700">
-                  <span>Cash</span>
-                  <span className="font-mono">Php {(tenderedCash || grandTotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                <div className="flex justify-between items-baseline gap-2 text-[10px] text-gray-700">
+                  <span>Payment Method:</span>
+                  <span className="shrink-0 text-right font-bold text-black">Cash</span>
                 </div>
-                <div className="flex justify-between items-center font-bold text-gray-900">
+                <div className="flex justify-between items-baseline gap-2 text-[11px]">
+                  <span>Cash Received</span>
+                  <span className="shrink-0 text-right font-mono">
+                    Php {(tenderedCash || grandTotal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <div className="flex justify-between items-baseline gap-2 text-[10px] font-bold text-black">
                   <span>Change</span>
-                  <span className="font-mono">Php {changeAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                  <span className="shrink-0 text-right font-mono">
+                    Php {changeAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
                 </div>
               </>
             ) : (
               <>
-                <div className="flex justify-between items-center text-gray-700">
-                  <span>GCash</span>
-                  <span className="font-mono">Php {grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                <div className="flex justify-between items-baseline gap-2 text-[10px] text-gray-700">
+                  <span>Payment Method:</span>
+                  <span className="shrink-0 text-right font-bold text-black">{paymentMethod}</span>
                 </div>
-                <div className="flex justify-between items-center font-bold text-gray-900">
+                <div className="flex justify-between items-baseline gap-2 text-[11px]">
+                  <span>{paymentMethod} Paid</span>
+                  <span className="shrink-0 text-right font-mono">
+                    Php {grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <div className="flex justify-between items-baseline gap-2 text-[10px] font-bold text-black">
                   <span>Change</span>
-                  <span className="font-mono">Php 0.00</span>
+                  <span className="shrink-0 text-right font-mono">Php 0.00</span>
                 </div>
               </>
             )}
 
-            <div className="text-center font-bold py-1 tracking-wider text-[11px] text-gray-800 font-mono">
+            <div className="text-center font-bold text-[10px] py-1 tracking-wider uppercase leading-normal">
               *** {totalItemCount} ITEM(S) ***
             </div>
           </div>
 
+          <div className="text-center select-none my-1.5 text-[11px] leading-normal text-black tracking-tight font-mono">
+            ----------------------------------------
+          </div>
+
           {/* BIR 12% Tax Breakdown */}
-          <div className="py-3 border-b border-dashed border-gray-300 flex flex-col gap-1 text-[11px] text-gray-600">
-            <div className="flex justify-between items-center">
+          <div className="flex flex-col gap-1 font-mono text-[10px] text-gray-800 leading-normal">
+            <div className="flex justify-between items-baseline gap-2">
               <span>VATable Sales</span>
-              <span className="font-mono">{vatableSales.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              <span className="shrink-0 text-right font-mono">
+                {vatableSales.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
             </div>
-            <div className="flex justify-between items-center">
+            <div className="flex justify-between items-baseline gap-2">
               <span>VAT Amount</span>
-              <span className="font-mono">{vatAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              <span className="shrink-0 text-right font-mono">
+                {vatAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
             </div>
-            <div className="flex justify-between items-center">
+            <div className="flex justify-between items-baseline gap-2">
               <span>VAT Exempt Sales</span>
-              <span className="font-mono">0.00</span>
+              <span className="shrink-0 text-right font-mono">0.00</span>
             </div>
-            <div className="flex justify-between items-center">
+            <div className="flex justify-between items-baseline gap-2">
               <span>Zero Rated Sales</span>
-              <span className="font-mono">0.00</span>
+              <span className="shrink-0 text-right font-mono">0.00</span>
             </div>
+          </div>
+
+          <div className="text-center select-none my-1.5 text-[11px] leading-normal text-black tracking-tight font-mono">
+            ----------------------------------------
           </div>
 
           {/* Customer & Audit Details */}
-          <div className="py-3 border-b border-dashed border-gray-300 flex flex-col gap-1 text-[11px] text-gray-700">
-            <div className="flex justify-between items-center">
-              <span className="font-bold">Sold To:</span>
-              <span className="font-semibold text-black">{customerName}</span>
+          <div className="flex flex-col gap-1 font-mono text-[10px] leading-normal">
+            <div className="flex justify-between items-baseline gap-2">
+              <span className="shrink-0 font-medium">Sold To:</span>
+              <span className="font-bold text-right break-words">{customerName}</span>
             </div>
-            <div className="flex justify-between items-center gap-2">
-              <span>Email:</span>
-              <span className="text-right text-gray-800 font-medium break-all">{customerEmail}</span>
+            <div className="flex justify-between items-baseline gap-2">
+              <span className="shrink-0 font-medium">Email:</span>
+              <span className="text-right break-all">{customerEmail}</span>
             </div>
-            <div className="flex justify-between items-center">
-              <span>Phone:</span>
-              <span className="font-semibold text-black font-mono">{cleanPhone}</span>
+            <div className="flex justify-between items-baseline gap-2">
+              <span className="shrink-0 font-medium">Phone:</span>
+              <span className="font-bold text-right whitespace-nowrap">{cleanPhone}</span>
             </div>
-            <div className="flex justify-between items-center">
-              <span>Store Agent:</span>
-              <span className="font-medium text-gray-800">{storeAgent}</span>
+            <div className="flex justify-between items-baseline gap-2">
+              <span className="shrink-0 font-medium">Store Agent:</span>
+              <span className="text-right break-words">{storeAgent}</span>
             </div>
-            <div className="flex justify-between items-center">
-              <span>Global Trans No.</span>
-              <span className="font-bold text-[#7e22ce] font-mono">{shortTransId}</span>
+            <div className="flex justify-between items-baseline gap-2">
+              <span className="shrink-0 font-medium">Global Trans No.</span>
+              <span className="font-bold text-right whitespace-nowrap">{shortTransId}</span>
             </div>
+          </div>
+
+          <div className="text-center select-none my-1.5 text-[11px] leading-normal text-black tracking-tight font-mono">
+            ----------------------------------------
           </div>
 
           {/* Footer Note */}
-          <div className="text-center pt-3 text-[11px] text-gray-500 font-sans leading-normal">
-            <p className="m-0 font-medium">Thank you for shopping at GraphiX Store!</p>
-            <p className="m-0 text-[10px] text-gray-400 mt-0.5">Keep this receipt for warranty claims.</p>
+          <div className="text-center font-mono py-1">
+            <p className="m-0 text-[10px] font-bold leading-normal">Thank you for shopping at GraphiX Store!</p>
+            <p className="m-0 text-[9.5px] text-gray-700 mt-0.5 leading-normal">Keep this receipt for warranty claims.</p>
           </div>
-
         </div>
       </div>
 

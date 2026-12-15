@@ -18,9 +18,11 @@ import { generateProductInventoryPDF } from '../../lib/inventory-pdf';
 import { downloadGraphixExcelReport } from '../../lib/graphix-excel';
 import { generateUniqueDeviceId } from '../../lib/unique-id';
 import { isAccessoryProduct, validateRequiredPhoneUnits } from '../../lib/imei';
+import { focusFieldByKey } from '../../lib/form-focus';
 import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdown';
 import { AppPagination } from '../../components/ui/pagination';
 import { FadeArc } from '../../components/ui/FadeArc';
+import AddDiscountModal from '../../components/Common/AddDiscountModal';
 
 const DEVICE_TYPE_OPTIONS: DropdownOption[] = [
   { value: 'all', label: 'All Types', icon: Box },
@@ -206,6 +208,8 @@ export default function CashierDevices() {
   const [addInvalidUnitFields, setAddInvalidUnitFields] = useState<string[]>([]);
   const [editUnitValidationError, setEditUnitValidationError] = useState<string | null>(null);
   const [editInvalidUnitFields, setEditInvalidUnitFields] = useState<string[]>([]);
+  const [addImageValidationError, setAddImageValidationError] = useState(false);
+  const [editImageValidationError, setEditImageValidationError] = useState(false);
   const [newDeviceIsPreOwned, setNewDeviceIsPreOwned] = useState(false);
   const [newDeviceImages, setNewDeviceImages] = useState<File[]>([]);
   const [newDeviceImagePreviews, setNewDeviceImagePreviews] = useState<string[]>([]);
@@ -355,7 +359,7 @@ export default function CashierDevices() {
   // Discard / Form Termination Modal State
   const [discardModalState, setDiscardModalState] = useState<{
     isOpen: boolean;
-    target: 'add_product' | 'edit_product' | null;
+    target: 'add_product' | 'edit_product' | 'discount' | null;
   }>({ isOpen: false, target: null });
 
   const resetAddProductForm = () => {
@@ -377,6 +381,9 @@ export default function CashierDevices() {
     setNewDeviceImagePreviews([]);
     setNewDeviceDownpaymentImage(null);
     setNewDeviceDownpaymentImagePreview(null);
+    setAddUnitValidationError(null);
+    setAddInvalidUnitFields([]);
+    setAddImageValidationError(false);
     setAddVariants([
       { type: 'Storage', name: '32 GB', color: '', storage: '32 GB', productId: '', uniqueIds: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' },
       { type: 'Storage', name: '64 GB', color: '', storage: '64 GB', productId: '', uniqueIds: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' },
@@ -405,9 +412,142 @@ export default function CashierDevices() {
     setEditDeviceDownpaymentImage(null);
     setEditDeviceDownpaymentImagePreview(null);
     setEditVariants([]);
+    setEditUnitValidationError(null);
+    setEditInvalidUnitFields([]);
+    setEditImageValidationError(false);
   };
 
-  const requestCloseModal = (target: 'add_product' | 'edit_product') => {
+  const resetDiscountForm = () => {
+    setDiscountModalOpen(false);
+    setDiscountDeviceId('');
+    setDiscountVariantId('');
+    setDiscountBrandFilter('ALL');
+    setDiscountType('PERCENTAGE');
+    setDiscountValue('');
+    setDiscountStartDate(getTodayDateString());
+    setDiscountStartTime('00:00');
+    setDiscountEndDate('');
+    setDiscountEndTime('23:59');
+    setDiscountError(null);
+  };
+
+  const addProductInitialSnapshotRef = useRef<string | null>(null);
+  const editProductInitialSnapshotRef = useRef<string | null>(null);
+  const discountInitialSnapshotRef = useRef<string | null>(null);
+  const currentEditProductSnapshotRef = useRef<string>('');
+
+  const getAddProductSnapshot = () =>
+    JSON.stringify({
+      newDeviceName,
+      newDeviceCost,
+      newDevicePrice,
+      newDeviceDiscount,
+      newDeviceDiscountStartDate,
+      newDeviceDiscountEndDate,
+      newDeviceCategory,
+      newDeviceType,
+      newDeviceSpecs,
+      newDeviceIsPreOwned,
+      newDeviceAsLowAs,
+      newDeviceWarranty,
+      newDeviceDownpayment,
+      newDeviceImagesCount: newDeviceImages.length,
+      hasDownpaymentImg: Boolean(newDeviceDownpaymentImage),
+      addVariants,
+    });
+
+  const getEditProductSnapshot = (variantsOverride = editVariants) =>
+    JSON.stringify({
+      editDeviceName,
+      editDeviceCost,
+      editDevicePrice,
+      editDeviceDiscount,
+      editDeviceDiscountStartDate,
+      editDeviceDiscountEndDate,
+      editDeviceCategory,
+      editDeviceType,
+      editDeviceSpecs,
+      editDeviceIsPreOwned,
+      editDeviceAsLowAs,
+      editDeviceWarranty,
+      editDeviceDownpayment,
+      editImages: editImages.map((img) => ({ id: img.id, type: img.type, url: img.url })),
+      hasDownpaymentImgFile: Boolean(editDeviceDownpaymentImage),
+      editDeviceDownpaymentImagePreview,
+      editVariants: variantsOverride,
+    });
+
+  const getDiscountSnapshot = () =>
+    JSON.stringify({
+      discountBrandFilter,
+      discountDeviceId,
+      discountVariantId,
+      discountType,
+      discountValue,
+      discountStartDate,
+      discountStartTime,
+      discountEndDate,
+      discountEndTime,
+    });
+
+  currentEditProductSnapshotRef.current = getEditProductSnapshot();
+
+  useEffect(() => {
+    if (isAddModalOpen) {
+      if (addProductInitialSnapshotRef.current === null) {
+        addProductInitialSnapshotRef.current = getAddProductSnapshot();
+      }
+    } else {
+      addProductInitialSnapshotRef.current = null;
+    }
+  }, [isAddModalOpen]);
+
+  useEffect(() => {
+    if (isEditModalOpen) {
+      if (editProductInitialSnapshotRef.current === null) {
+        editProductInitialSnapshotRef.current = getEditProductSnapshot();
+      }
+    } else {
+      editProductInitialSnapshotRef.current = null;
+    }
+  }, [isEditModalOpen]);
+
+  useEffect(() => {
+    if (discountModalOpen) {
+      if (discountInitialSnapshotRef.current === null) {
+        discountInitialSnapshotRef.current = getDiscountSnapshot();
+      }
+    } else {
+      discountInitialSnapshotRef.current = null;
+    }
+  }, [discountModalOpen]);
+
+  const requestCloseModal = (target: 'add_product' | 'edit_product' | 'discount') => {
+    if (target === 'add_product') {
+      const isDirty =
+        addProductInitialSnapshotRef.current !== null &&
+        getAddProductSnapshot() !== addProductInitialSnapshotRef.current;
+      if (!isDirty) {
+        resetAddProductForm();
+        return;
+      }
+    } else if (target === 'edit_product') {
+      const isDirty =
+        editProductInitialSnapshotRef.current !== null &&
+        getEditProductSnapshot() !== editProductInitialSnapshotRef.current;
+      if (!isDirty) {
+        resetEditProductForm();
+        return;
+      }
+    } else if (target === 'discount') {
+      const isDirty =
+        discountInitialSnapshotRef.current !== null &&
+        getDiscountSnapshot() !== discountInitialSnapshotRef.current;
+      if (!isDirty) {
+        resetDiscountForm();
+        return;
+      }
+    }
     setDiscardModalState({ isOpen: true, target });
   };
 
@@ -416,6 +556,8 @@ export default function CashierDevices() {
       resetAddProductForm();
     } else if (discardModalState.target === 'edit_product') {
       resetEditProductForm();
+    } else if (discardModalState.target === 'discount') {
+      resetDiscountForm();
     }
     setDiscardModalState({ isOpen: false, target: null });
   };
@@ -1134,6 +1276,7 @@ export default function CashierDevices() {
     const newPreviews = filesToAdd.map(f => URL.createObjectURL(f));
     setNewDeviceImages(prev => [...prev, ...filesToAdd]);
     setNewDeviceImagePreviews(prev => [...prev, ...newPreviews]);
+    setAddImageValidationError(false);
   };
 
   const handleRemoveAddProductImage = (idx: number) => {
@@ -1163,12 +1306,19 @@ export default function CashierDevices() {
 
   const handleAddProduct = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!newDeviceName || !newDevicePrice || !newDeviceCategory) {
-      alert("Please fill in all required fields.");
+    if (!newDeviceName.trim()) {
+      setAddInvalidUnitFields(['add-name']);
+      focusFieldByKey('add-name');
       return;
     }
-    if (newDeviceImages.length === 0) {
-      alert("Please upload at least 1 product image (1 to 5 images required).");
+    if (!newDeviceCategory) {
+      setAddInvalidUnitFields(['add-category']);
+      focusFieldByKey('add-category');
+      return;
+    }
+    if (!newDevicePrice || Number(newDevicePrice) <= 0) {
+      setAddInvalidUnitFields(['add-price']);
+      focusFieldByKey('add-price');
       return;
     }
 
@@ -1187,12 +1337,21 @@ export default function CashierDevices() {
       if (!validation.valid) {
         setAddUnitValidationError(validation.error || 'Please fill in all required IMEI and Color fields.');
         setAddInvalidUnitFields(validation.invalidFields);
-        alert(validation.error || 'Please fill in all required IMEI and Color fields.');
+        if (validation.invalidFields[0]) {
+          focusFieldByKey(`add-${validation.invalidFields[0]}`);
+        }
         return;
       }
     }
     setAddUnitValidationError(null);
     setAddInvalidUnitFields([]);
+
+    if (newDeviceImages.length === 0) {
+      setAddImageValidationError(true);
+      focusFieldByKey('add-images');
+      return;
+    }
+    setAddImageValidationError(false);
 
     setIsAdding(true);
     const formData = new FormData();
@@ -1363,8 +1522,11 @@ export default function CashierDevices() {
           const colorStockMap: Record<string, Record<string, number>> =
             detail?.branchAvailability?.[activeBranch]?.variantColorStock || {};
 
-          setEditVariants((prev) =>
-            prev.map((v) => {
+          setEditVariants((prev) => {
+            const wasClean =
+              editProductInitialSnapshotRef.current !== null &&
+              editProductInitialSnapshotRef.current === currentEditProductSnapshotRef.current;
+            const next = prev.map((v) => {
               const matchedUnits = branchUnits.filter(
                 (u) =>
                   (v.id && u.variationId === v.id) ||
@@ -1397,8 +1559,12 @@ export default function CashierDevices() {
               }
 
               return { ...v, color: nextColor, unitDetails };
-            })
-          );
+            });
+            if (wasClean) {
+              editProductInitialSnapshotRef.current = getEditProductSnapshot(next);
+            }
+            return next;
+          });
         })
         .catch(() => {});
     }
@@ -1408,8 +1574,19 @@ export default function CashierDevices() {
     e.preventDefault();
     if (!productToEdit) return;
 
-    if (editImages.length === 0) {
-      alert("Please keep or upload at least 1 image for the product (1 to 5 images required).");
+    if (!editDeviceName.trim()) {
+      setEditInvalidUnitFields(['edit-name']);
+      focusFieldByKey('edit-name');
+      return;
+    }
+    if (!editDeviceCategory) {
+      setEditInvalidUnitFields(['edit-category']);
+      focusFieldByKey('edit-category');
+      return;
+    }
+    if (!editDevicePrice || Number(editDevicePrice) <= 0) {
+      setEditInvalidUnitFields(['edit-price']);
+      focusFieldByKey('edit-price');
       return;
     }
 
@@ -1420,12 +1597,21 @@ export default function CashierDevices() {
       if (!validation.valid) {
         setEditUnitValidationError(validation.error || 'Please fill in all required IMEI and Color fields.');
         setEditInvalidUnitFields(validation.invalidFields);
-        alert(validation.error || 'Please fill in all required IMEI and Color fields.');
+        if (validation.invalidFields[0]) {
+          focusFieldByKey(`edit-${validation.invalidFields[0]}`);
+        }
         return;
       }
     }
     setEditUnitValidationError(null);
     setEditInvalidUnitFields([]);
+
+    if (editImages.length === 0) {
+      setEditImageValidationError(true);
+      focusFieldByKey('edit-images');
+      return;
+    }
+    setEditImageValidationError(false);
 
     setIsEditing(true);
     const formData = new FormData();
@@ -2034,7 +2220,7 @@ export default function CashierDevices() {
                                   </span>
                                 )}
                                 {isDiscountActive && (
-                                  <span className="bg-rose-100 text-rose-700 text-[10px] font-black px-2 py-0.5 rounded-full border border-rose-300 flex items-center gap-1 uppercase tracking-wider animate-pulse">
+                                  <span className="bg-rose-100 text-rose-700 text-[10px] font-black px-2 py-0.5 rounded-full border border-rose-300 flex items-center gap-1 uppercase tracking-wider">
                                     <Percent size={11} /> DISCOUNT ({prod.discount}% OFF)
                                   </span>
                                 )}
@@ -2564,7 +2750,7 @@ export default function CashierDevices() {
                             {prod.isPreOwned ? 'Pre-Owned' : 'New'}
                           </span>
                           {isDiscountActive && (
-                            <span className="bg-rose-100 text-rose-700 text-[10px] font-black px-1.5 py-0.5 rounded-full border border-rose-300 flex items-center gap-0.5 uppercase tracking-wider animate-pulse">
+                            <span className="bg-rose-100 text-rose-700 text-[10px] font-black px-1.5 py-0.5 rounded-full border border-rose-300 flex items-center gap-0.5 uppercase tracking-wider">
                               <Percent size={10} /> {prod.discount}% OFF
                             </span>
                           )}
@@ -2892,212 +3078,35 @@ export default function CashierDevices() {
       {/* ========================================================== */}
       {/* 2. ADD DISCOUNT PRODUCT MODAL                             */}
       {/* ========================================================== */}
-      {discountModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white rounded-2xl w-full max-w-xl max-h-[94vh] sm:max-h-[90vh] flex flex-col shadow-2xl border border-purple-100 animate-in zoom-in-95 overflow-hidden">
-            <div className="p-3.5 sm:p-5 bg-gradient-to-r from-purple-800 via-indigo-800 to-purple-900 text-white flex justify-between items-center shrink-0 gap-2">
-              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                <div className="p-2 bg-white/10 rounded-xl shrink-0">
-                  <Percent size={18} className="text-amber-300 sm:w-5 sm:h-5" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="font-bold text-base sm:text-lg leading-tight truncate">Apply Product Discount</h3>
-                  <p className="text-[11px] sm:text-xs text-purple-200 mt-0.5 truncate">Configure discounts for {userBranch} branch</p>
-                </div>
-              </div>
-              <button 
-                onClick={() => setDiscountModalOpen(false)} 
-                className="text-white/80 hover:text-white p-1.5 sm:p-2 rounded-xl hover:bg-white/10 transition-colors cursor-pointer shrink-0"
-                aria-label="Close modal"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveDiscount} className="flex-1 overflow-y-auto p-4 sm:p-6 flex flex-col gap-4 sm:gap-5 text-left">
-              {discountError && (
-                <div className="bg-rose-50 border border-rose-200 text-rose-700 p-3 rounded-xl text-xs font-bold flex items-center gap-2">
-                  <AlertCircle size={16} className="shrink-0 text-rose-600" />
-                  <span>{discountError}</span>
-                </div>
-              )}
-
-              {/* Product Selection */}
-              <div>
-                <label className="text-[11px] sm:text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Select Product *</label>
-                <select
-                  value={discountDeviceId}
-                  onChange={(e) => {
-                    setDiscountDeviceId(e.target.value);
-                    setDiscountVariantId('');
-                  }}
-                  className="w-full border border-gray-300 rounded-xl p-2.5 text-xs sm:text-sm font-bold text-gray-800 outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer truncate bg-white"
-                  required
-                >
-                  {allEligibleProducts.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({p.category?.name || p.type || 'Device'}) — ₱{Number(p.price || 0).toLocaleString()}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Storage Variant Target (Optional) */}
-              {(() => {
-                const selectedProd = allEligibleProducts.find(p => p.id === discountDeviceId);
-                const vars = selectedProd?.variations || [];
-                if (vars.length === 0) return null;
-                return (
-                  <div>
-                    <label className="text-[11px] sm:text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Target Storage Variant (Optional)</label>
-                    <select
-                      value={discountVariantId}
-                      onChange={(e) => setDiscountVariantId(e.target.value)}
-                      className="w-full border border-gray-300 rounded-xl p-2.5 text-xs sm:text-sm font-medium text-gray-800 outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer truncate bg-white"
-                    >
-                      <option value="">All Storage Variants (Base Model)</option>
-                      {vars.map((v: any) => (
-                        <option key={v.id} value={v.id}>
-                          {v.name} ({v.productId || 'Variant'}) — ₱{Number(v.price || selectedProd.price).toLocaleString()}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                );
-              })()}
-
-              {/* Discount Type & Value */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                <div>
-                  <label className="text-[11px] sm:text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Discount Type *</label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setDiscountType('PERCENTAGE')}
-                      className={`py-2 rounded-xl text-xs font-bold transition-all cursor-pointer border ${discountType === 'PERCENTAGE' ? 'bg-[#5c0099] text-white border-[#5c0099] shadow-sm' : 'bg-gray-50 text-gray-700 border-gray-300 hover:bg-gray-100'}`}
-                    >
-                      Percentage (%)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDiscountType('FIXED')}
-                      className={`py-2 rounded-xl text-xs font-bold transition-all cursor-pointer border ${discountType === 'FIXED' ? 'bg-[#5c0099] text-white border-[#5c0099] shadow-sm' : 'bg-gray-50 text-gray-700 border-gray-300 hover:bg-gray-100'}`}
-                    >
-                      Fixed Amount (₱)
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="text-[11px] sm:text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">
-                    {discountType === 'PERCENTAGE' ? 'Discount Percentage (%) *' : 'Discount Amount (₱ < 2,000) *'}
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max={discountType === 'PERCENTAGE' ? 99 : 1999}
-                    step={discountType === 'PERCENTAGE' ? '1' : '0.01'}
-                    placeholder={discountType === 'PERCENTAGE' ? 'e.g. 50' : 'e.g. 500'}
-                    value={discountValue}
-                    onChange={(e) => setDiscountValue(e.target.value)}
-                    className="w-full border border-gray-300 rounded-xl p-2.5 text-xs sm:text-sm font-bold text-[#5c0099] outline-none focus:ring-2 focus:ring-purple-500 bg-white"
-                    required
-                  />
-                </div>
-              </div>
-
-              {/* Start & End Dates */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                <div>
-                  <label className="text-[11px] sm:text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Start Date & Time *</label>
-                  <div className="grid grid-cols-5 gap-2">
-                    <input
-                      type="date"
-                      value={discountStartDate}
-                      onChange={(e) => setDiscountStartDate(e.target.value)}
-                      className="col-span-3 border border-gray-300 rounded-xl px-2.5 py-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-purple-500 bg-white"
-                      required
-                    />
-                    <input
-                      type="time"
-                      value={discountStartTime}
-                      onChange={(e) => setDiscountStartTime(e.target.value)}
-                      className="col-span-2 border border-gray-300 rounded-xl px-2.5 py-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-purple-500 bg-white min-w-0"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="text-[11px] sm:text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">End Date & Time *</label>
-                  <div className="grid grid-cols-5 gap-2">
-                    <input
-                      type="date"
-                      value={discountEndDate}
-                      onChange={(e) => setDiscountEndDate(e.target.value)}
-                      className="col-span-3 border border-gray-300 rounded-xl px-2.5 py-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-purple-500 bg-white"
-                      required
-                    />
-                    <input
-                      type="time"
-                      value={discountEndTime}
-                      onChange={(e) => setDiscountEndTime(e.target.value)}
-                      className="col-span-2 border border-gray-300 rounded-xl px-2.5 py-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-purple-500 bg-white min-w-0"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Live Preview Box */}
-              {(() => {
-                const selectedProd = allEligibleProducts.find(p => p.id === discountDeviceId);
-                if (!selectedProd) return null;
-                const basePrice = Number(selectedProd.price || 0);
-                const numVal = parseFloat(discountValue) || 0;
-                let discountedPrice = basePrice;
-                if (discountType === 'PERCENTAGE' && numVal > 0) {
-                  discountedPrice = Math.max(0, Math.round(basePrice * (1 - numVal / 100)));
-                } else if (discountType === 'FIXED' && numVal > 0) {
-                  discountedPrice = Math.max(0, Math.round(basePrice - numVal));
-                }
-
-                return (
-                  <div className="bg-purple-50/70 border border-purple-200 rounded-xl p-3.5 sm:p-4 flex flex-col gap-2">
-                    <span className="text-[10px] sm:text-xs font-bold text-purple-900 uppercase tracking-wider">Live Discount Preview</span>
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div>
-                        <span className="text-xs text-gray-500 line-through">₱ {basePrice.toLocaleString()}</span>
-                        <div className="text-lg font-black text-[#5c0099]">
-                          ₱ {discountedPrice.toLocaleString()}
-                        </div>
-                      </div>
-                      <span className="bg-rose-100 text-rose-700 text-xs font-black px-3 py-1 rounded-full border border-rose-300 self-start sm:self-auto">
-                        {discountType === 'PERCENTAGE' ? `${numVal}% OFF` : `₱${numVal} OFF`}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })()}
-
-              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:gap-3 pt-2 border-t border-gray-100">
-                <button
-                  type="button"
-                  onClick={() => setDiscountModalOpen(false)}
-                  className="w-full sm:w-auto px-5 py-2.5 border border-gray-300 rounded-xl text-xs sm:text-sm font-bold text-gray-700 hover:bg-gray-50 cursor-pointer text-center"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSavingDiscount}
-                  className="w-full sm:w-auto px-6 py-2.5 bg-gradient-to-r from-purple-700 to-indigo-700 hover:from-purple-800 hover:to-indigo-800 text-white rounded-xl text-xs sm:text-sm font-bold shadow-sm transition-all cursor-pointer disabled:opacity-50 text-center"
-                >
-                  {isSavingDiscount ? 'Applying...' : 'Save & Apply Discount'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <AddDiscountModal
+        isOpen={discountModalOpen}
+        onClose={() => requestCloseModal('discount')}
+        onSubmit={handleSaveDiscount}
+        products={allEligibleProducts.length > 0 ? allEligibleProducts : products}
+        categories={categories}
+        discountBrandFilter={discountBrandFilter}
+        setDiscountBrandFilter={setDiscountBrandFilter}
+        discountDeviceId={discountDeviceId}
+        setDiscountDeviceId={setDiscountDeviceId}
+        discountVariantId={discountVariantId}
+        setDiscountVariantId={setDiscountVariantId}
+        discountType={discountType}
+        setDiscountType={setDiscountType}
+        discountValue={discountValue}
+        setDiscountValue={setDiscountValue}
+        discountStartDate={discountStartDate}
+        setDiscountStartDate={setDiscountStartDate}
+        discountStartTime={discountStartTime}
+        setDiscountStartTime={setDiscountStartTime}
+        discountEndDate={discountEndDate}
+        setDiscountEndDate={setDiscountEndDate}
+        discountEndTime={discountEndTime}
+        setDiscountEndTime={setDiscountEndTime}
+        discountError={discountError}
+        isSavingDiscount={isSavingDiscount}
+        isSuperAdmin={false}
+        userBranch={userBranch}
+      />
 
       {/* ========================================================== */}
       {/* 3. ACTIVE DISCOUNTS MANAGER MODAL                         */}
@@ -3638,17 +3647,25 @@ export default function CashierDevices() {
               </button>
             </div>
 
-            <form onSubmit={handleAddProduct} className="flex-1 overflow-y-auto p-6 flex flex-col gap-5 text-left">
+            <form onSubmit={handleAddProduct} noValidate className="flex-1 overflow-y-auto p-6 flex flex-col gap-5 text-left">
               {/* Basic Details */}
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div className="md:col-span-2">
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Product Name / Model *</label>
                   <input
                     type="text"
+                    data-field-key="add-name"
                     placeholder="e.g. iPhone 13 Pro Max"
                     value={newDeviceName}
-                    onChange={(e) => setNewDeviceName(e.target.value)}
-                    className="w-full border border-gray-300 bg-white text-gray-900 placeholder-gray-400 rounded-xl p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-purple-500 shadow-2xs"
+                    onChange={(e) => {
+                      setNewDeviceName(e.target.value);
+                      if (addInvalidUnitFields.includes('add-name')) {
+                        setAddInvalidUnitFields(prev => prev.filter(k => k !== 'add-name'));
+                      }
+                    }}
+                    className={`w-full border bg-white text-gray-900 placeholder-gray-400 rounded-xl p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-purple-500 shadow-2xs ${
+                      addInvalidUnitFields.includes('add-name') ? 'border-rose-400 bg-rose-50/70' : 'border-gray-300'
+                    }`}
                     required
                   />
                 </div>
@@ -3675,9 +3692,17 @@ export default function CashierDevices() {
                     </button>
                   </div>
                   <select
+                    data-field-key="add-category"
                     value={newDeviceCategory}
-                    onChange={(e) => setNewDeviceCategory(e.target.value)}
-                    className="w-full border border-gray-300 bg-white text-gray-900 rounded-xl p-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer shadow-2xs"
+                    onChange={(e) => {
+                      setNewDeviceCategory(e.target.value);
+                      if (addInvalidUnitFields.includes('add-category')) {
+                        setAddInvalidUnitFields(prev => prev.filter(k => k !== 'add-category'));
+                      }
+                    }}
+                    className={`w-full border bg-white text-gray-900 rounded-xl p-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer shadow-2xs ${
+                      addInvalidUnitFields.includes('add-category') ? 'border-rose-400 bg-rose-50/70' : 'border-gray-300'
+                    }`}
                     required
                   >
                     <option value="">Select Brand...</option>
@@ -3700,13 +3725,19 @@ export default function CashierDevices() {
                   <input
                     type="number"
                     min="0"
+                    data-field-key="add-price"
                     placeholder="5999"
                     value={newDevicePrice}
                     onChange={(e) => {
                       setNewDevicePrice(e.target.value);
                       setNewDeviceCost(e.target.value);
+                      if (addInvalidUnitFields.includes('add-price')) {
+                        setAddInvalidUnitFields(prev => prev.filter(k => k !== 'add-price'));
+                      }
                     }}
-                    className="w-full bg-white border border-purple-300 rounded-xl p-2.5 text-sm font-bold text-[#5c0099] outline-none focus:ring-2 focus:ring-purple-500 placeholder:text-gray-400"
+                    className={`w-full bg-white border rounded-xl p-2.5 text-sm font-bold text-[#5c0099] outline-none focus:ring-2 focus:ring-purple-500 placeholder:text-gray-400 ${
+                      addInvalidUnitFields.includes('add-price') ? 'border-rose-400 bg-rose-50/70' : 'border-purple-300'
+                    }`}
                     required
                   />
                 </div>
@@ -3886,6 +3917,7 @@ export default function CashierDevices() {
                                     type="text"
                                     inputMode="numeric"
                                     maxLength={16}
+                                    data-field-key={`add-imei-${idx}-${uIdx}`}
                                     value={detail.imei || ''}
                                     onChange={(e) => {
                                       const cleanImei = e.target.value.replace(/\D/g, '').slice(0, 16);
@@ -3905,6 +3937,7 @@ export default function CashierDevices() {
                                   />
                                   <input
                                     type="text"
+                                    data-field-key={`add-color-${idx}-${uIdx}`}
                                     value={detail.color ?? v.color ?? ''}
                                     onChange={(e) => {
                                       const updated = [...addVariants];
@@ -4073,6 +4106,7 @@ export default function CashierDevices() {
                                                 type="text"
                                                 inputMode="numeric"
                                                 maxLength={16}
+                                                data-field-key={`add-imei-${idx}-${uIdx}`}
                                                 value={detail.imei || ''}
                                                 onChange={(e) => {
                                                   const cleanImei = e.target.value.replace(/\D/g, '').slice(0, 16);
@@ -4099,6 +4133,7 @@ export default function CashierDevices() {
                                               }`}>Color <span className="text-rose-500">*</span></span>
                                               <input
                                                 type="text"
+                                                data-field-key={`add-color-${idx}-${uIdx}`}
                                                 value={detail.color ?? v.color ?? ''}
                                                 onChange={(e) => {
                                                   const updated = [...addVariants];
@@ -4131,12 +4166,21 @@ export default function CashierDevices() {
               </div>
 
               {/* Product Images (1 to 5 Images) */}
-              <div className="bg-purple-50/50 p-4 rounded-2xl border border-purple-200 flex flex-col gap-3">
+              <div
+                data-field-key="add-images"
+                className={`p-4 rounded-2xl border flex flex-col gap-3 transition-colors ${
+                  addImageValidationError
+                    ? 'bg-rose-50/50 border-rose-400 ring-1 ring-rose-300'
+                    : 'bg-purple-50/50 border-purple-200'
+                }`}
+              >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <ImageIcon size={18} className="text-[#5c0099]" />
+                    <ImageIcon size={18} className={addImageValidationError ? 'text-rose-600' : 'text-[#5c0099]'} />
                     <h4 className="font-bold text-sm text-gray-900 uppercase tracking-wider">
-                      Product Images * <span className="text-xs font-normal text-gray-500 normal-case">({newDeviceImages.length}/5 uploaded, 1 required)</span>
+                      Product Images * <span className={`text-xs font-normal normal-case ${addImageValidationError ? 'text-rose-600 font-bold' : 'text-gray-500'}`}>
+                        ({newDeviceImages.length}/5 uploaded, 1 required{addImageValidationError ? ' — Please upload at least 1 image' : ''})
+                      </span>
                     </h4>
                   </div>
                   {newDeviceImages.length < 5 && (
@@ -4297,15 +4341,23 @@ export default function CashierDevices() {
               </button>
             </div>
 
-            <form onSubmit={handleEditProductSubmit} className="flex-1 overflow-y-auto p-6 flex flex-col gap-5 text-left">
+            <form onSubmit={handleEditProductSubmit} noValidate className="flex-1 overflow-y-auto p-6 flex flex-col gap-5 text-left">
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div className="md:col-span-2">
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Product Name / Model *</label>
                   <input
                     type="text"
+                    data-field-key="edit-name"
                     value={editDeviceName}
-                    onChange={(e) => setEditDeviceName(e.target.value)}
-                    className="w-full border border-gray-300 bg-white text-gray-900 placeholder-gray-400 rounded-xl p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-purple-500 shadow-2xs"
+                    onChange={(e) => {
+                      setEditDeviceName(e.target.value);
+                      if (editInvalidUnitFields.includes('edit-name')) {
+                        setEditInvalidUnitFields(prev => prev.filter(k => k !== 'edit-name'));
+                      }
+                    }}
+                    className={`w-full border bg-white text-gray-900 placeholder-gray-400 rounded-xl p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-purple-500 shadow-2xs ${
+                      editInvalidUnitFields.includes('edit-name') ? 'border-rose-400 bg-rose-50/70' : 'border-gray-300'
+                    }`}
                     required
                   />
                 </div>
@@ -4323,9 +4375,17 @@ export default function CashierDevices() {
                 <div>
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Brand / Category *</label>
                   <select
+                    data-field-key="edit-category"
                     value={editDeviceCategory}
-                    onChange={(e) => setEditDeviceCategory(e.target.value)}
-                    className="w-full border border-gray-300 bg-white text-gray-900 rounded-xl p-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer shadow-2xs"
+                    onChange={(e) => {
+                      setEditDeviceCategory(e.target.value);
+                      if (editInvalidUnitFields.includes('edit-category')) {
+                        setEditInvalidUnitFields(prev => prev.filter(k => k !== 'edit-category'));
+                      }
+                    }}
+                    className={`w-full border bg-white text-gray-900 rounded-xl p-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer shadow-2xs ${
+                      editInvalidUnitFields.includes('edit-category') ? 'border-rose-400 bg-rose-50/70' : 'border-gray-300'
+                    }`}
                     required
                   >
                     <option value="">Select Brand...</option>
@@ -4359,9 +4419,17 @@ export default function CashierDevices() {
                   <input
                     type="number"
                     min="0"
+                    data-field-key="edit-price"
                     value={editDevicePrice}
-                    onChange={(e) => setEditDevicePrice(e.target.value)}
-                    className="w-full border border-gray-300 bg-white text-[#5c0099] placeholder-gray-400 rounded-xl p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-purple-500 shadow-2xs"
+                    onChange={(e) => {
+                      setEditDevicePrice(e.target.value);
+                      if (editInvalidUnitFields.includes('edit-price')) {
+                        setEditInvalidUnitFields(prev => prev.filter(k => k !== 'edit-price'));
+                      }
+                    }}
+                    className={`w-full border bg-white text-[#5c0099] placeholder-gray-400 rounded-xl p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-purple-500 shadow-2xs ${
+                      editInvalidUnitFields.includes('edit-price') ? 'border-rose-400 bg-rose-50/70' : 'border-gray-300'
+                    }`}
                     required
                   />
                 </div>
@@ -4554,6 +4622,7 @@ export default function CashierDevices() {
                                                   type="text"
                                                   inputMode="numeric"
                                                   maxLength={16}
+                                                  data-field-key={`edit-imei-${idx}-${uIdx}`}
                                                   value={detail.imei || ''}
                                                   onChange={(e) => {
                                                     const cleanImei = e.target.value.replace(/\D/g, '').slice(0, 16);
@@ -4580,6 +4649,7 @@ export default function CashierDevices() {
                                                 }`}>Color <span className="text-rose-500">*</span></span>
                                                 <input
                                                   type="text"
+                                                  data-field-key={`edit-color-${idx}-${uIdx}`}
                                                   value={detail.color ?? v.color ?? ''}
                                                   onChange={(e) => {
                                                     const updated = [...editVariants];
@@ -4617,9 +4687,19 @@ export default function CashierDevices() {
               </div>
 
               {/* Photos Edit */}
-              <div className="flex flex-col gap-2">
+              <div
+                data-field-key="edit-images"
+                className={`flex flex-col gap-2 rounded-2xl p-3 border transition-colors ${
+                  editImageValidationError
+                    ? 'bg-rose-50/50 border-rose-400 ring-1 ring-rose-300'
+                    : 'border-transparent'
+                }`}
+              >
                 <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block">
-                  Product Photos (1 to 5 Images) *
+                  Product Photos (1 to 5 Images) *{' '}
+                  {editImageValidationError && (
+                    <span className="text-rose-600 font-bold normal-case">— Please upload at least 1 image</span>
+                  )}
                 </label>
                 <div className="flex flex-wrap items-center gap-3">
                   {editImages.map((item, idx) => (
@@ -4654,6 +4734,7 @@ export default function CashierDevices() {
                               file
                             }));
                             setEditImages(prev => [...prev, ...toAdd]);
+                            setEditImageValidationError(false);
                           }
                         }}
                         className="hidden"

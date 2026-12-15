@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import { canonicalizeRepairStatus, buildRepairSmsMessage } from './sms-utils';
 
 const transporter = nodemailer.createTransport({
   service: 'gmail',
@@ -8,7 +9,30 @@ const transporter = nodemailer.createTransport({
   },
 });
 
-export const sendNotificationEmail = async (to: string, deviceName: string, progress: string, isNew: boolean, baseUrl?: string) => {
+function escapeHtml(value: string): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export interface RepairNotificationEmailOptions {
+  customerName?: string;
+  repairReference?: string;
+  branchName?: string;
+  technicianName?: string;
+}
+
+export const sendNotificationEmail = async (
+  to: string,
+  deviceName: string,
+  progress: string,
+  isNew: boolean,
+  baseUrl?: string,
+  options?: RepairNotificationEmailOptions
+) => {
   if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
     console.error("GMAIL_USER or GMAIL_APP_PASSWORD is not set");
     return;
@@ -17,55 +41,123 @@ export const sendNotificationEmail = async (to: string, deviceName: string, prog
   const hostUrl = baseUrl || process.env.NEXT_PUBLIC_APP_URL || "https://graphix-management-web.vercel.app";
   const monitoringLink = `${hostUrl}/customer/monitoring`;
 
-  let subject = '';
-  let text = '';
-  let html = '';
+  const customerName = options?.customerName?.trim() || 'Valued Customer';
+  const branchName = (options?.branchName?.trim() || 'Tagoloan').replace(/\s+branch$/i, '');
+  const repairReference = options?.repairReference?.trim() || 'N/A';
+  const technicianName = options?.technicianName?.trim() || '';
+  const trimmedProgress = (progress || '').trim();
+  const canonicalStatus = canonicalizeRepairStatus(trimmedProgress);
 
-  if (isNew) {
-    subject = `Graphix Management - Repair Started for ${deviceName}`;
-    text = `Hello,\n\nWe have received your device (${deviceName}) and started the repair process. Current progress: ${progress}.\n\nYou can track the progress live at:\n${monitoringLink}\n\nThank you,\nGraphix Team`;
-    html = `
-      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 10px;">
-        <h2 style="color: #bd00ff;">Repair Started</h2>
-        <p>Hello,</p>
-        <p>We have successfully registered your device <strong>${deviceName}</strong> into our system and the repair process has begun.</p>
-        <p><strong>Current Status/Progress:</strong> ${progress}</p>
-        <p>You can track the live progress at any time by clicking the button below:</p>
-        <div style="text-align: center; margin: 25px 0;">
-          <a href="${monitoringLink}" style="background-color: #bd00ff; color: white; padding: 12px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block; font-size: 16px; box-shadow: 0 4px 6px rgba(189,0,255,0.2);">Track Live Progress</a>
-        </div>
-        <p>Or copy and paste this link into your browser:</p>
-        <p style="word-break: break-all;"><a href="${monitoringLink}">${monitoringLink}</a></p>
-        <br/>
-        <p>Thank you,</p>
-        <p><strong>Graphix Management Team</strong></p>
-      </div>
-    `;
+  let smsAlignedBody = '';
+  if (canonicalStatus) {
+    smsAlignedBody = buildRepairSmsMessage({
+      status: canonicalStatus,
+      customerName,
+      deviceName,
+      repairReference,
+      branchName,
+    });
+  } else if (trimmedProgress.toLowerCase() === 'accepted') {
+    smsAlignedBody = `GraphiX Store: Hello ${customerName}, your gadget repair request for ${deviceName} (${repairReference}) has been accepted at our ${branchName} Branch. Our team will proceed with diagnostic evaluation shortly.`;
+  } else if (isNew) {
+    smsAlignedBody = `GraphiX Store: Hello ${customerName}, we have received your gadget (${deviceName}) at our ${branchName} Branch and started the repair process. Current status: ${trimmedProgress || 'Pending'}. Reference: ${repairReference}.`;
   } else {
-    subject = `Graphix Management - Progress Update for ${deviceName}`;
-    text = `Hello,\n\nThere is an update on your device (${deviceName}). Current progress: ${progress}.\n\nYou can track the progress live at:\n${monitoringLink}\n\nThank you,\nGraphix Team`;
-    html = `
-      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 10px;">
-        <h2 style="color: #bd00ff;">Repair Progress Update</h2>
-        <p>Hello,</p>
-        <p>There has been an update regarding your device: <strong>${deviceName}</strong>.</p>
-        <p><strong>New Progress:</strong> ${progress}</p>
-        <p>You can track the live progress at any time by clicking the button below:</p>
-        <div style="text-align: center; margin: 25px 0;">
-          <a href="${monitoringLink}" style="background-color: #bd00ff; color: white; padding: 12px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block; font-size: 16px; box-shadow: 0 4px 6px rgba(189,0,255,0.2);">Track Live Progress</a>
-        </div>
-        <p>Or copy and paste this link into your browser:</p>
-        <p style="word-break: break-all;"><a href="${monitoringLink}">${monitoringLink}</a></p>
-        <br/>
-        <p>Thank you,</p>
-        <p><strong>Graphix Management Team</strong></p>
-      </div>
-    `;
+    smsAlignedBody = `GraphiX Store: Hello ${customerName}, your gadget (${deviceName}) repair status has been updated to ${trimmedProgress || 'Repair Update'} at our ${branchName} Branch. Reference: ${repairReference}.`;
   }
+
+  const cardBodyText = smsAlignedBody.replace(/^GraphiX Store:\s*/i, '');
+
+  const badgeLabel = canonicalStatus || trimmedProgress || 'Repair Update';
+  let statusHeadline = isNew ? 'Repair Started' : 'Repair Progress Update';
+  let badgeStyle = { bg: '#f5f3ff', text: '#6d28d9', border: '#ddd6fe' };
+
+  if (canonicalStatus === 'Diagnostic') {
+    statusHeadline = 'Diagnostic Evaluation';
+    badgeStyle = { bg: '#eef2ff', text: '#4338ca', border: '#c7d2fe' };
+  } else if (canonicalStatus === 'Repairing') {
+    statusHeadline = 'Repair in Progress';
+    badgeStyle = { bg: '#f3e8ff', text: '#7e22ce', border: '#d8b4fe' };
+  } else if (canonicalStatus === 'Completed') {
+    statusHeadline = 'Repair Completed';
+    badgeStyle = { bg: '#ecfdf5', text: '#047857', border: '#a7f3d0' };
+  } else if (canonicalStatus === 'Cancelled' || trimmedProgress.toLowerCase() === 'rejected') {
+    statusHeadline = 'Repair Cancelled';
+    badgeStyle = { bg: '#fff1f2', text: '#be123c', border: '#fecdd3' };
+  } else if (trimmedProgress.toLowerCase() === 'accepted') {
+    statusHeadline = 'Repair Request Accepted';
+    badgeStyle = { bg: '#f5f3ff', text: '#6d28d9', border: '#ddd6fe' };
+  }
+
+  const refSuffix = repairReference !== 'N/A' ? ` (${repairReference})` : '';
+  const subject = `GraphiX Store — ${statusHeadline}${refSuffix} | ${deviceName}`;
+  const text = `${smsAlignedBody}\n\nTrack your repair progress live:\n${monitoringLink}\n\nGraphiX Store — ${branchName} Branch`;
+
+  const summaryRows = [
+    ...(repairReference !== 'N/A'
+      ? `<tr>
+          <td style="padding: 6px 0; color: #6b7280; font-size: 13px; width: 140px;">Reference No.</td>
+          <td style="padding: 6px 0; color: #111827; font-size: 13px; font-weight: 700; font-family: 'Courier New', Courier, monospace;">${escapeHtml(repairReference)}</td>
+        </tr>`
+      : ''),
+    `<tr>
+      <td style="padding: 6px 0; color: #6b7280; font-size: 13px; width: 140px;">Device</td>
+      <td style="padding: 6px 0; color: #111827; font-size: 13px; font-weight: 700;">${escapeHtml(deviceName)}</td>
+    </tr>`,
+    `<tr>
+      <td style="padding: 6px 0; color: #6b7280; font-size: 13px; width: 140px;">Current Status</td>
+      <td style="padding: 6px 0; color: ${badgeStyle.text}; font-size: 13px; font-weight: 700;">${escapeHtml(badgeLabel)}</td>
+    </tr>`,
+    `<tr>
+      <td style="padding: 6px 0; color: #6b7280; font-size: 13px; width: 140px;">Branch</td>
+      <td style="padding: 6px 0; color: #111827; font-size: 13px; font-weight: 600;">${escapeHtml(branchName)} Branch</td>
+    </tr>`,
+    ...(technicianName
+      ? `<tr>
+          <td style="padding: 6px 0; color: #6b7280; font-size: 13px; width: 140px;">Technician</td>
+          <td style="padding: 6px 0; color: #111827; font-size: 13px; font-weight: 600;">${escapeHtml(technicianName)}</td>
+        </tr>`
+      : ''),
+  ].join('');
+
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 28px; border: 1px solid #ede9fe; border-radius: 16px; background: #ffffff;">
+      <div style="text-align: center; margin-bottom: 18px;">
+        <span style="display: inline-block; background: #f3e8ff; color: #7e22ce; font-size: 11px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; padding: 6px 14px; border-radius: 999px;">
+          GRAPHIX STORE &bull; REPAIR NOTIFICATION
+        </span>
+      </div>
+      <h2 style="color: #111827; text-align: center; margin: 0 0 10px; font-size: 22px;">${escapeHtml(statusHeadline)}</h2>
+      <div style="text-align: center; margin-bottom: 20px;">
+        <span style="display: inline-block; background: ${badgeStyle.bg}; color: ${badgeStyle.text}; border: 1px solid ${badgeStyle.border}; font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: 999px;">
+          ${escapeHtml(badgeLabel)}
+        </span>
+      </div>
+      <p style="color: #374151; font-size: 14px; line-height: 1.65; margin: 0 0 20px;">
+        ${escapeHtml(cardBodyText)}
+      </p>
+      <div style="background: #faf5ff; border: 1px solid #ede9fe; border-radius: 12px; padding: 14px 18px; margin: 0 0 24px;">
+        <table style="width: 100%; border-collapse: collapse;">
+          ${summaryRows}
+        </table>
+      </div>
+      <div style="text-align: center; margin: 24px 0;">
+        <a href="${escapeHtml(monitoringLink)}" style="background-color: #7c3aed; color: #ffffff; padding: 12px 28px; text-decoration: none; border-radius: 10px; font-weight: bold; display: inline-block; font-size: 15px;">Track Live Progress</a>
+      </div>
+      <p style="color: #6b7280; font-size: 12px; text-align: center; margin: 0 0 6px;">Or open this link in your browser:</p>
+      <p style="word-break: break-all; font-size: 12px; text-align: center; margin: 0 0 20px;">
+        <a href="${escapeHtml(monitoringLink)}" style="color: #7c3aed;">${escapeHtml(monitoringLink)}</a>
+      </p>
+      <hr style="border: none; border-top: 1px solid #f3f4f6; margin: 20px 0;" />
+      <p style="color: #9ca3af; text-align: center; font-size: 12px; margin: 0;">
+        Thank you for choosing us!<br/>
+        <strong style="color: #4b5563;">GraphiX Store &mdash; ${escapeHtml(branchName)} Branch</strong>
+      </p>
+    </div>
+  `;
 
   try {
     const info = await transporter.sendMail({
-      from: '"Graphix PC Repair" <' + process.env.GMAIL_USER + '>',
+      from: '"GraphiX Store" <' + process.env.GMAIL_USER + '>',
       to,
       subject,
       text,
@@ -109,7 +201,7 @@ export const sendPasswordResetEmail = async (to: string, token: string, baseUrl:
 
   try {
     const info = await transporter.sendMail({
-      from: '"Graphix PC Repair" <' + process.env.GMAIL_USER + '>',
+      from: '"GraphiX Store" <' + process.env.GMAIL_USER + '>',
       to,
       subject,
       text,
@@ -162,7 +254,7 @@ export const sendPasswordResetOtpEmail = async (to: string, otp: string) => {
 
   try {
     const info = await transporter.sendMail({
-      from: '"Graphix Management" <' + process.env.GMAIL_USER + '>',
+      from: '"GraphiX Store" <' + process.env.GMAIL_USER + '>',
       to,
       subject,
       text,
@@ -206,7 +298,7 @@ export const sendDownpaymentEmail = async (to: string, deviceName: string, downp
 
   try {
     const info = await transporter.sendMail({
-      from: '"Graphix Management" <' + process.env.GMAIL_USER + '>',
+      from: '"GraphiX Store" <' + process.env.GMAIL_USER + '>',
       to,
       subject,
       text,

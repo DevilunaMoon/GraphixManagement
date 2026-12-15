@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { FadeArc } from '../../components/ui/FadeArc';
+import { GRAPHIX_LOGO_BASE64 } from '../../lib/graphix-logo-base64';
 
 interface PurchaseDetails {
   id: string;
@@ -31,7 +32,7 @@ function CustomerDownpaymentConfirmedContent() {
   const searchParams = useSearchParams();
   const navigate = router.push;
   const receiptRef = useRef<HTMLDivElement>(null);
-  
+
   const method = searchParams.get('method') || 'Cash';
   const purchaseId = searchParams.get('id');
 
@@ -41,8 +42,8 @@ function CustomerDownpaymentConfirmedContent() {
   useEffect(() => {
     const fetchLatestPurchase = async () => {
       try {
-        const url = purchaseId 
-          ? `/api/purchases/latest?id=${purchaseId}` 
+        const url = purchaseId
+          ? `/api/purchases/latest?id=${purchaseId}`
           : '/api/purchases/latest';
         const res = await fetch(url);
         if (res.ok) {
@@ -74,7 +75,19 @@ function CustomerDownpaymentConfirmedContent() {
       const canvas = await html2canvas(content, {
         scale: 3, // High quality scale
         useCORS: true,
-        backgroundColor: '#ffffff'
+        backgroundColor: '#ffffff',
+        onclone: (clonedDoc) => {
+          const root = clonedDoc.getElementById('thermal-receipt-container');
+          if (root) {
+            root.style.overflow = 'visible';
+            root.style.lineHeight = '1.5';
+            root.querySelectorAll('*').forEach((el: any) => {
+              if (el.style) {
+                el.style.overflow = 'visible';
+              }
+            });
+          }
+        }
       });
 
       // Restore styling
@@ -118,7 +131,7 @@ function CustomerDownpaymentConfirmedContent() {
           <h3 className="text-red-700 font-bold text-lg m-0 mb-1">Invoice Generation Failed</h3>
           <p className="text-gray-600 text-sm m-0">No active downpayment records could be loaded for this session.</p>
         </div>
-        <button 
+        <button
           onClick={() => navigate('/customer/dashboard')}
           className="px-6 py-3 bg-[#bd00ff] text-white font-bold rounded-xl cursor-pointer hover:bg-[#9c00d6] transition-colors border-none shadow-sm"
         >
@@ -145,7 +158,7 @@ function CustomerDownpaymentConfirmedContent() {
       if (parsed && typeof parsed === 'object') {
         return Object.values(parsed).map((v: any) => v.name).join(', ');
       }
-    } catch (e) {}
+    } catch (e) { }
     return variationsStr;
   };
 
@@ -160,7 +173,7 @@ function CustomerDownpaymentConfirmedContent() {
 
   return (
     <div className="min-h-screen bg-[#f4f5f7] flex justify-center items-center p-6 font-['Inter']">
-      
+
       {/* Thermal Receipt Print Styles */}
       <style>{`
         @media print {
@@ -191,12 +204,12 @@ function CustomerDownpaymentConfirmedContent() {
       `}</style>
 
       {/* On-screen visual Card */}
-      <div 
+      <div
         id="receipt-content"
         ref={receiptRef}
         className="w-full max-w-[530px] bg-white rounded-3xl p-8 md:p-10 shadow-lg border border-gray-100 flex flex-col items-center gap-8 relative overflow-hidden print:hidden"
       >
-        
+
         {/* Top Decorative Arc */}
         <div className="absolute top-0 left-0 right-0 h-4 bg-gradient-to-r from-[#bd00ff] to-[#01f0ff]"></div>
 
@@ -244,14 +257,14 @@ function CustomerDownpaymentConfirmedContent() {
         </div>
 
         <div className="w-full flex flex-col sm:flex-row gap-4 no-print mt-2">
-          <button 
+          <button
             onClick={handleDownload}
             className="flex-1 flex justify-center items-center gap-2 py-4 border-none bg-[#bd00ff] text-white font-bold text-lg rounded-xl cursor-pointer hover:bg-[#9c00d6] transition-colors"
           >
             <Download size={22} />
             Download Receipt
           </button>
-          <button 
+          <button
             onClick={() => navigate('/customer/dashboard')}
             className="flex-1 flex justify-center items-center py-4 border-2 border-[#bd00ff] bg-white text-[#bd00ff] font-bold text-lg rounded-xl cursor-pointer hover:bg-purple-50 transition-colors"
           >
@@ -274,6 +287,15 @@ function CustomerDownpaymentConfirmedContent() {
           margin: "0 auto"
         }}>
           <div style={{ textAlign: "center", marginBottom: "12px" }}>
+            {GRAPHIX_LOGO_BASE64 && (
+              <div style={{ display: "flex", justifyContent: "center", marginBottom: "6px" }}>
+                <img
+                  src={GRAPHIX_LOGO_BASE64}
+                  alt="GraphiX Logo"
+                  style={{ width: "44px", height: "44px", borderRadius: "9999px", objectFit: "cover", border: "1px solid #e5e7eb" }}
+                />
+              </div>
+            )}
             <div style={{ fontWeight: "bold", fontSize: "14px", letterSpacing: "1px" }}>GRAPHIX STORE</div>
             <div style={{ fontSize: "10px", marginTop: "2px" }}>MIN: 22112113365644135</div>
             <div style={{ fontSize: "10px" }}>DATE: {new Date(purchase.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</div>

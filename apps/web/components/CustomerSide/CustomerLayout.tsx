@@ -325,7 +325,7 @@ export default function CustomerLayout({ children, user }: { children: React.Rea
       </aside>
 
       {/* Main Content Area */}
-      <main className={`flex-1 transition-all duration-300 min-h-screen flex flex-col pt-[60px] md:pt-0 w-full overflow-x-hidden ${
+      <main className={`flex-1 transition-all duration-300 min-h-screen flex flex-col pt-[60px] md:pt-0 w-full overflow-x-clip ${
         isCollapsed ? 'md:ml-[84px] md:w-[calc(100%-84px)]' : 'md:ml-[260px] md:w-[calc(100%-260px)]'
       }`}>
         
