@@ -87,12 +87,14 @@ export default function InstallmentApplicantDetailsModal({
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [lightboxTitle, setLightboxTitle] = useState<string>('Document Image');
   const [downloadingSide, setDownloadingSide] = useState<string | null>(null);
+  const [logoError, setLogoError] = useState(false);
 
   useEffect(() => {
+    setLogoError(false);
     if (!isOpen) {
       setLightboxUrl(null);
     }
-  }, [isOpen, applicant?.id]);
+  }, [isOpen, applicant?.id, applicant?.provider]);
 
   useEffect(() => {
     if (!isOpen || !applicant || typeof document === 'undefined') return;
@@ -195,7 +197,14 @@ export default function InstallmentApplicantDetailsModal({
       })
     : 'Unknown Date';
 
-  const isSkyro = applicant.provider?.toLowerCase().includes('skyro');
+  const normalizedProvider = (applicant.provider || '').trim().toLowerCase();
+  const isSkyro = normalizedProvider.includes('skyro');
+  const isHomeCredit = normalizedProvider.includes('home credit') || normalizedProvider.includes('homecredit');
+  const providerLogoSrc = isSkyro
+    ? '/Images/skyro-logo.jpg'
+    : isHomeCredit
+      ? '/Images/home-credit-logo.jpg'
+      : null;
 
   const openLightbox = (url: string, title: string) => {
     setLightboxUrl(url);
@@ -216,12 +225,27 @@ export default function InstallmentApplicantDetailsModal({
         {/* Header */}
         <div className="p-5 sm:p-6 border-b border-gray-100 flex items-center justify-between gap-4 bg-gradient-to-r from-purple-50/70 via-gray-50/40 to-white">
           <div className="flex items-center gap-3.5">
-            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border shadow-xs ${
-              isSkyro 
-                ? 'bg-blue-50 text-blue-700 border-blue-200' 
-                : 'bg-rose-50 text-rose-700 border-rose-200'
-            }`}>
-              <FileText size={24} />
+            <div
+              className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border shadow-xs overflow-hidden ${
+                providerLogoSrc && !logoError
+                  ? isSkyro
+                    ? 'bg-blue-600 border-blue-200'
+                    : 'bg-white p-1.5 border-rose-200'
+                  : isSkyro
+                    ? 'bg-blue-50 text-blue-700 border-blue-200'
+                    : 'bg-rose-50 text-rose-700 border-rose-200'
+              }`}
+            >
+              {providerLogoSrc && !logoError ? (
+                <img
+                  src={providerLogoSrc}
+                  alt={`${applicant.provider} Logo`}
+                  onError={() => setLogoError(true)}
+                  className={isSkyro ? 'w-full h-full object-cover block' : 'w-full h-full object-contain block'}
+                />
+              ) : (
+                <FileText size={24} />
+              )}
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
