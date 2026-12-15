@@ -2220,7 +2220,7 @@ export default function CashierDevices() {
                                   </span>
                                 )}
                                 {isDiscountActive && (
-                                  <span className="bg-rose-100 text-rose-700 text-[10px] font-black px-2 py-0.5 rounded-full border border-rose-300 flex items-center gap-1 uppercase tracking-wider animate-pulse">
+                                  <span className="bg-rose-100 text-rose-700 text-[10px] font-black px-2 py-0.5 rounded-full border border-rose-300 flex items-center gap-1 uppercase tracking-wider">
                                     <Percent size={11} /> DISCOUNT ({prod.discount}% OFF)
                                   </span>
                                 )}
@@ -2750,7 +2750,7 @@ export default function CashierDevices() {
                             {prod.isPreOwned ? 'Pre-Owned' : 'New'}
                           </span>
                           {isDiscountActive && (
-                            <span className="bg-rose-100 text-rose-700 text-[10px] font-black px-1.5 py-0.5 rounded-full border border-rose-300 flex items-center gap-0.5 uppercase tracking-wider animate-pulse">
+                            <span className="bg-rose-100 text-rose-700 text-[10px] font-black px-1.5 py-0.5 rounded-full border border-rose-300 flex items-center gap-0.5 uppercase tracking-wider">
                               <Percent size={10} /> {prod.discount}% OFF
                             </span>
                           )}

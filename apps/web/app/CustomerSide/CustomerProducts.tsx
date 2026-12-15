@@ -569,7 +569,7 @@ function CustomerProductsContent() {
                           </span>
                         )}
                         {isDiscountActive && (
-                          <span className="absolute top-2 right-2 bg-rose-600 text-white text-[10px] font-black px-2.5 py-0.5 rounded-full shadow-sm uppercase tracking-wider z-10 animate-pulse">
+                          <span className="absolute top-2 right-2 bg-rose-600 text-white text-[10px] font-black px-2.5 py-0.5 rounded-full shadow-sm uppercase tracking-wider z-10">
                             {Math.round(product.discount)}% OFF
                           </span>
                         )}

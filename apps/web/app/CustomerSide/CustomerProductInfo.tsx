@@ -888,7 +888,7 @@ function CustomerProductInfoContent() {
                     <div className="flex justify-between items-center">
                       <span className="text-[10px] font-black text-[#8b00cc] uppercase tracking-widest">Special Portal Price</span>
                       {isDiscountActive && (
-                        <span className="bg-rose-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow-xs animate-pulse">
+                        <span className="bg-rose-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow-xs">
                           {discountPercent}% OFF
                         </span>
                       )}

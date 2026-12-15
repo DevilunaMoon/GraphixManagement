@@ -2774,7 +2774,7 @@ export default function AdminInventory() {
                                       </span>
                                     )}
                                     {isDiscountActive && (
-                                      <span className="bg-rose-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow-xs uppercase tracking-wider flex items-center gap-0.5 animate-pulse">
+                                      <span className="bg-rose-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow-xs uppercase tracking-wider flex items-center gap-0.5">
                                         <Percent size={10} /> DISCOUNT ({Math.round(prod.discount)}% OFF)
                                       </span>
                                     )}
@@ -3322,7 +3322,7 @@ export default function AdminInventory() {
                             {prod.isPreOwned ? 'Pre-Owned' : 'New'}
                           </span>
                           {isDiscountActive && (
-                            <span className="bg-rose-600 text-white text-[9px] font-black px-1.5 py-0.2 rounded-full uppercase tracking-wider flex items-center gap-0.5 animate-pulse">
+                            <span className="bg-rose-600 text-white text-[9px] font-black px-1.5 py-0.2 rounded-full uppercase tracking-wider flex items-center gap-0.5">
                               <Percent size={9} /> {Math.round(prod.discount)}% OFF
                             </span>
                           )}
