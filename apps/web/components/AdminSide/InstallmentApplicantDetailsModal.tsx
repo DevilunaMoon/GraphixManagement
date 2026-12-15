@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   X, User, Phone, MapPin, Calendar, Briefcase, Hash, Smartphone, 
   Building2, Eye, Lock, ShieldCheck, AlertCircle, ExternalLink, FileText,
@@ -93,7 +94,34 @@ export default function InstallmentApplicantDetailsModal({
     }
   }, [isOpen, applicant?.id]);
 
-  if (!isOpen || !applicant) return null;
+  useEffect(() => {
+    if (!isOpen || !applicant || typeof document === 'undefined') return;
+
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+
+    const lockedContainers: Array<{ el: HTMLElement; prevOverflow: string }> = [];
+    const scrollables = document.querySelectorAll<HTMLElement>('main, .overflow-y-auto, .overflow-auto');
+    scrollables.forEach((el) => {
+      if (!el.closest('[data-installment-modal-root]')) {
+        lockedContainers.push({ el, prevOverflow: el.style.overflow });
+        el.style.overflow = 'hidden';
+      }
+    });
+
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      lockedContainers.forEach(({ el, prevOverflow }) => {
+        el.style.overflow = prevOverflow;
+      });
+    };
+  }, [isOpen, applicant]);
+
+  if (!isOpen || !applicant || typeof document === 'undefined') return null;
 
   const handleDownloadImage = async (url: string, side: string) => {
     setDownloadingSide(side);
@@ -174,10 +202,11 @@ export default function InstallmentApplicantDetailsModal({
     setLightboxTitle(title);
   };
 
-  return (
+  return createPortal(
     <>
     <div 
-      className="fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-xs animate-in fade-in duration-200"
+      data-installment-modal-root="true"
+      className="fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-xs animate-in fade-in duration-200 overflow-hidden overscroll-contain"
       onClick={onClose}
     >
       <div 
@@ -230,7 +259,7 @@ export default function InstallmentApplicantDetailsModal({
         </div>
 
         {/* Modal Body: Scrollable Content */}
-        <div className="p-5 sm:p-6 overflow-y-auto flex flex-col gap-6">
+        <div className="p-5 sm:p-6 overflow-y-auto overscroll-contain flex flex-col gap-6">
           {/* Top Banner Notice: Customer Submission Read-Only Notice */}
           <div className="p-3.5 rounded-2xl bg-purple-50/70 border border-purple-200/80 flex items-start gap-3">
             <ShieldCheck size={18} className="text-[#8b00cc] shrink-0 mt-0.5" />
@@ -597,7 +626,8 @@ export default function InstallmentApplicantDetailsModal({
       onClose={() => setLightboxUrl(null)}
       backLabel="Back to Details"
     />
-    </>
+    </>,
+    document.body
   );
 }
 
