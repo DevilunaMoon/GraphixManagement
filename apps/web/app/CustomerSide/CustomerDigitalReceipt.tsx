@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { Pencil, Receipt, UserCircle2, User, Sparkles, FileText, Calendar, Building2, ShoppingBag, ArrowUpDown, QrCode, CreditCard, CheckCircle2, Clock, XCircle, Phone, Eye } from 'lucide-react';
+import { Pencil, Receipt, UserCircle2, User, Sparkles, FileText, Calendar, Building2, ArrowUpDown, QrCode, CreditCard, CheckCircle2, Clock, XCircle, Phone, Eye } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { resolveDisplayUniqueId } from '../../lib/unique-id';
 import { AppPagination } from '../../components/ui/pagination';
@@ -530,20 +530,20 @@ export default function CustomerDigitalReceipt({ user }: { user?: any }) {
 
             {/* Empty state */}
             {!isLoading && receipts.length === 0 && (
-              <div className="flex flex-col items-center justify-center py-16 px-4 text-center my-auto">
-                <div className="w-16 h-16 rounded-3xl bg-purple-50 border border-purple-100 flex items-center justify-center text-[#8b00cc] mb-3">
-                  <Receipt size={32} />
+              <div className="flex flex-col items-center justify-center py-16 px-4 text-center gap-3 bg-purple-50/40 rounded-2xl border border-dashed border-purple-200 my-auto">
+                <div className="w-14 h-14 rounded-full bg-white flex items-center justify-center text-[#8b00cc] shadow-sm border border-purple-100">
+                  <Receipt size={24} />
                 </div>
-                <h3 className="text-lg font-black text-gray-900 m-0 mb-1">No Receipts Found</h3>
-                <p className="text-gray-500 text-xs sm:text-sm font-medium max-w-sm mb-4">
+                <h3 className="text-base font-bold text-gray-800 m-0">No receipts found yet</h3>
+                <p className="text-xs text-gray-500 m-0 max-w-xs">
                   You haven&apos;t completed any purchases yet. Your digital receipts will be saved here once you make an order.
                 </p>
                 <button
+                  type="button"
                   onClick={() => navigate('/customer/products')}
-                  className="px-5 py-2.5 bg-gradient-to-r from-[#8b00cc] to-[#bd00ff] text-white font-bold text-xs sm:text-sm rounded-xl border-none cursor-pointer hover:shadow-md transition-all flex items-center gap-2"
+                  className="mt-1 px-5 py-2 rounded-xl bg-gradient-to-r from-[#8b00cc] to-[#bd00ff] text-white font-bold text-xs border-none cursor-pointer shadow-sm"
                 >
-                  <ShoppingBag size={15} />
-                  <span>Browse Products</span>
+                  Browse Products
                 </button>
               </div>
             )}
