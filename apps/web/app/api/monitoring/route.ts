@@ -3,6 +3,7 @@ import { prisma } from 'database';
 import { uploadToCloudinary } from '../../../lib/cloudinary';
 import { getSession } from '../../../lib/session';
 import { sendNotificationEmail } from '../../../lib/email';
+import { resolveRepairTrackingNumber } from '../../../lib/sms';
 import { processSparePartUsageAndNotify } from '../../../lib/sparePartUsageHelper';
 
 export async function GET(req: Request) {
@@ -303,11 +304,33 @@ export async function POST(req: Request) {
       } catch (notifErr) {
         console.error('Error creating branch-isolated notifications for repair request:', notifErr);
       }
-    } else if (targetUserId) {
+    } else {
       // Staff created device intake for customer, send email notification
-      const user = await prisma.user.findUnique({ where: { id: targetUserId } });
-      if (user && user.email) {
-        await sendNotificationEmail(user.email, deviceName, progress, true, baseUrl);
+      let parsedIntakeHistory: any = null;
+      if (finalRepairHistory && typeof finalRepairHistory === 'string' && finalRepairHistory.trim().startsWith('{')) {
+        try {
+          parsedIntakeHistory = JSON.parse(finalRepairHistory);
+        } catch {}
+      }
+      const user = targetUserId ? await prisma.user.findUnique({ where: { id: targetUserId } }) : null;
+      const historyEmail =
+        typeof parsedIntakeHistory?.customerEmail === 'string' && parsedIntakeHistory.customerEmail.includes('@')
+          ? parsedIntakeHistory.customerEmail.trim()
+          : '';
+      const recipientEmail = user?.email || historyEmail;
+      if (recipientEmail) {
+        const repairReference = await resolveRepairTrackingNumber(request.id, operatingBranch);
+        const customerName =
+          ownerName?.trim() ||
+          user?.name?.trim() ||
+          parsedIntakeHistory?.customerName?.trim() ||
+          'Valued Customer';
+        await sendNotificationEmail(recipientEmail, deviceName, progress, true, baseUrl, {
+          customerName,
+          repairReference,
+          branchName: operatingBranch,
+          technicianName: technician || undefined,
+        });
       }
     }
 

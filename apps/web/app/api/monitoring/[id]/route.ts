@@ -3,7 +3,7 @@ import { prisma } from 'database';
 import { sendNotificationEmail } from '../../../../lib/email';
 import { uploadToCloudinary } from '../../../../lib/cloudinary';
 import { getSession } from '../../../../lib/session';
-import { triggerRepairStatusSms } from '../../../../lib/sms';
+import { triggerRepairStatusSms, resolveRepairTrackingNumber } from '../../../../lib/sms';
 import { processSparePartUsageAndNotify } from '../../../../lib/sparePartUsageHelper';
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -366,8 +366,33 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const protocol = req.headers.get("x-forwarded-proto") || (host.includes("localhost") ? "http" : "https");
     const baseUrl = `${protocol}://${host}`;
 
-    if (isProgressChanged && progress && request.user && request.user.email) {
-      await sendNotificationEmail(request.user.email, request.deviceName, progress, false, baseUrl);
+    const effectiveProgress = progress || request.progress;
+    let parsedEmailHistory: any = null;
+    if (request.repairHistory && typeof request.repairHistory === 'string' && request.repairHistory.trim().startsWith('{')) {
+      try {
+        parsedEmailHistory = JSON.parse(request.repairHistory);
+      } catch {}
+    }
+    const historyEmail =
+      typeof parsedEmailHistory?.customerEmail === 'string' && parsedEmailHistory.customerEmail.includes('@')
+        ? parsedEmailHistory.customerEmail.trim()
+        : '';
+    const recipientEmail = request.user?.email || historyEmail;
+
+    if ((isProgressChanged || isNewlyAccepted || isNewlyRejected) && effectiveProgress && recipientEmail) {
+      const repairReference = await resolveRepairTrackingNumber(request.id, request.branch || 'Tagoloan');
+      const customerName =
+        request.ownerName?.trim() ||
+        request.user?.name?.trim() ||
+        parsedEmailHistory?.customerName?.trim() ||
+        'Valued Customer';
+
+      await sendNotificationEmail(recipientEmail, request.deviceName, effectiveProgress, false, baseUrl, {
+        customerName,
+        repairReference,
+        branchName: request.branch || 'Tagoloan',
+        technicianName: request.technician || undefined,
+      });
     }
 
     // Automatic SMS trigger via Semaphore for repair progress updates
