@@ -2,7 +2,6 @@
 
 import React, { useRef, useState } from 'react';
 import { ChevronLeft, Printer, Download } from 'lucide-react';
-import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { formatRepairReceiptId } from '../../lib/invoice';
 import { GRAPHIX_LOGO_BASE64 } from '../../lib/graphix-logo-base64';
@@ -339,40 +338,324 @@ export default function RepairServiceReceiptModal({
   };
 
   const handleSavePDF = async () => {
-    if (!receiptRef.current) return;
     setIsExporting(true);
     try {
-      const element = receiptRef.current;
-      const canvas = await html2canvas(element, {
-        scale: 3, // High-res 300 DPI equivalent for crisp monospace rendering
-        useCORS: true,
-        backgroundColor: '#ffffff',
-        logging: false,
-        onclone: (clonedDoc) => {
-          const slip = clonedDoc.getElementById('repair-pos-thermal-slip');
-          if (slip) {
-            slip.style.overflow = 'visible';
-            slip.style.lineHeight = '1.5';
-            slip.querySelectorAll('*').forEach((el: any) => {
-              if (el.style) {
-                el.style.overflow = 'visible';
-              }
+      const pageWidth = 80;
+      const leftPad = 5;
+      const rightPad = 75;
+      const centerX = 40;
+      const fullWidth = 70;
+
+      const renderContent = (doc: jsPDF, startY: number, isMeasureOnly = false): number => {
+        let y = startY;
+
+        const centerText = (
+          text: string,
+          fontSize = 8,
+          isBold = false,
+          color: [number, number, number] = [0, 0, 0],
+          extraGap = 0.8
+        ) => {
+          doc.setFont('courier', isBold ? 'bold' : 'normal');
+          doc.setFontSize(fontSize);
+          doc.setTextColor(color[0], color[1], color[2]);
+          const lines: string[] = doc.splitTextToSize(text || '', fullWidth);
+          const lineH = fontSize * 0.42;
+          lines.forEach((line) => {
+            if (!isMeasureOnly) {
+              doc.text(line, centerX, y, { align: 'center' });
+            }
+            y += lineH;
+          });
+          y += extraGap;
+        };
+
+        const drawDivider = (gapBefore = 1, gapAfter = 3) => {
+          y += gapBefore;
+          if (!isMeasureOnly) {
+            doc.setFont('courier', 'normal');
+            doc.setFontSize(7.5);
+            doc.setTextColor(156, 163, 175);
+            doc.text(dashedDivider, centerX, y, { align: 'center' });
+          }
+          y += gapAfter;
+        };
+
+        const drawRow = (
+          left: string,
+          right: string,
+          opts?: {
+            leftSize?: number;
+            rightSize?: number;
+            leftBold?: boolean;
+            rightBold?: boolean;
+            leftColor?: [number, number, number];
+            rightColor?: [number, number, number];
+            gapAfter?: number;
+          }
+        ) => {
+          const leftSize = opts?.leftSize ?? 8;
+          const rightSize = opts?.rightSize ?? 8;
+          const leftBold = opts?.leftBold ?? false;
+          const rightBold = opts?.rightBold ?? false;
+          const leftColor = opts?.leftColor ?? [0, 0, 0];
+          const rightColor = opts?.rightColor ?? [0, 0, 0];
+          const gapAfter = opts?.gapAfter ?? 0.8;
+
+          doc.setFont('courier', leftBold ? 'bold' : 'normal');
+          doc.setFontSize(leftSize);
+          const naturalLeftWidth = doc.getTextWidth(left || '');
+
+          doc.setFont('courier', rightBold ? 'bold' : 'normal');
+          doc.setFontSize(rightSize);
+          const naturalRightWidth = doc.getTextWidth(right || '');
+
+          let leftLines: string[];
+          let rightLines: string[];
+
+          if (naturalLeftWidth + naturalRightWidth + 2 <= fullWidth) {
+            leftLines = [left || ''];
+            rightLines = [right || ''];
+          } else if (naturalLeftWidth <= fullWidth * 0.42) {
+            leftLines = [left || ''];
+            const maxRightW = Math.max(24, fullWidth - naturalLeftWidth - 2);
+            doc.setFont('courier', rightBold ? 'bold' : 'normal');
+            doc.setFontSize(rightSize);
+            rightLines = doc.splitTextToSize(right || '', maxRightW);
+          } else {
+            const maxLeftW = Math.max(24, fullWidth - Math.min(naturalRightWidth, fullWidth * 0.45) - 2);
+            doc.setFont('courier', leftBold ? 'bold' : 'normal');
+            doc.setFontSize(leftSize);
+            leftLines = doc.splitTextToSize(left || '', maxLeftW);
+
+            const maxRightW = Math.max(22, fullWidth - Math.min(naturalLeftWidth, maxLeftW) - 2);
+            doc.setFont('courier', rightBold ? 'bold' : 'normal');
+            doc.setFontSize(rightSize);
+            rightLines = doc.splitTextToSize(right || '', maxRightW);
+          }
+
+          const leftLineH = leftSize * 0.42;
+          const rightLineH = rightSize * 0.42;
+
+          if (!isMeasureOnly) {
+            doc.setFont('courier', leftBold ? 'bold' : 'normal');
+            doc.setFontSize(leftSize);
+            doc.setTextColor(leftColor[0], leftColor[1], leftColor[2]);
+            leftLines.forEach((line, idx) => {
+              doc.text(line, leftPad, y + idx * leftLineH);
+            });
+
+            doc.setFont('courier', rightBold ? 'bold' : 'normal');
+            doc.setFontSize(rightSize);
+            doc.setTextColor(rightColor[0], rightColor[1], rightColor[2]);
+            rightLines.forEach((line, idx) => {
+              doc.text(line, rightPad, y + idx * rightLineH, { align: 'right' });
             });
           }
-        }
-      });
 
-      const imgData = canvas.toDataURL('image/png');
-      const imgWidth = 80; // Standard 80mm thermal receipt
-      const imgHeight = (canvas.height * imgWidth) / canvas.width;
+          y += Math.max(leftLines.length * leftLineH, rightLines.length * rightLineH) + gapAfter;
+        };
+
+        // Store Logo
+        const logoSize = 14;
+        if (!isMeasureOnly) {
+          doc.addImage(GRAPHIX_LOGO_BASE64, 'JPEG', centerX - logoSize / 2, y, logoSize, logoSize);
+        }
+        y += 18;
+
+        // Store Header
+        centerText('GRAPHIX STORE', 11, true, [0, 0, 0], 0.8);
+        centerText(branchName, 8.5, true, [0, 0, 0], 0.5);
+        centerText(machineId, 7.5, false, [107, 114, 128], 0.5);
+        centerText(formattedDate, 7.5, false, [107, 114, 128], 1.2);
+
+        // Document Title
+        centerText('REPAIR SERVICE RECEIPT', 8.5, true, [0, 0, 0], 0.8);
+        centerText(formattedReceiptNo, 8.5, true, [109, 40, 217], 1.2);
+
+        drawDivider(1, 3);
+
+        // Device & Issue Row
+        drawRow(deviceModel, `${formatMoney(totalRepairCost)} V`, {
+          leftSize: 8,
+          rightSize: 8,
+          leftBold: true,
+          rightBold: true,
+          gapAfter: 0.6,
+        });
+        drawRow(`Item: 1x (Issue: ${issueDescription})`, `Status: ${status}`, {
+          leftSize: 7.5,
+          rightSize: 7.5,
+          leftColor: [55, 65, 81],
+          rightColor: [55, 65, 81],
+          gapAfter: 1.5,
+        });
+
+        // Itemized Materials
+        if (parsedItems.length > 0) {
+          parsedItems.forEach((item) => {
+            drawRow(`${item.qty}x ${item.description}`, `${formatMoney(item.total)} V`, {
+              leftSize: 7.5,
+              rightSize: 7.5,
+              gapAfter: 0.5,
+            });
+            if (item.unitPrice > 0) {
+              if (!isMeasureOnly) {
+                doc.setFont('courier', 'normal');
+                doc.setFontSize(7);
+                doc.setTextColor(107, 114, 128);
+                doc.text(`@ Php ${formatMoney(item.unitPrice)} / pc`, leftPad + 2, y);
+              }
+              y += 3.2;
+            }
+          });
+        }
+
+        drawDivider(1, 3);
+
+        // Financials
+        drawRow('TOTAL REPAIR COST', `Php ${formatMoney(totalRepairCost)}`, {
+          leftSize: 9,
+          rightSize: 9,
+          leftBold: true,
+          rightBold: true,
+          gapAfter: 1.2,
+        });
+
+        if (parsedPaymentMethod === 'Split') {
+          drawRow('Payment Method:', 'Split Payment', { leftSize: 8, rightSize: 8, gapAfter: 0.6 });
+          drawRow('Cash Payment', formatMoney(parsedCashPaid), { leftSize: 8, rightSize: 8, gapAfter: 0.6 });
+          drawRow('GCash Payment', formatMoney(parsedGcashPaid), { leftSize: 8, rightSize: 8, gapAfter: 0.6 });
+          drawRow('Total Amount Paid', `Php ${formatMoney(parsedCashPaid + parsedGcashPaid)}`, {
+            leftSize: 8,
+            rightSize: 8,
+            leftBold: true,
+            rightBold: true,
+            gapAfter: 0.8,
+          });
+        } else if (parsedPaymentMethod === 'GCash') {
+          drawRow('Payment Method:', 'GCash', { leftSize: 8, rightSize: 8, gapAfter: 0.6 });
+          drawRow(
+            'GCash Paid',
+            formatMoney(parsedGcashPaid > 0 ? parsedGcashPaid : downpayment),
+            { leftSize: 8, rightSize: 8, gapAfter: 0.8 }
+          );
+        } else {
+          drawRow('Payment Method:', 'Cash', { leftSize: 8, rightSize: 8, gapAfter: 0.6 });
+          drawRow(
+            'Cash Received',
+            formatMoney(parsedCashPaid > 0 ? parsedCashPaid : (downpayment > 0 ? downpayment : totalRepairCost)),
+            { leftSize: 8, rightSize: 8, gapAfter: 0.6 }
+          );
+          drawRow('Change', formatMoney(change), { leftSize: 8, rightSize: 8, gapAfter: 0.8 });
+        }
+
+        if (downpayment > 0 && balanceDue > 0) {
+          drawRow('Downpayment Paid', `Php ${formatMoney(downpayment)}`, {
+            leftSize: 8,
+            rightSize: 8,
+            leftBold: true,
+            rightBold: true,
+            gapAfter: 0.8,
+          });
+        }
+
+        drawRow('BALANCE DUE', `Php ${formatMoney(balanceDue)}`, {
+          leftSize: 8.5,
+          rightSize: 8.5,
+          leftBold: true,
+          rightBold: true,
+          gapAfter: 1.8,
+        });
+
+        centerText(`*** ${totalItemCount} ITEM(S) ***`, 8, true, [0, 0, 0], 1.2);
+
+        drawDivider(1, 3);
+
+        // Customer & Audit Footer
+        drawRow('Customer:', customerName, {
+          leftSize: 7.5,
+          rightSize: 7.5,
+          leftColor: [75, 85, 99],
+          rightBold: true,
+          gapAfter: 0.6,
+        });
+        drawRow('Email:', customerEmail, {
+          leftSize: 7.5,
+          rightSize: 7.5,
+          leftColor: [75, 85, 99],
+          gapAfter: 0.6,
+        });
+        drawRow('Phone:', cleanPhone, {
+          leftSize: 7.5,
+          rightSize: 7.5,
+          leftColor: [75, 85, 99],
+          rightBold: true,
+          gapAfter: 0.6,
+        });
+        drawRow('Technician:', technician, {
+          leftSize: 7.5,
+          rightSize: 7.5,
+          leftColor: [75, 85, 99],
+          rightBold: true,
+          gapAfter: 0.6,
+        });
+        drawRow('Job Order No.', formattedReceiptNo, {
+          leftSize: 7.5,
+          rightSize: 7.5,
+          leftColor: [75, 85, 99],
+          rightBold: true,
+          gapAfter: 0.6,
+        });
+
+        if (device.address && device.address !== 'Walk-In / Online Request') {
+          drawRow('Address:', device.address, {
+            leftSize: 7.5,
+            rightSize: 7.5,
+            leftColor: [75, 85, 99],
+            gapAfter: 0.6,
+          });
+        }
+        if (device.warranty) {
+          drawRow('Warranty:', device.warranty, {
+            leftSize: 7.5,
+            rightSize: 7.5,
+            leftColor: [75, 85, 99],
+            gapAfter: 0.6,
+          });
+        }
+        if (device.originalReceiptNo) {
+          drawRow('Paper Receipt Ref:', `#${device.originalReceiptNo}`, {
+            leftSize: 7.5,
+            rightSize: 7.5,
+            leftColor: [75, 85, 99],
+            rightBold: true,
+            gapAfter: 0.6,
+          });
+        }
+
+        drawDivider(1.5, 3);
+
+        // Footer Note
+        centerText('Thank you for your business!', 8, true, [0, 0, 0], 0.8);
+        centerText('Keep this receipt for warranty claims.', 7.5, false, [75, 85, 99], 0.5);
+
+        return y;
+      };
+
+      const measurer = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [pageWidth, 250] });
+      const endY = renderContent(measurer, 6, true);
+      const pageHeight = Math.max(115, endY + 5);
 
       const pdf = new jsPDF({
         orientation: 'portrait',
         unit: 'mm',
-        format: [imgWidth, imgHeight]
+        format: [pageWidth, pageHeight],
       });
+      pdf.setFillColor(255, 255, 255);
+      pdf.rect(0, 0, pageWidth, pageHeight, 'F');
+      renderContent(pdf, 6, false);
 
-      pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, imgHeight);
       const safeFilename = `GraphiX_Repair_Receipt_${receiptNo.replace(/[^a-zA-Z0-9_-]/g, '')}.pdf`;
       pdf.save(safeFilename);
     } catch (err) {
@@ -649,6 +932,7 @@ export default function RepairServiceReceiptModal({
               {/* [FOOTER NOTE] (Centered) */}
               <div className="text-center font-mono py-1.5">
                 <p className="m-0 text-[10px] font-bold leading-normal">Thank you for your business!</p>
+                <p className="m-0 text-[9.5px] text-gray-700 mt-0.5 leading-normal">Keep this receipt for warranty claims.</p>
               </div>
 
             </div>
