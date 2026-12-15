@@ -136,6 +136,7 @@ function CustomerProductInfoContent() {
   const [reqReferenceNo, setReqReferenceNo] = useState('');
   const [reqIncomeSource, setReqIncomeSource] = useState<string>('');
   const [reqSelectedIdType, setReqSelectedIdType] = useState<string>('');
+  const [reqBranch, setReqBranch] = useState<string>('');
   const [reqIdFrontFile, setReqIdFrontFile] = useState<File | null>(null);
   const [reqIdFrontPreview, setReqIdFrontPreview] = useState<string | null>(null);
   const [reqIdBackFile, setReqIdBackFile] = useState<File | null>(null);
@@ -214,6 +215,21 @@ function CustomerProductInfoContent() {
     if (!product) return null;
     return product.branchAvailability?.[selectedBranch] || null;
   }, [product, selectedBranch]);
+
+  const branchAvailabilityMap = product?.branchAvailability || {};
+  const branchNames = useMemo(
+    () => Array.from(new Set(['Tagoloan', 'Villanueva', 'Jasaan', ...Object.keys(branchAvailabilityMap)])),
+    [branchAvailabilityMap]
+  );
+
+  const getBranchStockCount = (bName: string) => {
+    const entry = branchAvailabilityMap[bName];
+    if (entry && typeof entry.stock === 'number') return entry.stock;
+    if ((product?.branch || 'Tagoloan').toLowerCase() === bName.toLowerCase()) {
+      return typeof product?.stock === 'number' ? product.stock : 0;
+    }
+    return 0;
+  };
 
   const availableVariations = useMemo(() => {
     if (branchData && branchData.variations && branchData.variations.length > 0) {
@@ -431,6 +447,7 @@ function CustomerProductInfoContent() {
       setReqIdBackPreview(null);
     }
     setReqSelectedIdType('');
+    setReqBranch('');
     setReqIncomeSource('');
     setReqAddress('');
     setReqReferenceNo('');
@@ -442,6 +459,15 @@ function CustomerProductInfoContent() {
   const handleSubmitRequirements = async (e: React.FormEvent) => {
     e.preventDefault();
     setReqError(null);
+
+    if (!reqBranch) {
+      setReqError('Please choose a pickup branch before submitting your installment requirements.');
+      return;
+    }
+    if (getBranchStockCount(reqBranch) <= 0) {
+      setReqError(`${reqBranch} Branch is currently out of stock. Please choose an available branch.`);
+      return;
+    }
 
     if (!reqIdFrontFile) {
       setReqError('Please upload the FRONT side of your valid ID.');
@@ -536,6 +562,7 @@ function CustomerProductInfoContent() {
       }
 
       // 2. Submit Application
+      const reqDeviceId = branchAvailabilityMap[reqBranch]?.deviceId || product?.id;
       const appRes = await fetch('/api/customer/installment-requirements', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -548,9 +575,9 @@ function CustomerProductInfoContent() {
           validIdUrl,
           validIdBackUrl,
           provider: installmentProvider,
-          deviceId: targetDeviceId,
+          deviceId: reqDeviceId,
           deviceName: product?.name || 'Selected Device',
-          branch: selectedBranch,
+          branch: reqBranch,
           idType: reqSelectedIdType || undefined,
           incomeSource: reqIncomeSource,
         }),
@@ -850,13 +877,15 @@ function CustomerProductInfoContent() {
                     type="button"
                     onClick={() => {
                       if (installmentProvider) {
+                        const isPageBranchValid = hasSelectedBranch && getBranchStockCount(selectedBranch) > 0;
+                        setReqBranch(isPageBranchValid ? selectedBranch : '');
                         setReqError(null);
                         setReqSuccess(false);
                         setIsRequirementsModalOpen(true);
                       }
                     }}
-                    disabled={!installmentProvider || !hasSelectedBranch}
-                    title={!hasSelectedBranch ? "Select a branch below first" : !installmentProvider ? "Select Skyro or Home Credit to unlock" : `Submit ${installmentProvider} installment requirements`}
+                    disabled={!installmentProvider}
+                    title={!installmentProvider ? "Select Skyro or Home Credit to unlock" : `Submit ${installmentProvider} installment requirements`}
                     className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-black uppercase tracking-wider transition-all border ${installmentProvider
                         ? installmentProvider === 'Skyro'
                           ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-transparent shadow-xs hover:shadow-md hover:scale-[1.02] active:scale-95 cursor-pointer animate-in fade-in'
@@ -935,20 +964,6 @@ function CustomerProductInfoContent() {
               <div className="flex flex-col gap-4">
                 {/* STEP 1: Select Pickup Branch (Required before Variations) */}
                 {(() => {
-                  const availMap = product?.branchAvailability || {};
-                  const branchNames = Array.from(
-                    new Set(['Tagoloan', 'Villanueva', 'Jasaan', ...Object.keys(availMap)])
-                  );
-
-                  const getBranchStockCount = (bName: string) => {
-                    const entry = availMap[bName];
-                    if (entry && typeof entry.stock === 'number') return entry.stock;
-                    if ((product?.branch || 'Tagoloan').toLowerCase() === bName.toLowerCase()) {
-                      return typeof product?.stock === 'number' ? product.stock : 0;
-                    }
-                    return 0;
-                  };
-
                   return (
                     <div className={`flex flex-col gap-2.5 p-3.5 sm:p-4 rounded-2xl border transition-all ${!hasSelectedBranch
                         ? 'bg-purple-50/50 border-[#8b00cc]/40 ring-2 ring-purple-100'
@@ -1319,7 +1334,7 @@ function CustomerProductInfoContent() {
                   </span>
                   <h3 className="text-2xl font-black text-gray-900 m-0 tracking-tight">Requirements Submitted!</h3>
                   <p className="text-gray-600 font-medium text-sm mt-2 leading-relaxed">
-                    Thank you, <strong className="text-gray-900">{reqName}</strong>! Your {activeInstallmentConfig.name} requirements for <strong className="text-purple-900">{product?.name}</strong> have been forwarded to the <strong className="text-gray-900">{selectedBranch} Branch</strong> team.
+                    Thank you, <strong className="text-gray-900">{reqName}</strong>! Your {activeInstallmentConfig.name} requirements for <strong className="text-purple-900">{product?.name}</strong> have been forwarded to the <strong className="text-gray-900">{reqBranch || selectedBranch} Branch</strong> team.
                   </p>
                   <p className="text-xs text-gray-500 font-semibold mt-2">
                     Our installment officer will review your Valid ID {reqSelectedIdType ? `(${reqSelectedIdType}) ` : ''}and contact you at <strong className="text-black">{reqPhone}</strong> within 24 hours.
@@ -1342,7 +1357,7 @@ function CustomerProductInfoContent() {
                       {activeInstallmentConfig.name}
                     </span>
                     <span className="text-xs font-bold text-gray-500">
-                      • {selectedBranch} Branch
+                      {reqBranch ? `• ${reqBranch} Branch` : '• Select Pickup Branch'}
                     </span>
                   </div>
                   <h3 className="text-xl sm:text-2xl font-black text-gray-900 m-0 mt-1.5 tracking-tight">
@@ -1362,6 +1377,72 @@ function CustomerProductInfoContent() {
                       <span>{reqError}</span>
                     </div>
                   )}
+
+                  {/* Choose Pickup Branch (Required before submitting) */}
+                  <div className={`flex flex-col gap-2.5 p-3.5 sm:p-4 rounded-2xl border transition-all ${!reqBranch
+                      ? 'bg-purple-50/50 border-[#8b00cc]/40 ring-2 ring-purple-100'
+                      : 'bg-white border-purple-100'
+                    }`}>
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-[11px] font-black text-gray-800 uppercase tracking-wider flex items-center gap-1.5">
+                        <MapPin size={13} className="text-[#8b00cc]" />
+                        Choose Pickup Branch <span className="text-rose-500">*</span>
+                      </span>
+                      {!reqBranch ? (
+                        <span className="text-[10px] font-extrabold text-[#8b00cc] bg-purple-100 px-2 py-0.5 rounded-full">
+                          Required
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full flex items-center gap-1">
+                          <CheckCircle size={11} />
+                          {reqBranch} selected
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {branchNames.map((bName) => {
+                        const bStock = getBranchStockCount(bName);
+                        const isOutOfStock = bStock <= 0;
+                        const isChosen = reqBranch.toLowerCase() === bName.toLowerCase();
+                        return (
+                          <button
+                            key={bName}
+                            type="button"
+                            disabled={isOutOfStock}
+                            onClick={() => {
+                              if (isOutOfStock) return;
+                              setReqBranch(bName);
+                              setSelectedBranch(bName);
+                              setHasSelectedBranch(true);
+                              setSelectedVariations({});
+                              setQty(1);
+                              setReqError(null);
+                            }}
+                            className={`p-2.5 rounded-xl border text-left transition-all flex flex-col gap-0.5 ${isOutOfStock
+                                ? 'border-gray-200 bg-gray-50/80 text-gray-400 opacity-60 cursor-not-allowed'
+                                : isChosen
+                                  ? 'border-[#8b00cc] bg-gradient-to-r from-[#8b00cc] to-[#9d00e6] text-white shadow-sm shadow-purple-500/20 cursor-pointer'
+                                  : 'border-gray-200 bg-white hover:border-purple-400 text-gray-800 cursor-pointer'
+                              }`}
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-xs font-black truncate">{bName}</span>
+                              {isChosen && !isOutOfStock && <CheckCircle size={13} className="text-white shrink-0" />}
+                            </div>
+                            <span className={`text-[10px] font-bold ${isOutOfStock
+                                ? 'text-rose-500'
+                                : isChosen
+                                  ? 'text-purple-100'
+                                  : 'text-emerald-600'
+                              }`}>
+                              {bStock > 0 ? `${bStock} in stock` : 'Out of stock'}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
 
                   {/* 2-Column Responsive Layout */}
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
