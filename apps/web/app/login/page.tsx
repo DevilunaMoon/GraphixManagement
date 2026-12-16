@@ -39,6 +39,7 @@ function LoginContent() {
   const router = useRouter();
   const [isLogin, setIsLogin] = useState(true);
   const [rememberMe, setRememberMe] = useState(false);
+  const [loginEmail, setLoginEmail] = useState("");
   
   // Registration form states (3-Step Guided Sign-Up Wizard)
   const [signUpStep, setSignUpStep] = useState<1 | 2 | 3>(1);
@@ -66,6 +67,16 @@ function LoginContent() {
   const searchParams = useSearchParams();
   const urlError = searchParams?.get("error");
   
+  useEffect(() => {
+    try {
+      const savedEmail = localStorage.getItem("graphix_remembered_email");
+      if (savedEmail && savedEmail.trim()) {
+        setLoginEmail(savedEmail.trim());
+        setRememberMe(true);
+      }
+    } catch {}
+  }, []);
+
   useEffect(() => {
     if (urlError) setErrorMsg(decodeURIComponent(urlError));
   }, [urlError]);
@@ -113,12 +124,21 @@ function LoginContent() {
     setErrorMsg("");
     setIsLoading(true);
     const formData = new FormData(e.currentTarget);
+    formData.set("rememberMe", String(rememberMe));
     const result = await login(formData);
 
     if (result?.error) {
       setErrorMsg(result.error);
       setIsLoading(false);
     } else if (result?.success) {
+      try {
+        if (rememberMe && loginEmail.trim()) {
+          localStorage.setItem("graphix_remembered_email", loginEmail.trim());
+        } else {
+          localStorage.removeItem("graphix_remembered_email");
+        }
+      } catch {}
+
       const redirectUrl = searchParams?.get("redirect");
       const isLoggingIntoMonitoring = redirectUrl && redirectUrl.includes("/monitoring");
       const userRole = (result.role || "").toUpperCase();
@@ -317,6 +337,8 @@ function LoginContent() {
               <input 
                 type="text" 
                 name="email" 
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
                 required 
                 placeholder="Email or Username" 
                 className="w-full pl-10 pr-4 py-3 bg-white border-2 border-gray-150 hover:border-gray-300 focus:border-[#8b00cc] focus:ring-4 focus:ring-purple-100 shadow-2xs rounded-2xl transition-all text-gray-900 font-semibold placeholder-gray-400 text-sm outline-none" 
@@ -349,15 +371,18 @@ function LoginContent() {
 
             {/* Remember Me & Forgot Password */}
             <div className="flex items-center justify-between mt-1 select-none">
-              <div 
-                className="flex items-center gap-2 cursor-pointer text-xs sm:text-sm font-semibold text-gray-700 hover:text-gray-900 transition-colors" 
-                onClick={() => setRememberMe(!rememberMe)}
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={rememberMe}
+                className="flex items-center gap-2 cursor-pointer text-xs sm:text-sm font-semibold text-gray-700 hover:text-gray-900 transition-colors bg-transparent border-none p-0"
+                onClick={() => setRememberMe((prev) => !prev)}
               >
                 <div className={`w-4 h-4 rounded-md border flex items-center justify-center transition-all ${rememberMe ? 'bg-[#8b00cc] border-[#8b00cc] text-white shadow-2xs' : 'border-gray-300 bg-white hover:border-gray-400'}`}>
                   {rememberMe && <CheckSquare size={13} className="stroke-[3]" />}
                 </div>
                 <span>Remember Me</span>
-              </div>
+              </button>
               <a 
                 href="/forgot-password"
                 className="text-xs sm:text-sm font-bold text-[#8b00cc] hover:text-[#bd00ff] transition-colors text-decoration-none"

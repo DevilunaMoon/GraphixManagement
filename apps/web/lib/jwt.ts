@@ -5,11 +5,11 @@ function getKey() {
   return new TextEncoder().encode(secretKey);
 }
 
-export async function encrypt(payload: any) {
+export async function encrypt(payload: any, expirationTime: string = "7d") {
   return await new SignJWT(payload)
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime("7d")
+    .setExpirationTime(expirationTime)
     .sign(getKey());
 }
 
