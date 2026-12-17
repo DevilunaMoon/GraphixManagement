@@ -1,9 +1,15 @@
 import { NextResponse } from 'next/server';
 import { prisma } from 'database';
 import { checkOrderAvailabilityAcrossBranches, cleanBranchName } from '../../../../lib/branch-availability';
+import { getSession } from '../../../../lib/session';
 
 export async function POST(req: Request) {
   try {
+    const session = await getSession();
+    if (!session?.userId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const body = await req.json().catch(() => ({}));
     const { items: directItems, cartItemIds } = body;
 
@@ -32,7 +38,7 @@ export async function POST(req: Request) {
 
     if (cartItemIds && Array.isArray(cartItemIds) && cartItemIds.length > 0) {
       const cartItems = await prisma.cartItem.findMany({
-        where: { id: { in: cartItemIds } },
+        where: { id: { in: cartItemIds }, userId: session.userId },
         include: {
           device: {
             include: {

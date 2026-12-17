@@ -1,7 +1,13 @@
 import { SignJWT, jwtVerify } from "jose";
 
 function getKey() {
-  const secretKey = process.env.SESSION_SECRET || "graphix-super-secure-jwt-secret";
+  const secretKey = process.env.SESSION_SECRET;
+  if (!secretKey) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("SESSION_SECRET environment variable is required in production.");
+    }
+    return new TextEncoder().encode("graphix-dev-only-jwt-secret");
+  }
   return new TextEncoder().encode(secretKey);
 }
 
