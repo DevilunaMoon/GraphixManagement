@@ -10,6 +10,8 @@ export interface DropdownOption {
   iconColor?: string;
   badgeBg?: string;
   dotColor?: string; // e.g. 'bg-emerald-500' for active status
+  imageSrc?: string;
+  imageClassName?: string;
   customContent?: React.ReactNode;
 }
 
@@ -19,6 +21,7 @@ export interface CustomDropdownProps {
   options: DropdownOption[];
   prefix?: string;
   placeholder?: string;
+  placeholderIcon?: React.ElementType;
   className?: string;
   buttonClassName?: string;
   menuClassName?: string;
@@ -40,6 +43,7 @@ export default function CustomDropdown({
   options,
   prefix,
   placeholder = 'Select option',
+  placeholderIcon,
   className = '',
   buttonClassName = '',
   menuClassName = '',
@@ -53,8 +57,11 @@ export default function CustomDropdown({
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
+  const matchedOption = options.find(opt => opt.value === value);
+  const isPlaceholderActive = !matchedOption && value === '';
   const fallbackOption: DropdownOption = options[0] || { value: '', label: placeholder };
-  const selectedOption: DropdownOption = options.find(opt => opt.value === value) || fallbackOption;
+  const selectedOption: DropdownOption =
+    matchedOption || (isPlaceholderActive ? { value: '', label: placeholder, icon: placeholderIcon } : fallbackOption);
   const SelectedIcon = selectedOption.icon;
 
   useEffect(() => {
@@ -118,11 +125,19 @@ export default function CustomDropdown({
         } ${buttonClassName}`}
       >
         <div className="flex items-center gap-2 min-w-0">
-          {SelectedIcon && (
+          {selectedOption.imageSrc ? (
+            <span className="w-5 h-5 rounded-md overflow-hidden border border-gray-200/80 shrink-0 flex items-center justify-center">
+              <img
+                src={selectedOption.imageSrc}
+                alt={selectedOption.label}
+                className={`w-full h-full block ${selectedOption.imageClassName || 'object-cover'}`}
+              />
+            </span>
+          ) : SelectedIcon ? (
             <div className={`p-1 rounded-lg ${selectedOption.badgeBg || 'bg-purple-50'} ${selectedOption.iconColor || 'text-purple-600'} shrink-0`}>
               <SelectedIcon size={14} />
             </div>
-          )}
+          ) : null}
 
           {selectedOption.dotColor && (
             <span className={`w-2 h-2 rounded-full ${selectedOption.dotColor} shrink-0`} />
@@ -134,7 +149,7 @@ export default function CustomDropdown({
                 {prefix}
               </span>
             )}
-            <span className="font-bold text-gray-900 truncate">
+            <span className={`truncate ${isPlaceholderActive ? 'font-semibold text-gray-400' : 'font-bold text-gray-900'}`}>
               {selectedOption.label}
             </span>
           </div>
@@ -177,11 +192,19 @@ export default function CustomDropdown({
                   }`}
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    {OptIcon && (
+                    {opt.imageSrc ? (
+                      <span className="w-5 h-5 rounded-md overflow-hidden border border-gray-200/80 shrink-0 flex items-center justify-center">
+                        <img
+                          src={opt.imageSrc}
+                          alt={opt.label}
+                          className={`w-full h-full block ${opt.imageClassName || 'object-cover'}`}
+                        />
+                      </span>
+                    ) : OptIcon ? (
                       <div className={`p-1.5 rounded-lg ${opt.badgeBg || 'bg-purple-50'} ${opt.iconColor || 'text-purple-600'} shrink-0`}>
                         <OptIcon size={13} />
                       </div>
-                    )}
+                    ) : null}
 
                     {opt.dotColor && (
                       <span className={`w-2 h-2 rounded-full ${opt.dotColor} shrink-0`} />

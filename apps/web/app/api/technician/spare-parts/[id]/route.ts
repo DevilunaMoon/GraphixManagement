@@ -1,12 +1,34 @@
 import { NextResponse } from 'next/server';
 import { prisma } from 'database';
 import { uploadToCloudinary } from '../../../../../lib/cloudinary';
+import { getSession } from '../../../../../lib/session';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
+const STAFF_ROLES = new Set(['SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN', 'TECHNICIAN']);
+
+function cleanBranch(branch?: string | null): string {
+  return String(branch || '').trim().toLowerCase().replace(/\s+branch$/, '');
+}
+
+async function requireSparePartStaff() {
+  const session = await getSession();
+  if (!session?.userId) {
+    return { errorResponse: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
+  }
+  const role = String(session.role || '').toUpperCase();
+  if (!STAFF_ROLES.has(role)) {
+    return { errorResponse: NextResponse.json({ error: 'Forbidden: Staff access required' }, { status: 403 }) };
+  }
+  return { session, role };
+}
+
 export async function GET(req: Request, props: { params: Promise<{ id: string }> }) {
   try {
+    const auth = await requireSparePartStaff();
+    if ('errorResponse' in auth) return auth.errorResponse;
+
     const params = await props.params;
     const { id } = params;
 
@@ -18,6 +40,12 @@ export async function GET(req: Request, props: { params: Promise<{ id: string }>
       return NextResponse.json({ error: 'Spare part not found' }, { status: 404 });
     }
 
+    if (auth.role !== 'SUPER_ADMIN' && auth.session.branch && sparePart.branch) {
+      if (cleanBranch(auth.session.branch) !== cleanBranch(sparePart.branch)) {
+        return NextResponse.json({ error: 'Forbidden: Cross-branch spare part access denied' }, { status: 403 });
+      }
+    }
+
     return NextResponse.json(sparePart);
   } catch (error: any) {
     console.error('Error fetching spare part by id:', error);
@@ -27,6 +55,9 @@ export async function GET(req: Request, props: { params: Promise<{ id: string }>
 
 export async function PUT(req: Request, props: { params: Promise<{ id: string }> }) {
   try {
+    const auth = await requireSparePartStaff();
+    if ('errorResponse' in auth) return auth.errorResponse;
+
     const params = await props.params;
     const { id } = params;
 
@@ -36,6 +67,12 @@ export async function PUT(req: Request, props: { params: Promise<{ id: string }>
 
     if (!existing) {
       return NextResponse.json({ error: 'Spare part not found' }, { status: 404 });
+    }
+
+    if (auth.role !== 'SUPER_ADMIN' && auth.session.branch && existing.branch) {
+      if (cleanBranch(auth.session.branch) !== cleanBranch(existing.branch)) {
+        return NextResponse.json({ error: 'Forbidden: Cannot modify spare parts from another branch' }, { status: 403 });
+      }
     }
 
     const contentType = req.headers.get('content-type') || '';
@@ -101,6 +138,12 @@ export async function PUT(req: Request, props: { params: Promise<{ id: string }>
       if (body.image !== undefined) updateData.image = body.image;
     }
 
+    if (auth.role !== 'SUPER_ADMIN' && auth.session.branch && updateData.branch) {
+      if (cleanBranch(auth.session.branch) !== cleanBranch(updateData.branch)) {
+        return NextResponse.json({ error: 'Forbidden: Cannot reassign spare parts to another branch' }, { status: 403 });
+      }
+    }
+
     const updated = await prisma.sparePart.update({
       where: { id },
       data: updateData
@@ -115,6 +158,9 @@ export async function PUT(req: Request, props: { params: Promise<{ id: string }>
 
 export async function DELETE(req: Request, props: { params: Promise<{ id: string }> }) {
   try {
+    const auth = await requireSparePartStaff();
+    if ('errorResponse' in auth) return auth.errorResponse;
+
     const params = await props.params;
     const { id } = params;
 
@@ -124,6 +170,12 @@ export async function DELETE(req: Request, props: { params: Promise<{ id: string
 
     if (!existing) {
       return NextResponse.json({ error: 'Spare part not found' }, { status: 404 });
+    }
+
+    if (auth.role !== 'SUPER_ADMIN' && auth.session.branch && existing.branch) {
+      if (cleanBranch(auth.session.branch) !== cleanBranch(existing.branch)) {
+        return NextResponse.json({ error: 'Forbidden: Cannot delete spare parts from another branch' }, { status: 403 });
+      }
     }
 
     await prisma.sparePart.delete({

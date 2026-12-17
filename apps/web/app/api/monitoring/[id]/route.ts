@@ -424,7 +424,34 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const session = await getSession();
+    if (!session?.userId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const role = String(session.role || '').toUpperCase();
+    if (!['SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN', 'TECHNICIAN'].includes(role)) {
+      return NextResponse.json({ error: 'Forbidden: Staff access required' }, { status: 403 });
+    }
+
     const { id } = await params;
+
+    const existing = await prisma.repairRequest.findUnique({
+      where: { id },
+      select: { id: true, branch: true }
+    });
+
+    if (!existing) {
+      return NextResponse.json({ error: 'Repair request not found' }, { status: 404 });
+    }
+
+    if (role !== 'SUPER_ADMIN' && session.branch && existing.branch) {
+      const cleanSessionBranch = String(session.branch).trim().toLowerCase().replace(/\s+branch$/, '');
+      const cleanRecordBranch = String(existing.branch).trim().toLowerCase().replace(/\s+branch$/, '');
+      if (cleanSessionBranch && cleanRecordBranch && cleanSessionBranch !== cleanRecordBranch) {
+        return NextResponse.json({ error: 'Forbidden: Cannot delete repairs from another branch' }, { status: 403 });
+      }
+    }
 
     await prisma.repairRequest.delete({
       where: { id }

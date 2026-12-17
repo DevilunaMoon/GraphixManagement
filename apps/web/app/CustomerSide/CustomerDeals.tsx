@@ -495,7 +495,7 @@ export default function CustomerDeals() {
                       e.stopPropagation();
                       router.push(`/customer/product-info?id=${product.id}`);
                     }}
-                    className="w-full py-2 bg-gray-900 hover:bg-[#7a00cc] text-white font-bold rounded-xl transition-colors text-xs border-none cursor-pointer flex items-center justify-center gap-1.5"
+                    className="w-full py-2 bg-purple-50 text-[#8b00cc] hover:bg-gradient-to-r hover:from-[#8b00cc] hover:to-[#bd00ff] hover:text-white hover:border-transparent group-hover:bg-gradient-to-r group-hover:from-[#8b00cc] group-hover:to-[#bd00ff] group-hover:text-white group-hover:border-transparent font-bold rounded-xl transition-all text-xs border border-purple-100/90 shadow-sm cursor-pointer flex items-center justify-center gap-1.5 active:scale-95"
                   >
                     <span>View Deal</span>
                     <ArrowRight size={12} />

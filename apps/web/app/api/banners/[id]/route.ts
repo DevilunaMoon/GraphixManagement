@@ -3,12 +3,22 @@ import { prisma } from 'database';
 import { unlink } from 'fs/promises';
 import { join } from 'path';
 import { stat } from 'fs/promises';
+import { getSession } from '../../../../lib/session';
 
 export async function DELETE(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const session = await getSession();
+    if (!session?.userId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const role = String(session.role || '').toUpperCase();
+    if (!['SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN'].includes(role)) {
+      return NextResponse.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
+    }
+
     const bannerId = (await params).id;
     
     // First find the banner to get its imageUrl so we can delete the file
@@ -20,12 +30,10 @@ export async function DELETE(
       return NextResponse.json({ error: 'Banner not found' }, { status: 404 });
     }
 
-    // Try to delete the file
-    if (banner.imageUrl) {
-      // imageUrl is like /banners/174912-name.jpg
-      // we only want the filename
-      const fileName = banner.imageUrl.split('/').pop();
-      if (fileName) {
+    // Try to delete the file only if stored locally under /banners/
+    if (banner.imageUrl && banner.imageUrl.startsWith('/banners/')) {
+      const fileName = banner.imageUrl.slice('/banners/'.length);
+      if (fileName && !fileName.includes('..') && !fileName.includes('/') && !fileName.includes('\\')) {
         const filePath = join(process.cwd(), 'public', 'banners', fileName);
         
         try {

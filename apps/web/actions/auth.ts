@@ -86,6 +86,7 @@ export async function register(formData: FormData) {
 export async function login(formData: FormData) {
   const identifier = (formData.get("email") as string)?.trim();
   const password = formData.get("password") as string;
+  const rememberMe = formData.get("rememberMe") === "true";
 
   if (!identifier || !password) {
     return { error: "Missing required fields" };
@@ -169,7 +170,7 @@ export async function login(formData: FormData) {
     // Success, reset attempts
     loginAttempts.delete(attemptKey);
 
-    await setSession(user.id, user.role, user.branch);
+    await setSession(user.id, user.role, user.branch, rememberMe);
     return { success: true, role: user.role, branch: user.branch };
   } catch (err: any) {
     console.error("Login Error:", err);

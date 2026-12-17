@@ -1,10 +1,20 @@
 import { NextResponse } from 'next/server';
 import { prisma } from 'database';
+import { getSession } from '../../../../../lib/session';
 
-export const revalidate = 3600; // Cache this route for 1 hour to optimize database hits
+export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
+    const session = await getSession();
+    if (!session?.userId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const role = String(session.role || '').toUpperCase();
+    if (!['SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN'].includes(role)) {
+      return NextResponse.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
+    }
+
     const now = new Date();
     // Get the start date of the month, 5 months ago
     const fiveMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);

@@ -348,27 +348,23 @@ export default function RepairDashboardView({
       {/* SUPER ADMIN 3-BRANCH TECHNICIAN SUPERVISION COMMAND DECK */}
       {/* ========================================================================= */}
       {isSuperAdmin && data?.branchComparison && data.branchComparison.length > 0 && (
-        <div className="bg-gradient-to-br from-purple-900 via-indigo-950 to-black text-white rounded-3xl p-6 sm:p-8 shadow-2xl border border-purple-500/30 flex flex-col gap-6 relative overflow-hidden">
-          {/* Subtle Ambient Glow Effect */}
-          <div className="absolute top-0 right-0 w-96 h-96 bg-[#bd00ff]/15 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute bottom-0 left-0 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
-
+        <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-purple-100/90 flex flex-col gap-6">
           {/* Header Row */}
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-white/10 pb-5 z-10">
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-purple-100 pb-5">
             <div>
               <div className="flex items-center gap-2.5 flex-wrap">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-[#bd00ff] text-white shadow-md">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-purple-50 text-[#7a00cc] border border-purple-200">
                   <ShieldCheck size={14} />
                   Super Admin Command Deck
                 </span>
-                <span className="text-xs text-purple-200 font-medium flex items-center gap-1">
-                  <Activity size={13} className="text-emerald-400 animate-pulse" /> Live Technician Branch Workload
+                <span className="text-xs text-gray-500 font-semibold flex items-center gap-1">
+                  <Activity size={13} className="text-emerald-600" /> Live Technician Branch Workload
                 </span>
               </div>
-              <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight mt-2 flex items-center gap-2.5">
+              <h2 className="text-2xl sm:text-3xl font-black text-gray-950 tracking-tight mt-2 flex items-center gap-2.5">
                 <span>3 Technician Branches Live Supervision</span>
               </h2>
-              <p className="text-xs sm:text-sm text-purple-200/80 mt-1 max-w-2xl">
+              <p className="text-xs sm:text-sm text-gray-500 mt-1 max-w-2xl">
                 Supervise how many devices each branch needs to repair, track revenue earned this month, and monitor live workbench progress across Tagoloan, Villanueva, and Jasaan.
               </p>
             </div>
@@ -379,15 +375,15 @@ export default function RepairDashboardView({
                 onClick={() => setSelectedBranch('all')}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer flex items-center gap-1.5 border ${
                   selectedBranch === 'all'
-                    ? 'bg-white text-purple-950 border-white shadow-lg'
-                    : 'bg-white/10 text-purple-200 hover:bg-white/20 border-white/15'
+                    ? 'bg-purple-50 text-[#7a00cc] border-purple-300 shadow-2xs'
+                    : 'bg-white text-gray-600 hover:bg-purple-50/60 hover:text-[#7a00cc] border-gray-200'
                 }`}
               >
                 <span>All 3 Branches</span>
               </button>
               <Link
                 href="/admin/monitoring"
-                className="px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-[#bd00ff] to-purple-600 hover:brightness-110 text-white shadow-lg flex items-center gap-1.5 no-underline transition-transform hover:-translate-y-0.5"
+                className="px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-[#8b00cc] to-[#bd00ff] hover:brightness-105 text-white shadow-sm flex items-center gap-1.5 no-underline transition-all"
               >
                 <Wrench size={14} />
                 <span>Open Diagnostic Workbench →</span>
@@ -396,7 +392,7 @@ export default function RepairDashboardView({
           </div>
 
           {/* The 3 Branch Supervision Cards */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 z-10">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             {data.branchComparison.map((comp: any) => {
               const isSelected = selectedBranch.toLowerCase() === comp.branch.toLowerCase();
               const hasActiveQueue = (comp.needsRepair || 0) > 0;
@@ -406,24 +402,24 @@ export default function RepairDashboardView({
               return (
                 <div
                   key={comp.branch}
-                  className={`rounded-2xl p-5 sm:p-6 transition-all duration-300 flex flex-col justify-between gap-5 relative backdrop-blur-md ${
+                  className={`rounded-2xl p-5 sm:p-6 transition-all duration-300 flex flex-col justify-between gap-5 relative ${
                     isSelected
-                      ? 'bg-white/15 border-2 border-[#bd00ff] shadow-[0_0_30px_rgba(189,0,255,0.3)] ring-2 ring-[#bd00ff]/50'
-                      : 'bg-white/5 border border-white/10 hover:bg-white/10 hover:border-purple-400/40'
+                      ? 'bg-purple-50/40 border-2 border-[#8b00cc] shadow-md ring-2 ring-purple-100'
+                      : 'bg-gray-50/70 border border-gray-200/90 hover:bg-white hover:border-purple-300 hover:shadow-md'
                   }`}
                 >
                   {/* Card Header */}
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-3">
                       <div className="flex items-center gap-2">
-                        <span className="w-8 h-8 rounded-xl bg-purple-500/20 border border-purple-400/30 flex items-center justify-center text-purple-300">
+                        <span className="w-8 h-8 rounded-xl bg-purple-100/80 border border-purple-200/80 flex items-center justify-center text-[#7a00cc]">
                           <Building2 size={16} />
                         </span>
                         <div>
-                          <h3 className="text-lg font-black text-white m-0 tracking-tight">
+                          <h3 className="text-lg font-black text-gray-950 m-0 tracking-tight">
                             {comp.branch} Branch
                           </h3>
-                          <span className="text-[10px] text-purple-300 uppercase tracking-wider font-semibold">
+                          <span className="text-[10px] text-gray-500 uppercase tracking-wider font-semibold">
                             Technician Workbench
                           </span>
                         </div>
@@ -431,8 +427,8 @@ export default function RepairDashboardView({
 
                       <span className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-full border flex items-center gap-1 ${
                         hasActiveQueue
-                          ? 'bg-amber-500/20 text-amber-300 border-amber-400/30 animate-pulse'
-                          : 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30'
+                          ? 'bg-amber-50 text-amber-800 border-amber-200'
+                          : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                       }`}>
                         {hasActiveQueue ? (
                           <>
@@ -449,68 +445,68 @@ export default function RepairDashboardView({
                     </div>
 
                     {/* Metric 1: Devices to Repair Counter */}
-                    <div className="bg-black/40 rounded-xl p-3.5 border border-white/5 mb-3 flex flex-col gap-2">
+                    <div className="bg-white rounded-xl p-3.5 border border-gray-200/80 shadow-2xs mb-3 flex flex-col gap-2">
                       <div className="flex justify-between items-baseline">
-                        <span className="text-xs text-purple-200/80 font-bold uppercase tracking-wider">
+                        <span className="text-xs text-gray-500 font-bold uppercase tracking-wider">
                           Devices Needing Repair
                         </span>
-                        <span className="text-2xl font-black text-white tracking-tight">
-                          {comp.needsRepair || 0} <span className="text-xs font-semibold text-purple-300">units</span>
+                        <span className="text-2xl font-black text-gray-950 tracking-tight">
+                          {comp.needsRepair || 0} <span className="text-xs font-semibold text-gray-400">units</span>
                         </span>
                       </div>
 
                       {/* Diagnostic vs Repairing Micro Breakdown Chips */}
-                      <div className="grid grid-cols-3 gap-1.5 text-[11px] pt-1 border-t border-white/10">
-                        <div className="bg-purple-950/60 rounded-lg p-1.5 text-center border border-purple-500/20">
-                          <span className="block text-[10px] text-purple-300 font-bold">Diagnostic</span>
-                          <span className="font-black text-purple-100">{comp.diagnostic || 0}</span>
+                      <div className="grid grid-cols-3 gap-1.5 text-[11px] pt-2 border-t border-gray-100">
+                        <div className="bg-purple-50/70 rounded-lg p-1.5 text-center border border-purple-100">
+                          <span className="block text-[10px] text-purple-700 font-bold">Diagnostic</span>
+                          <span className="font-black text-purple-950">{comp.diagnostic || 0}</span>
                         </div>
-                        <div className="bg-purple-950/60 rounded-lg p-1.5 text-center border border-purple-500/20">
-                          <span className="block text-[10px] text-yellow-300 font-bold">Repairing</span>
-                          <span className="font-black text-yellow-100">{comp.repairing || 0}</span>
+                        <div className="bg-amber-50/70 rounded-lg p-1.5 text-center border border-amber-100">
+                          <span className="block text-[10px] text-amber-700 font-bold">Repairing</span>
+                          <span className="font-black text-amber-950">{comp.repairing || 0}</span>
                         </div>
-                        <div className="bg-purple-950/60 rounded-lg p-1.5 text-center border border-purple-500/20">
-                          <span className="block text-[10px] text-blue-300 font-bold">Queue/Wait</span>
-                          <span className="font-black text-blue-100">{(comp.pending || 0) + (comp.accepted || 0)}</span>
+                        <div className="bg-blue-50/70 rounded-lg p-1.5 text-center border border-blue-100">
+                          <span className="block text-[10px] text-blue-700 font-bold">Queue/Wait</span>
+                          <span className="font-black text-blue-950">{(comp.pending || 0) + (comp.accepted || 0)}</span>
                         </div>
                       </div>
                     </div>
 
                     {/* Metric 2: Monthly Revenue Made */}
-                    <div className="bg-black/40 rounded-xl p-3.5 border border-white/5 mb-3 flex justify-between items-center">
+                    <div className="bg-white rounded-xl p-3.5 border border-gray-200/80 shadow-2xs mb-3 flex justify-between items-center">
                       <div>
-                        <span className="text-xs text-purple-200/80 font-bold uppercase tracking-wider block">
+                        <span className="text-xs text-gray-500 font-bold uppercase tracking-wider block">
                           This Month's Revenue
                         </span>
-                        <span className="text-xl sm:text-2xl font-black text-emerald-400 tracking-tight block mt-0.5">
+                        <span className="text-xl sm:text-2xl font-black text-emerald-600 tracking-tight block mt-0.5">
                           {formattedMonthly}
                         </span>
-                        <span className="text-[10px] text-purple-300 block mt-0.5 font-medium">
+                        <span className="text-[10px] text-gray-500 block mt-0.5 font-medium">
                           Today: {formattedToday} • {comp.completedThisMonth || 0} jobs finished
                         </span>
                       </div>
-                      <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 font-bold text-lg">
+                      <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-emerald-700 font-bold text-lg">
                         ₱
                       </div>
                     </div>
 
                     {/* Metric 3: Technicians Assigned Roster */}
                     <div className="flex flex-col gap-1.5 mb-3">
-                      <span className="text-[11px] font-bold text-purple-300 uppercase tracking-wider flex items-center gap-1">
-                        <Users size={12} className="text-[#bd00ff]" /> Assigned Technicians & Workload:
+                      <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider flex items-center gap-1">
+                        <Users size={12} className="text-[#8b00cc]" /> Assigned Technicians & Workload:
                       </span>
                       {(!comp.technicians || comp.technicians.length === 0) ? (
-                        <p className="text-xs text-purple-300/60 italic m-0">No active technician assigned</p>
+                        <p className="text-xs text-gray-400 italic m-0">No active technician assigned</p>
                       ) : (
                         <div className="flex flex-wrap gap-1.5">
                           {comp.technicians.map((t: any) => (
                             <span 
                               key={t.name}
-                              className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 border border-white/10 text-white px-2.5 py-1 rounded-lg text-xs font-semibold"
+                              className="inline-flex items-center gap-1.5 bg-white hover:bg-purple-50/60 border border-gray-200/90 text-gray-800 px-2.5 py-1 rounded-lg text-xs font-semibold shadow-2xs"
                             >
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                               <span className="truncate max-w-[120px]">{t.name}</span>
-                              <span className="bg-purple-500/30 text-purple-200 text-[10px] px-1.5 py-0.2 rounded font-mono font-bold">
+                              <span className="bg-purple-50 text-[#7a00cc] border border-purple-100 text-[10px] px-1.5 py-0.2 rounded font-mono font-bold">
                                 {t.activeCount} active
                               </span>
                             </span>
@@ -521,13 +517,13 @@ export default function RepairDashboardView({
 
                     {/* Completion Health Progress Bar */}
                     <div className="flex flex-col gap-1">
-                      <div className="flex justify-between text-[11px] font-semibold text-purple-200">
+                      <div className="flex justify-between text-[11px] font-semibold text-gray-600">
                         <span>Monthly Completion Rate</span>
-                        <span className="font-bold text-emerald-400">{comp.completionRate || 0}%</span>
+                        <span className="font-bold text-emerald-600">{comp.completionRate || 0}%</span>
                       </div>
-                      <div className="w-full bg-white/10 rounded-full h-2 overflow-hidden">
+                      <div className="w-full bg-gray-200/80 rounded-full h-2 overflow-hidden">
                         <div
-                          className="bg-gradient-to-r from-purple-400 via-[#bd00ff] to-emerald-400 h-full rounded-full transition-all duration-700"
+                          className="bg-gradient-to-r from-[#8b00cc] to-emerald-500 h-full rounded-full transition-all duration-700"
                           style={{ width: `${Math.max(comp.completionRate || 0, 4)}%` }}
                         />
                       </div>
@@ -535,7 +531,7 @@ export default function RepairDashboardView({
                   </div>
 
                   {/* Card Action Footer */}
-                  <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
+                  <div className="pt-3 border-t border-gray-200/70 flex items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={() => {
@@ -544,8 +540,8 @@ export default function RepairDashboardView({
                       }}
                       className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
                         isSelected
-                          ? 'bg-[#bd00ff] text-white border-transparent shadow-md'
-                          : 'bg-white/10 text-purple-200 hover:bg-white/20 border-white/10'
+                          ? 'bg-gradient-to-r from-[#8b00cc] to-[#bd00ff] text-white border-transparent shadow-sm'
+                          : 'bg-purple-50 text-[#7a00cc] hover:bg-purple-100 border-purple-200/80'
                       }`}
                     >
                       {isSelected ? '✓ Filtered to This Branch' : 'Filter to This Branch'}
@@ -558,7 +554,7 @@ export default function RepairDashboardView({
                         const el = document.getElementById('live-supervision-section');
                         if (el) el.scrollIntoView({ behavior: 'smooth' });
                       }}
-                      className="text-xs font-bold text-purple-300 hover:text-white flex items-center gap-1 cursor-pointer bg-transparent border-none p-1"
+                      className="text-xs font-bold text-[#7a00cc] hover:text-[#5c0099] flex items-center gap-1 cursor-pointer bg-transparent border-none p-1"
                     >
                       <span>Inspect Devices</span>
                       <ChevronRight size={13} />
