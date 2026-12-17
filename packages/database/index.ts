@@ -19,8 +19,6 @@ if (process.env.DATABASE_URL) {
   } catch (e) {}
 }
 
-console.log("DEBUG: DATABASE_URL is", process.env.DATABASE_URL);
-
 const poolMax = process.env.DB_POOL_MAX 
   ? parseInt(process.env.DB_POOL_MAX, 10) 
   : (process.env.NODE_ENV === 'production' ? 10 : 5);
