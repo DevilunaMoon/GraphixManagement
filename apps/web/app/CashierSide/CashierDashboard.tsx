@@ -7,6 +7,7 @@ import CashierVerifyPickupModal from '../../components/CashierSide/CashierVerify
 import { useBranch } from '../../context/BranchContext';
 import { AppPagination } from '../../components/ui/pagination';
 import { FadeArc } from '../../components/ui/FadeArc';
+import { compareRamStorage } from '../../lib/ram-storage';
 
 interface Product {
   id: string;
@@ -113,7 +114,7 @@ const flattenProductsIntoStorageRows = (products: Product[]): FlattenedItem[] =>
 
     if (storageVars.length > 0) {
       const sorted = [...storageVars].sort((a, b) => {
-        return getNumericStorage(String(a.name)) - getNumericStorage(String(b.name));
+        return compareRamStorage(String(a.name), String(b.name));
       });
 
       for (const v of sorted) {

@@ -16,6 +16,15 @@ import CountdownTimer from '../../components/Common/CountdownTimer';
 import { generateProductInventoryPDF } from '../../lib/inventory-pdf';
 import { downloadGraphixExcelReport, GraphixExcelColumn } from '../../lib/graphix-excel';
 import { generateUniqueDeviceId } from '../../lib/unique-id';
+import {
+  RAM_PRESET_OPTIONS,
+  STORAGE_PRESET_OPTIONS,
+  ensureOptionExists,
+  findDuplicateRamStorageLabels,
+  formatRamStorageLabel,
+  getNextUnusedRamStorage,
+  parseRamStorageLabel,
+} from '../../lib/ram-storage';
 import { isAccessoryProduct, validateRequiredPhoneUnits } from '../../lib/imei';
 import { focusFieldByKey } from '../../lib/form-focus';
 import InstallmentApplicantDetailsModal from '../../components/AdminSide/InstallmentApplicantDetailsModal';
@@ -377,6 +386,7 @@ export default function AdminInventory() {
     
     const isColorType = rawType === 'color' || knownColors.includes(rawName.toLowerCase());
     const storageMatch = rawName.match(/(\d+)\s*(GB|TB|gb|tb)?/i);
+    const parsedRamStorage = parseRamStorageLabel(rawName);
     
     if (isColorType) {
       color = rawName;
@@ -385,6 +395,8 @@ export default function AdminInventory() {
         const unit = storageMatch[2] ? String(storageMatch[2]).toUpperCase() : 'GB';
         storage = `${num} ${unit}`;
       }
+    } else if (parsedRamStorage.ram) {
+      storage = formatRamStorageLabel(parsedRamStorage.ram, parsedRamStorage.storage);
     } else if (rawType === 'storage' || storageMatch) {
       if (storageMatch) {
         const num = storageMatch[1];
@@ -418,6 +430,7 @@ export default function AdminInventory() {
   const [addVariants, setAddVariants] = useState<{
     type: string;
     name: string;
+    ram?: string;
     color: string;
     storage: string;
     productId: string;
@@ -430,10 +443,10 @@ export default function AdminInventory() {
     villanuevaStock: string;
     jasaanStock: string;
   }[]>([
-    { type: 'Storage', name: '32 GB', color: '', storage: '32 GB', productId: '', uniqueIds: [], unitDetails: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' },
-    { type: 'Storage', name: '64 GB', color: '', storage: '64 GB', productId: '', uniqueIds: [], unitDetails: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' },
-    { type: 'Storage', name: '128 GB', color: '', storage: '128 GB', productId: '', uniqueIds: [], unitDetails: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' },
-    { type: 'Storage', name: '256 GB', color: '', storage: '256 GB', productId: '', uniqueIds: [], unitDetails: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' }
+    { type: 'Storage', name: '32 GB', ram: '', color: '', storage: '32 GB', productId: '', uniqueIds: [], unitDetails: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' },
+    { type: 'Storage', name: '64 GB', ram: '', color: '', storage: '64 GB', productId: '', uniqueIds: [], unitDetails: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' },
+    { type: 'Storage', name: '128 GB', ram: '', color: '', storage: '128 GB', productId: '', uniqueIds: [], unitDetails: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' },
+    { type: 'Storage', name: '256 GB', ram: '', color: '', storage: '256 GB', productId: '', uniqueIds: [], unitDetails: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' }
   ]);
 
   function getVariantStockCount(v: { tagoloanStock?: string; villanuevaStock?: string; jasaanStock?: string }): number {
@@ -583,6 +596,7 @@ export default function AdminInventory() {
     id?: string;
     type: string;
     name: string;
+    ram?: string;
     color: string;
     storage: string;
     productId: string;
@@ -625,10 +639,10 @@ export default function AdminInventory() {
     setAddInvalidUnitFields([]);
     setAddImageValidationError(false);
     setAddVariants([
-      { type: 'Storage', name: '32 GB', color: '', storage: '32 GB', productId: '', uniqueIds: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' },
-      { type: 'Storage', name: '64 GB', color: '', storage: '64 GB', productId: '', uniqueIds: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' },
-      { type: 'Storage', name: '128 GB', color: '', storage: '128 GB', productId: '', uniqueIds: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' },
-      { type: 'Storage', name: '256 GB', color: '', storage: '256 GB', productId: '', uniqueIds: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' }
+      { type: 'Storage', name: '32 GB', ram: '', color: '', storage: '32 GB', productId: '', uniqueIds: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' },
+      { type: 'Storage', name: '64 GB', ram: '', color: '', storage: '64 GB', productId: '', uniqueIds: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' },
+      { type: 'Storage', name: '128 GB', ram: '', color: '', storage: '128 GB', productId: '', uniqueIds: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' },
+      { type: 'Storage', name: '256 GB', ram: '', color: '', storage: '256 GB', productId: '', uniqueIds: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' }
     ]);
   };
 
@@ -1679,6 +1693,13 @@ export default function AdminInventory() {
       return;
     }
 
+    // Prevent duplicate (RAM + Storage) rows
+    const addDupLabels = findDuplicateRamStorageLabels(addVariants);
+    if (addDupLabels.length > 0) {
+      setAddUnitValidationError(`Duplicate variant found: "${addDupLabels[0]}". Please choose a different RAM or Storage combination.`);
+      return;
+    }
+
     // Strict IMEI & Color validation for non-accessory phones/devices
     const selectedAddCatName = categories.find((c: any) => c.id === newDeviceCategory)?.name || newDeviceCategory;
     if (!isAccessoryProduct(selectedAddCatName, newDeviceType, newDeviceName) && addVariants.length > 0) {
@@ -1733,7 +1754,7 @@ export default function AdminInventory() {
     if (addVariants.length > 0) {
       const dedicatedBranch = (userBranch || 'Tagoloan').trim();
       const processedVariants = addVariants.map((v, idx) => {
-        const resolvedName = v.name?.trim() || (v.color && v.storage ? `${v.color} - ${v.storage}` : (v.storage || v.color || 'Standard'));
+        const resolvedName = formatRamStorageLabel(v.ram, v.storage || v.name);
         const autoProdId = v.productId?.trim() || generateAutoProductId(newDeviceName, resolvedName);
         const tagStock = isSuperAdmin ? parseInt(v.tagoloanStock || '0', 10) : (dedicatedBranch.toLowerCase() === 'tagoloan' ? parseInt(v.tagoloanStock || '0', 10) : 0);
         const vilStock = isSuperAdmin ? parseInt(v.villanuevaStock || '0', 10) : (dedicatedBranch.toLowerCase() === 'villanueva' ? parseInt(v.villanuevaStock || '0', 10) : 0);
@@ -1851,13 +1872,17 @@ export default function AdminInventory() {
     if (prod.variations && prod.variations.length > 0) {
       setEditVariants(prod.variations.map((v: any) => {
         const { color, storage } = parseUnitDetails(prod.name, v);
+        const parsedRs = parseRamStorageLabel(v.name);
+        const resolvedStorage = parsedRs.storage || (storage !== '—' ? storage : 'Standard');
+        const resolvedLabel = formatRamStorageLabel(parsedRs.ram, resolvedStorage);
         return {
           id: v.id,
           type: v.type || 'Storage',
-          name: v.name,
+          name: resolvedLabel,
+          ram: parsedRs.ram,
           color: color !== '—' ? color : '',
-          storage: storage !== '—' ? storage : '',
-          productId: v.productId || generateAutoProductId(prod.name, v.name),
+          storage: resolvedStorage,
+          productId: v.productId || generateAutoProductId(prod.name, resolvedLabel),
           uniqueIds: Array.isArray(v.uniqueIds) ? v.uniqueIds : [],
           price: v.price?.toString() || prod.price?.toString() || '',
           cost: v.cost?.toString() || prod.cost?.toString() || '',
@@ -2012,9 +2037,15 @@ export default function AdminInventory() {
         ? (selectedBranch !== 'all' ? selectedBranch : 'Tagoloan')
         : (userBranch || 'Tagoloan');
 
+      const editDupLabels = findDuplicateRamStorageLabels(editVariants);
+      if (editDupLabels.length > 0) {
+        setEditUnitValidationError(`Duplicate variant found: "${editDupLabels[0]}". Please choose a different RAM or Storage combination.`);
+        return;
+      }
+
       const processed = editVariants.map((v, idx) => {
-        const resolvedName = v.name?.trim() || (v.color && v.storage ? `${v.color} - ${v.storage}` : (v.storage || v.color || 'Standard'));
-        const autoProdId = v.productId?.trim() || generateAutoProductId(editDeviceName, resolvedName);
+        const resolvedName = formatRamStorageLabel(v.ram, v.storage || v.name);
+        const autoProdId = generateAutoProductId(editDeviceName, resolvedName);
         const tagStock = parseInt(v.tagoloanStock || '0', 10) || 0;
         const vilStock = parseInt(v.villanuevaStock || '0', 10) || 0;
         const jasStock = parseInt(v.jasaanStock || '0', 10) || 0;
@@ -4557,10 +4588,13 @@ export default function AdminInventory() {
                   <button
                     type="button"
                     onClick={() => {
-                      setAddVariants(prev => [
-                        ...prev,
-                        { type: 'Storage', name: '512 GB', color: '', storage: '512 GB', productId: '', uniqueIds: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' }
-                      ]);
+                      setAddVariants(prev => {
+                        const next = getNextUnusedRamStorage(prev);
+                        return [
+                          ...prev,
+                          { type: 'Storage', name: next.name, ram: next.ram, color: '', storage: next.storage, productId: '', uniqueIds: [], unitDetails: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' }
+                        ];
+                      });
                     }}
                     className="text-xs font-bold text-purple-700 hover:text-purple-900 flex items-center gap-1 cursor-pointer"
                   >
@@ -4582,7 +4616,7 @@ export default function AdminInventory() {
                       <div className="flex items-center justify-between pb-2 border-b border-gray-100">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="bg-purple-100 text-[#5c0099] text-xs font-black px-2.5 py-1 rounded-lg">
-                            {v.storage || v.name || `Unit #${idx + 1}`}
+                            {formatRamStorageLabel(v.ram, v.storage || v.name)}
                           </span>
                           {v.color && (
                             <span className="bg-gray-100 text-gray-700 text-[11px] font-semibold px-2 py-0.5 rounded-md">
@@ -4600,18 +4634,51 @@ export default function AdminInventory() {
                         </button>
                       </div>
 
-                      {/* Row 1: Unit (Read-only) */}
-                      <div>
-                        <label className="text-[10px] font-bold text-gray-600 uppercase tracking-wider block mb-0.5">Unit</label>
-                        <input
-                          type="text"
-                          readOnly
-                          disabled
-                          tabIndex={-1}
-                          value={v.name}
-                          className="w-full bg-gray-100 text-gray-700 border border-gray-200 rounded-lg p-2 text-xs font-bold outline-none cursor-not-allowed select-none pointer-events-none"
-                          placeholder="32 GB"
-                        />
+                      {/* Row 1: RAM (Optional) & Storage (Locked Preset Dropdowns) */}
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="text-[10px] font-bold text-gray-600 uppercase tracking-wider block mb-0.5">RAM (Optional)</label>
+                          <CustomDropdown
+                            value={v.ram || ''}
+                            onChange={(val) => {
+                              const updated = [...addVariants];
+                              const nextRam = val;
+                              const nextStorage = updated[idx]!.storage || updated[idx]!.name || '128 GB';
+                              updated[idx]!.ram = nextRam;
+                              updated[idx]!.name = formatRamStorageLabel(nextRam, nextStorage);
+                              updated[idx]!.productId = '';
+                              setAddVariants(updated);
+                              setAddUnitValidationError(null);
+                            }}
+                            options={RAM_PRESET_OPTIONS}
+                            placeholder="None"
+                            size="sm"
+                            usePortal
+                            className="w-full"
+                            buttonClassName="rounded-lg border border-gray-300 bg-white hover:border-purple-400"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-bold text-gray-600 uppercase tracking-wider block mb-0.5">Storage</label>
+                          <CustomDropdown
+                            value={v.storage || v.name || '128 GB'}
+                            onChange={(val) => {
+                              const updated = [...addVariants];
+                              const nextRam = updated[idx]!.ram || '';
+                              updated[idx]!.storage = val;
+                              updated[idx]!.name = formatRamStorageLabel(nextRam, val);
+                              updated[idx]!.productId = '';
+                              setAddVariants(updated);
+                              setAddUnitValidationError(null);
+                            }}
+                            options={ensureOptionExists(STORAGE_PRESET_OPTIONS, v.storage || v.name)}
+                            placeholder="Storage"
+                            size="sm"
+                            usePortal
+                            className="w-full"
+                            buttonClassName="rounded-lg border border-gray-300 bg-white hover:border-purple-400"
+                          />
+                        </div>
                       </div>
 
                       {/* Row 2: Stock */}
@@ -4805,7 +4872,8 @@ export default function AdminInventory() {
                   <table className="w-full text-xs text-left bg-white rounded-xl border border-purple-100 overflow-hidden">
                     <thead>
                       <tr className="bg-purple-100/70 text-purple-900 font-bold border-b border-purple-200">
-                        <th className="py-2.5 px-3">Unit</th>
+                        <th className="py-2.5 px-3">RAM (Optional)</th>
+                        <th className="py-2.5 px-3">Storage</th>
                         {isSuperAdmin ? (
                           <>
                             <th className="py-2.5 px-3 text-center">Tagoloan Stock</th>
@@ -4827,15 +4895,45 @@ export default function AdminInventory() {
                         return (
                           <Fragment key={idx}>
                             <tr>
-                              <td className="py-2 px-3">
-                                <input
-                                  type="text"
-                                  readOnly
-                                  disabled
-                                  tabIndex={-1}
-                                  value={v.name}
-                                  className="bg-gray-100 text-gray-700 border border-gray-200 rounded-lg p-1.5 text-xs font-bold w-24 outline-none cursor-not-allowed select-none pointer-events-none"
-                                  placeholder="32 GB"
+                              <td className="py-2 px-2.5 w-28">
+                                <CustomDropdown
+                                  value={v.ram || ''}
+                                  onChange={(val) => {
+                                    const updated = [...addVariants];
+                                    const nextRam = val;
+                                    const nextStorage = updated[idx]!.storage || updated[idx]!.name || '128 GB';
+                                    updated[idx]!.ram = nextRam;
+                                    updated[idx]!.name = formatRamStorageLabel(nextRam, nextStorage);
+                                    updated[idx]!.productId = '';
+                                    setAddVariants(updated);
+                                    setAddUnitValidationError(null);
+                                  }}
+                                  options={RAM_PRESET_OPTIONS}
+                                  placeholder="None"
+                                  size="sm"
+                                  usePortal
+                                  className="w-28"
+                                  buttonClassName="rounded-lg border border-gray-300 bg-white hover:border-purple-400"
+                                />
+                              </td>
+                              <td className="py-2 px-2.5 w-28">
+                                <CustomDropdown
+                                  value={v.storage || v.name || '128 GB'}
+                                  onChange={(val) => {
+                                    const updated = [...addVariants];
+                                    const nextRam = updated[idx]!.ram || '';
+                                    updated[idx]!.storage = val;
+                                    updated[idx]!.name = formatRamStorageLabel(nextRam, val);
+                                    updated[idx]!.productId = '';
+                                    setAddVariants(updated);
+                                    setAddUnitValidationError(null);
+                                  }}
+                                  options={ensureOptionExists(STORAGE_PRESET_OPTIONS, v.storage || v.name)}
+                                  placeholder="Storage"
+                                  size="sm"
+                                  usePortal
+                                  className="w-28"
+                                  buttonClassName="rounded-lg border border-gray-300 bg-white hover:border-purple-400"
                                 />
                               </td>
                               {isSuperAdmin ? (
@@ -4941,7 +5039,7 @@ export default function AdminInventory() {
                             {/* Individual Device Units expansion row (Unique ID + IMEI + Color) */}
                             {unitsCount > 0 && (
                               <tr key={`${idx}-units`} className="bg-purple-50/40 border-b border-purple-200/80">
-                                <td colSpan={isSuperAdmin ? 6 : 4} className="py-2.5 px-4">
+                                <td colSpan={isSuperAdmin ? 7 : 5} className="py-2.5 px-4">
                                   <div className="flex flex-col gap-2">
                                     <div className="flex items-center justify-between flex-wrap gap-2">
                                       <div className="flex items-center gap-2">
@@ -5417,23 +5515,27 @@ export default function AdminInventory() {
                   <button
                     type="button"
                     onClick={() => {
-                      setEditVariants(prev => [
-                        ...prev,
-                        {
-                          type: 'Storage',
-                          name: '512 GB',
-                          color: '',
-                          storage: '512 GB',
-                          productId: '',
-                          uniqueIds: [],
-                          unitDetails: [],
-                          price: editDevicePrice || '',
-                          cost: editDeviceCost || '',
-                          tagoloanStock: '0',
-                          villanuevaStock: '0',
-                          jasaanStock: '0'
-                        }
-                      ]);
+                      setEditVariants(prev => {
+                        const next = getNextUnusedRamStorage(prev);
+                        return [
+                          ...prev,
+                          {
+                            type: 'Storage',
+                            name: next.name,
+                            ram: next.ram,
+                            color: '',
+                            storage: next.storage,
+                            productId: '',
+                            uniqueIds: [],
+                            unitDetails: [],
+                            price: editDevicePrice || '',
+                            cost: editDeviceCost || '',
+                            tagoloanStock: '0',
+                            villanuevaStock: '0',
+                            jasaanStock: '0'
+                          }
+                        ];
+                      });
                     }}
                     className="text-xs font-bold text-purple-700 hover:text-purple-900 flex items-center gap-1 cursor-pointer"
                   >
@@ -5457,24 +5559,9 @@ export default function AdminInventory() {
                             {/* Card Header: Unit Tag + Remove */}
                             <div className="flex items-center justify-between pb-2 border-b border-gray-100">
                               <div className="flex items-center gap-1.5 flex-wrap">
-                                {v.id ? (
-                                  <span className="bg-gray-100 border border-gray-200 text-gray-700 text-xs font-bold px-2.5 py-1 rounded-lg">
-                                    {v.storage || v.name || `Unit #${idx + 1}`}
-                                  </span>
-                                ) : (
-                                  <input
-                                    type="text"
-                                    value={v.name}
-                                    onChange={(e) => {
-                                      const updated = [...editVariants];
-                                      updated[idx]!.name = e.target.value;
-                                      updated[idx]!.storage = e.target.value;
-                                      setEditVariants(updated);
-                                    }}
-                                    className="bg-white text-gray-900 border border-gray-300 rounded-lg px-2 py-1 text-xs font-bold w-24 outline-none focus:ring-2 focus:ring-purple-500"
-                                    placeholder="512 GB"
-                                  />
-                                )}
+                                <span className="bg-purple-100 text-[#5c0099] text-xs font-black px-2.5 py-1 rounded-lg">
+                                  {formatRamStorageLabel(v.ram, v.storage || v.name)}
+                                </span>
                               </div>
                               <button
                                 type="button"
@@ -5484,6 +5571,53 @@ export default function AdminInventory() {
                               >
                                 <X size={15} />
                               </button>
+                            </div>
+
+                            {/* RAM (Optional) & Storage (Locked Preset Dropdowns) */}
+                            <div className="grid grid-cols-2 gap-2">
+                              <div>
+                                <label className="text-[10px] font-bold text-gray-600 uppercase tracking-wider block mb-0.5">RAM (Optional)</label>
+                                <CustomDropdown
+                                  value={v.ram || ''}
+                                  onChange={(val) => {
+                                    const updated = [...editVariants];
+                                    const nextRam = val;
+                                    const nextStorage = updated[idx]!.storage || updated[idx]!.name || '128 GB';
+                                    updated[idx]!.ram = nextRam;
+                                    updated[idx]!.name = formatRamStorageLabel(nextRam, nextStorage);
+                                    updated[idx]!.productId = '';
+                                    setEditVariants(updated);
+                                    setEditUnitValidationError(null);
+                                  }}
+                                  options={RAM_PRESET_OPTIONS}
+                                  placeholder="None"
+                                  size="sm"
+                                  usePortal
+                                  className="w-full"
+                                  buttonClassName="rounded-lg border border-gray-300 bg-white hover:border-purple-400"
+                                />
+                              </div>
+                              <div>
+                                <label className="text-[10px] font-bold text-gray-600 uppercase tracking-wider block mb-0.5">Storage</label>
+                                <CustomDropdown
+                                  value={v.storage || v.name || '128 GB'}
+                                  onChange={(val) => {
+                                    const updated = [...editVariants];
+                                    const nextRam = updated[idx]!.ram || '';
+                                    updated[idx]!.storage = val;
+                                    updated[idx]!.name = formatRamStorageLabel(nextRam, val);
+                                    updated[idx]!.productId = '';
+                                    setEditVariants(updated);
+                                    setEditUnitValidationError(null);
+                                  }}
+                                  options={ensureOptionExists(STORAGE_PRESET_OPTIONS, v.storage || v.name)}
+                                  placeholder="Storage"
+                                  size="sm"
+                                  usePortal
+                                  className="w-full"
+                                  buttonClassName="rounded-lg border border-gray-300 bg-white hover:border-purple-400"
+                                />
+                              </div>
                             </div>
 
                             {/* Price & Branch Stocks */}
@@ -5671,7 +5805,8 @@ export default function AdminInventory() {
                       <table className="w-full text-xs text-left bg-white rounded-xl border border-purple-100 overflow-hidden">
                         <thead>
                           <tr className="bg-purple-100/70 text-purple-900 font-bold border-b border-purple-200">
-                            <th className="py-2.5 px-3">Unit</th>
+                            <th className="py-2.5 px-3">RAM (Optional)</th>
+                            <th className="py-2.5 px-3">Storage</th>
                             {isSuperAdmin ? (
                               <>
                                 <th className="py-2.5 px-3 text-center">Tagoloan</th>
@@ -5694,31 +5829,46 @@ export default function AdminInventory() {
                             return (
                               <React.Fragment key={v.id || idx}>
                                 <tr>
-                                  <td className="py-2 px-3">
-                                    {v.id ? (
-                                      <input
-                                        type="text"
-                                        readOnly
-                                        disabled
-                                        tabIndex={-1}
-                                        value={v.name}
-                                        className="border border-gray-200 bg-gray-100 text-gray-700 rounded-lg p-1.5 text-xs font-bold w-24 outline-none cursor-not-allowed select-none pointer-events-none"
-                                        placeholder="32 GB"
-                                      />
-                                    ) : (
-                                      <input
-                                        type="text"
-                                        value={v.name}
-                                        onChange={(e) => {
-                                          const updated = [...editVariants];
-                                          updated[idx]!.name = e.target.value;
-                                          updated[idx]!.storage = e.target.value;
-                                          setEditVariants(updated);
-                                        }}
-                                        className="bg-white text-gray-900 border border-gray-300 rounded-lg p-1.5 text-xs font-bold w-24 outline-none focus:ring-2 focus:ring-purple-500"
-                                        placeholder="512 GB"
-                                      />
-                                    )}
+                                  <td className="py-2 px-2.5 w-28">
+                                    <CustomDropdown
+                                      value={v.ram || ''}
+                                      onChange={(val) => {
+                                        const updated = [...editVariants];
+                                        const nextRam = val;
+                                        const nextStorage = updated[idx]!.storage || updated[idx]!.name || '128 GB';
+                                        updated[idx]!.ram = nextRam;
+                                        updated[idx]!.name = formatRamStorageLabel(nextRam, nextStorage);
+                                        updated[idx]!.productId = '';
+                                        setEditVariants(updated);
+                                        setEditUnitValidationError(null);
+                                      }}
+                                      options={RAM_PRESET_OPTIONS}
+                                      placeholder="None"
+                                      size="sm"
+                                      usePortal
+                                      className="w-28"
+                                      buttonClassName="rounded-lg border border-gray-300 bg-white hover:border-purple-400"
+                                    />
+                                  </td>
+                                  <td className="py-2 px-2.5 w-28">
+                                    <CustomDropdown
+                                      value={v.storage || v.name || '128 GB'}
+                                      onChange={(val) => {
+                                        const updated = [...editVariants];
+                                        const nextRam = updated[idx]!.ram || '';
+                                        updated[idx]!.storage = val;
+                                        updated[idx]!.name = formatRamStorageLabel(nextRam, val);
+                                        updated[idx]!.productId = '';
+                                        setEditVariants(updated);
+                                        setEditUnitValidationError(null);
+                                      }}
+                                      options={ensureOptionExists(STORAGE_PRESET_OPTIONS, v.storage || v.name)}
+                                      placeholder="Storage"
+                                      size="sm"
+                                      usePortal
+                                      className="w-28"
+                                      buttonClassName="rounded-lg border border-gray-300 bg-white hover:border-purple-400"
+                                    />
                                   </td>
                                   {isSuperAdmin ? (
                                     <>
@@ -5818,7 +5968,7 @@ export default function AdminInventory() {
                                 {/* Individual Device Units expansion row (Unique ID + IMEI + Color) */}
                                 {unitsCount > 0 && (
                                   <tr className="bg-purple-50/40 border-b border-purple-200/80">
-                                    <td colSpan={isSuperAdmin ? 6 : 4} className="py-2.5 px-4">
+                                    <td colSpan={isSuperAdmin ? 7 : 5} className="py-2.5 px-4">
                                       <div className="flex flex-col gap-2">
                                         <div className="flex items-center justify-between flex-wrap gap-2">
                                           <span className="text-[11px] font-bold text-purple-900 flex items-center gap-1.5">
