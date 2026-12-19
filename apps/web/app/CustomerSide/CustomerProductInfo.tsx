@@ -10,6 +10,12 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import CountdownTimer from '../../components/Common/CountdownTimer';
 import { FadeArc } from '../../components/ui/FadeArc';
 import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdown';
+import {
+  compareRamStorage,
+  getRamCapacityGb,
+  getStorageCapacityGb,
+  parseRamStorageLabel,
+} from '../../lib/ram-storage';
 
 const INSTALLMENT_PROVIDER_OPTIONS: DropdownOption[] = [
   { value: '', label: 'Installment Option', icon: CreditCard, iconColor: 'text-[#8b00cc]', badgeBg: 'bg-purple-100/80' },
@@ -1049,7 +1055,175 @@ function CustomerProductInfoContent() {
                         </span>
                       )}
                     </div>
-                    {Object.entries(variationGroups).map(([section, vars]: [string, any]) => (
+                    {Object.entries(variationGroups).map(([section, vars]: [string, any]) => {
+                      const isStorageSection = section.toLowerCase() !== 'color';
+                      const parsedItems = isStorageSection
+                        ? (vars as any[]).map((v: any) => ({
+                            v,
+                            parsed: parseRamStorageLabel(v.name),
+                          }))
+                        : [];
+                      const hasRamVariants =
+                        isStorageSection && parsedItems.some((item) => Boolean(item.parsed.ram));
+
+                      if (hasRamVariants) {
+                        const colorKey = Object.keys(variationGroups || {}).find(
+                          (k) => k.toLowerCase() === 'color'
+                        );
+
+                        const applyStorageSelection = (targetVar: any | null) => {
+                          setSelectedVariations((prev) => {
+                            const updated = { ...prev };
+                            if (!targetVar) {
+                              delete updated[section];
+                            } else {
+                              updated[section] = targetVar;
+                              if (hasPerStorageColorMap && colorKey) {
+                                const cMap = variantColorStock[targetVar.id];
+                                if (updated[colorKey]) {
+                                  const cCount = cMap
+                                    ? (cMap[(updated[colorKey].name || '').trim().toLowerCase()] ?? 0)
+                                    : 0;
+                                  if (cCount <= 0) delete updated[colorKey];
+                                }
+                                if (!updated[colorKey] && cMap) {
+                                  const colorOpts: any[] = variationGroups[colorKey] || [];
+                                  const availColors = colorOpts.filter(
+                                    (co) => (cMap[(co.name || '').trim().toLowerCase()] ?? 0) > 0
+                                  );
+                                  if (availColors.length === 1) {
+                                    updated[colorKey] = availColors[0];
+                                  }
+                                }
+                              }
+                            }
+                            return updated;
+                          });
+                          setQty(1);
+                        };
+
+                        const currentVar = selectedVariations[section];
+                        const currentParsed = currentVar
+                          ? parseRamStorageLabel(currentVar.name)
+                          : { ram: '', storage: '' };
+
+                        // Ordered unique RAM options
+                        const uniqueRams = Array.from(
+                          new Set(parsedItems.map((item) => item.parsed.ram))
+                        ).sort((a, b) => getRamCapacityGb(a) - getRamCapacityGb(b));
+
+                        // Ordered unique Storage options
+                        const uniqueStorages = Array.from(
+                          new Set(parsedItems.map((item) => item.parsed.storage))
+                        ).sort((a, b) => getStorageCapacityGb(a) - getStorageCapacityGb(b));
+
+                        const ramDropdownOptions: DropdownOption[] = uniqueRams.map((ramVal) => {
+                          const matching = parsedItems.filter((item) => item.parsed.ram === ramVal);
+                          const totalStock = matching.reduce(
+                            (sum, item) => sum + Math.max(0, getEffectiveOptionStock(section, item.v)),
+                            0
+                          );
+                          return {
+                            value: ramVal || '__NONE__',
+                            label: ramVal || 'Standard',
+                            sublabel: totalStock > 0 ? `${totalStock} in stock` : 'Out of stock',
+                            disabled: totalStock === 0,
+                          };
+                        });
+
+                        const storageDropdownOptions: DropdownOption[] = uniqueStorages.map((storageVal) => {
+                          const matched = currentVar
+                            ? parsedItems.find(
+                                (item) =>
+                                  item.parsed.ram === currentParsed.ram &&
+                                  item.parsed.storage === storageVal
+                              )
+                            : parsedItems.find((item) => item.parsed.storage === storageVal);
+
+                          if (!matched) {
+                            return {
+                              value: storageVal,
+                              label: storageVal,
+                              sublabel: currentParsed.ram
+                                ? `Unavailable for ${currentParsed.ram}`
+                                : 'Unavailable',
+                              disabled: true,
+                            };
+                          }
+                          const st = getEffectiveOptionStock(section, matched.v);
+                          return {
+                            value: storageVal,
+                            label: storageVal,
+                            sublabel: st > 0 ? `${st} in stock • ₱${Number(matched.v.price || 0).toLocaleString()}` : 'Out of stock',
+                            disabled: st === 0,
+                          };
+                        });
+
+                        return (
+                          <div key={section} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div className="flex flex-col gap-1.5">
+                              <span className="text-[11px] font-black text-gray-400 uppercase tracking-wider">
+                                RAM:
+                              </span>
+                              <CustomDropdown
+                                value={currentVar ? (currentParsed.ram || '__NONE__') : ''}
+                                onChange={(val) => {
+                                  if (!hasSelectedBranch) return;
+                                  const targetRam = val === '__NONE__' ? '' : val;
+                                  const candidates = parsedItems
+                                    .filter((item) => item.parsed.ram === targetRam)
+                                    .sort((a, b) => compareRamStorage(a.v.name, b.v.name));
+                                  const sameStorage = currentParsed.storage
+                                    ? candidates.find(
+                                        (c) =>
+                                          c.parsed.storage === currentParsed.storage &&
+                                          getEffectiveOptionStock(section, c.v) > 0
+                                      )
+                                    : null;
+                                  const firstInStock = candidates.find(
+                                    (c) => getEffectiveOptionStock(section, c.v) > 0
+                                  );
+                                  applyStorageSelection(sameStorage?.v || firstInStock?.v || candidates[0]?.v || null);
+                                }}
+                                options={ramDropdownOptions}
+                                placeholder="Select RAM"
+                                disabled={!hasSelectedBranch}
+                                className="w-full sm:w-full"
+                                buttonClassName="border border-gray-200 bg-white hover:border-purple-400 rounded-xl"
+                              />
+                            </div>
+
+                            <div className="flex flex-col gap-1.5">
+                              <span className="text-[11px] font-black text-gray-400 uppercase tracking-wider">
+                                Storage:
+                              </span>
+                              <CustomDropdown
+                                value={currentVar ? currentParsed.storage : ''}
+                                onChange={(storageVal) => {
+                                  if (!hasSelectedBranch) return;
+                                  const exactMatch = currentVar
+                                    ? parsedItems.find(
+                                        (item) =>
+                                          item.parsed.ram === currentParsed.ram &&
+                                          item.parsed.storage === storageVal
+                                      )
+                                    : parsedItems
+                                        .filter((item) => item.parsed.storage === storageVal)
+                                        .sort((a, b) => compareRamStorage(a.v.name, b.v.name))[0];
+                                  applyStorageSelection(exactMatch?.v || null);
+                                }}
+                                options={storageDropdownOptions}
+                                placeholder="Select Storage"
+                                disabled={!hasSelectedBranch}
+                                className="w-full sm:w-full"
+                                buttonClassName="border border-gray-200 bg-white hover:border-purple-400 rounded-xl"
+                              />
+                            </div>
+                          </div>
+                        );
+                      }
+
+                      return (
                       <div key={section} className="flex flex-col gap-2">
                         <span className="text-[11px] font-black text-gray-400 uppercase tracking-wider">{section}:</span>
                         <div className="flex flex-wrap gap-2">
@@ -1120,7 +1294,8 @@ function CustomerProductInfoContent() {
                           })}
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
 
