@@ -288,6 +288,8 @@ export default function AdminInventory() {
   const [editInvalidUnitFields, setEditInvalidUnitFields] = useState<string[]>([]);
   const [addImageValidationError, setAddImageValidationError] = useState(false);
   const [editImageValidationError, setEditImageValidationError] = useState(false);
+  const [isDraggingAddImages, setIsDraggingAddImages] = useState(false);
+  const [isDraggingEditImages, setIsDraggingEditImages] = useState(false);
   const [newDeviceIsPreOwned, setNewDeviceIsPreOwned] = useState(false);
   const [newDeviceImages, setNewDeviceImages] = useState<File[]>([]);
   const [newDeviceImagePreviews, setNewDeviceImagePreviews] = useState<string[]>([]);
@@ -5056,10 +5058,40 @@ export default function AdminInventory() {
               {/* Product Images (1 to 5 Images) */}
               <div
                 data-field-key="add-images"
+                onDragEnter={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (newDeviceImages.length < 5) setIsDraggingAddImages(true);
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (e.dataTransfer) {
+                    e.dataTransfer.dropEffect = newDeviceImages.length < 5 ? 'copy' : 'none';
+                  }
+                  if (newDeviceImages.length < 5 && !isDraggingAddImages) setIsDraggingAddImages(true);
+                }}
+                onDragLeave={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                    setIsDraggingAddImages(false);
+                  }
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsDraggingAddImages(false);
+                  if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                    handleAddProductImages(e.dataTransfer.files);
+                  }
+                }}
                 className={`p-4 rounded-2xl border flex flex-col gap-3 transition-colors ${
-                  addImageValidationError
-                    ? 'bg-rose-50/50 border-rose-400 ring-1 ring-rose-300'
-                    : 'bg-purple-50/50 border-purple-200'
+                  isDraggingAddImages
+                    ? 'bg-purple-100/80 border-[#5c0099] ring-2 ring-purple-300'
+                    : addImageValidationError
+                      ? 'bg-rose-50/50 border-rose-400 ring-1 ring-rose-300'
+                      : 'bg-purple-50/50 border-purple-200'
                 }`}
               >
                 <div className="flex items-center justify-between">
@@ -5089,12 +5121,18 @@ export default function AdminInventory() {
                 </div>
 
                 {newDeviceImages.length === 0 ? (
-                  <label className="border-2 border-dashed border-purple-300 hover:border-[#5c0099] bg-white rounded-2xl p-6 flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors group">
+                  <label className={`border-2 border-dashed rounded-2xl p-6 flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors group ${
+                    isDraggingAddImages
+                      ? 'border-[#5c0099] bg-purple-50'
+                      : 'border-purple-300 hover:border-[#5c0099] bg-white'
+                  }`}>
                     <div className="w-12 h-12 rounded-full bg-purple-50 group-hover:bg-purple-100 text-[#5c0099] flex items-center justify-center transition-colors">
                       <Upload size={22} />
                     </div>
                     <div className="text-center">
-                      <span className="text-sm font-bold text-[#5c0099] group-hover:underline">Click or drag images to upload</span>
+                      <span className="text-sm font-bold text-[#5c0099] group-hover:underline">
+                        {isDraggingAddImages ? 'Drop images here to upload' : 'Click or drag images to upload'}
+                      </span>
                       <p className="text-xs text-gray-500 mt-0.5">Upload 1 to 5 product images (JPG, PNG, WEBP, max 10MB each). Image 1 will be the primary cover.</p>
                     </div>
                     <input
@@ -5873,10 +5911,40 @@ export default function AdminInventory() {
               {/* Product Images (1 to 5 Images) */}
               <div
                 data-field-key="edit-images"
+                onDragEnter={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (editImages.length < 5) setIsDraggingEditImages(true);
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (e.dataTransfer) {
+                    e.dataTransfer.dropEffect = editImages.length < 5 ? 'copy' : 'none';
+                  }
+                  if (editImages.length < 5 && !isDraggingEditImages) setIsDraggingEditImages(true);
+                }}
+                onDragLeave={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                    setIsDraggingEditImages(false);
+                  }
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsDraggingEditImages(false);
+                  if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                    handleAddEditImages(e.dataTransfer.files);
+                  }
+                }}
                 className={`p-4 rounded-2xl border flex flex-col gap-3 transition-colors ${
-                  editImageValidationError
-                    ? 'bg-rose-50/50 border-rose-400 ring-1 ring-rose-300'
-                    : 'bg-purple-50/50 border-purple-200'
+                  isDraggingEditImages
+                    ? 'bg-purple-100/80 border-[#5c0099] ring-2 ring-purple-300'
+                    : editImageValidationError
+                      ? 'bg-rose-50/50 border-rose-400 ring-1 ring-rose-300'
+                      : 'bg-purple-50/50 border-purple-200'
                 }`}
               >
                 <div className="flex items-center justify-between">
@@ -5906,12 +5974,18 @@ export default function AdminInventory() {
                 </div>
 
                 {editImages.length === 0 ? (
-                  <label className="border-2 border-dashed border-purple-300 hover:border-[#5c0099] bg-white rounded-2xl p-6 flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors group">
+                  <label className={`border-2 border-dashed rounded-2xl p-6 flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors group ${
+                    isDraggingEditImages
+                      ? 'border-[#5c0099] bg-purple-50'
+                      : 'border-purple-300 hover:border-[#5c0099] bg-white'
+                  }`}>
                     <div className="w-12 h-12 rounded-full bg-purple-50 group-hover:bg-purple-100 text-[#5c0099] flex items-center justify-center transition-colors">
                       <Upload size={22} />
                     </div>
                     <div className="text-center">
-                      <span className="text-sm font-bold text-[#5c0099] group-hover:underline">Click or drag images to upload</span>
+                      <span className="text-sm font-bold text-[#5c0099] group-hover:underline">
+                        {isDraggingEditImages ? 'Drop images here to upload' : 'Click or drag images to upload'}
+                      </span>
                       <p className="text-xs text-gray-500 mt-0.5">Upload 1 to 5 product images (JPG, PNG, WEBP, max 10MB each). Image 1 will be the main cover.</p>
                     </div>
                     <input

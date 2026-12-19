@@ -232,6 +232,8 @@ export default function CashierDevices() {
   const [editInvalidUnitFields, setEditInvalidUnitFields] = useState<string[]>([]);
   const [addImageValidationError, setAddImageValidationError] = useState(false);
   const [editImageValidationError, setEditImageValidationError] = useState(false);
+  const [isDraggingAddImages, setIsDraggingAddImages] = useState(false);
+  const [isDraggingEditImages, setIsDraggingEditImages] = useState(false);
   const [newDeviceIsPreOwned, setNewDeviceIsPreOwned] = useState(false);
   const [newDeviceImages, setNewDeviceImages] = useState<File[]>([]);
   const [newDeviceImagePreviews, setNewDeviceImagePreviews] = useState<string[]>([]);
@@ -1299,6 +1301,36 @@ export default function CashierDevices() {
     setNewDeviceImages(prev => [...prev, ...filesToAdd]);
     setNewDeviceImagePreviews(prev => [...prev, ...newPreviews]);
     setAddImageValidationError(false);
+  };
+
+  const handleAddEditImages = (files: FileList | File[]) => {
+    const fileArray = Array.from(files);
+    const validFiles = fileArray.filter(f => {
+      const isImg = f.type.startsWith('image/');
+      const isValidSize = f.size <= 10 * 1024 * 1024;
+      if (!isImg) alert(`${f.name} is not a valid image format (JPG, PNG, WEBP).`);
+      else if (!isValidSize) alert(`${f.name} exceeds the 10MB limit.`);
+      return isImg && isValidSize;
+    });
+
+    if (validFiles.length === 0) return;
+    const remainingSlots = 5 - editImages.length;
+    if (remainingSlots <= 0) {
+      alert('You have already added the maximum limit of 5 product images.');
+      return;
+    }
+    const filesToAdd = validFiles.slice(0, remainingSlots);
+    if (validFiles.length > remainingSlots) {
+      alert(`Only ${remainingSlots} more image(s) could be added. Maximum 5 images allowed.`);
+    }
+    const newItems = filesToAdd.map(file => ({
+      id: `new-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+      type: 'new' as const,
+      url: URL.createObjectURL(file),
+      file
+    }));
+    setEditImages(prev => [...prev, ...newItems]);
+    setEditImageValidationError(false);
   };
 
   const handleRemoveAddProductImage = (idx: number) => {
@@ -4191,10 +4223,40 @@ export default function CashierDevices() {
               {/* Product Images (1 to 5 Images) */}
               <div
                 data-field-key="add-images"
+                onDragEnter={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (newDeviceImages.length < 5) setIsDraggingAddImages(true);
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (e.dataTransfer) {
+                    e.dataTransfer.dropEffect = newDeviceImages.length < 5 ? 'copy' : 'none';
+                  }
+                  if (newDeviceImages.length < 5 && !isDraggingAddImages) setIsDraggingAddImages(true);
+                }}
+                onDragLeave={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                    setIsDraggingAddImages(false);
+                  }
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsDraggingAddImages(false);
+                  if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                    handleAddProductImages(e.dataTransfer.files);
+                  }
+                }}
                 className={`p-4 rounded-2xl border flex flex-col gap-3 transition-colors ${
-                  addImageValidationError
-                    ? 'bg-rose-50/50 border-rose-400 ring-1 ring-rose-300'
-                    : 'bg-purple-50/50 border-purple-200'
+                  isDraggingAddImages
+                    ? 'bg-purple-100/80 border-[#5c0099] ring-2 ring-purple-300'
+                    : addImageValidationError
+                      ? 'bg-rose-50/50 border-rose-400 ring-1 ring-rose-300'
+                      : 'bg-purple-50/50 border-purple-200'
                 }`}
               >
                 <div className="flex items-center justify-between">
@@ -4224,12 +4286,18 @@ export default function CashierDevices() {
                 </div>
 
                 {newDeviceImages.length === 0 ? (
-                  <label className="border-2 border-dashed border-purple-300 hover:border-[#5c0099] bg-white rounded-2xl p-6 flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors group">
+                  <label className={`border-2 border-dashed rounded-2xl p-6 flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors group ${
+                    isDraggingAddImages
+                      ? 'border-[#5c0099] bg-purple-50'
+                      : 'border-purple-300 hover:border-[#5c0099] bg-white'
+                  }`}>
                     <div className="w-12 h-12 rounded-full bg-purple-50 group-hover:bg-purple-100 text-[#5c0099] flex items-center justify-center transition-colors">
                       <Upload size={22} />
                     </div>
                     <div className="text-center">
-                      <span className="text-sm font-bold text-[#5c0099] group-hover:underline">Click or drag images to upload</span>
+                      <span className="text-sm font-bold text-[#5c0099] group-hover:underline">
+                        {isDraggingAddImages ? 'Drop images here to upload' : 'Click or drag images to upload'}
+                      </span>
                       <p className="text-xs text-gray-500 mt-0.5">Upload 1 to 5 product images (JPG, PNG, WEBP, max 10MB each). Image 1 will be the primary cover.</p>
                     </div>
                     <input
@@ -4711,10 +4779,40 @@ export default function CashierDevices() {
               {/* Photos Edit */}
               <div
                 data-field-key="edit-images"
+                onDragEnter={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (editImages.length < 5) setIsDraggingEditImages(true);
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (e.dataTransfer) {
+                    e.dataTransfer.dropEffect = editImages.length < 5 ? 'copy' : 'none';
+                  }
+                  if (editImages.length < 5 && !isDraggingEditImages) setIsDraggingEditImages(true);
+                }}
+                onDragLeave={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                    setIsDraggingEditImages(false);
+                  }
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsDraggingEditImages(false);
+                  if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                    handleAddEditImages(e.dataTransfer.files);
+                  }
+                }}
                 className={`flex flex-col gap-2 rounded-2xl p-3 border transition-colors ${
-                  editImageValidationError
-                    ? 'bg-rose-50/50 border-rose-400 ring-1 ring-rose-300'
-                    : 'border-transparent'
+                  isDraggingEditImages
+                    ? 'bg-purple-100/80 border-[#5c0099] ring-2 ring-purple-300'
+                    : editImageValidationError
+                      ? 'bg-rose-50/50 border-rose-400 ring-1 ring-rose-300'
+                      : 'border-transparent'
                 }`}
               >
                 <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block">
@@ -4746,18 +4844,8 @@ export default function CashierDevices() {
                         multiple
                         accept="image/*"
                         onChange={(e) => {
-                          if (e.target.files) {
-                            const files = Array.from(e.target.files);
-                            const remaining = 5 - editImages.length;
-                            const toAdd = files.slice(0, remaining).map(file => ({
-                              id: `new-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
-                              type: 'new' as const,
-                              url: URL.createObjectURL(file),
-                              file
-                            }));
-                            setEditImages(prev => [...prev, ...toAdd]);
-                            setEditImageValidationError(false);
-                          }
+                          if (e.target.files) handleAddEditImages(e.target.files);
+                          e.target.value = '';
                         }}
                         className="hidden"
                       />
