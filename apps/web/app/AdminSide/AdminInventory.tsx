@@ -5147,21 +5147,29 @@ export default function AdminInventory() {
                     />
                   </label>
                 ) : (
-                  <div className="flex flex-col gap-3">
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+                  <div className="flex flex-col gap-2.5">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
                       {newDeviceImagePreviews.map((previewUrl, idx) => (
                         <div 
                           key={idx}
-                          className="group relative bg-white rounded-2xl border-2 border-purple-200 hover:border-[#5c0099] overflow-hidden flex flex-col shadow-xs transition-all"
+                          className={`group relative bg-white rounded-2xl border overflow-hidden flex flex-col shadow-xs transition-all ${
+                            idx === 0
+                              ? 'border-[#5c0099] ring-2 ring-purple-100'
+                              : 'border-gray-200 hover:border-purple-300'
+                          }`}
                         >
                           {/* Header Badge */}
-                          <div className="p-1.5 flex items-center justify-between bg-purple-50/80 border-b border-purple-100">
+                          <div className={`h-9 px-2.5 flex items-center justify-between border-b shrink-0 ${
+                            idx === 0
+                              ? 'bg-purple-50/80 border-purple-100'
+                              : 'bg-gray-50/80 border-gray-100'
+                          }`}>
                             {idx === 0 ? (
-                              <span className="inline-flex items-center gap-1 bg-[#5c0099] text-white text-[10px] font-black px-1.5 py-0.5 rounded-md shadow-xs">
-                                <Sparkles size={10} /> Cover / Main
+                              <span className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 bg-[#5c0099] text-white text-[10px] font-bold px-2 py-0.5 rounded-md shadow-xs">
+                                <Sparkles size={10} /> Cover
                               </span>
                             ) : (
-                              <span className="inline-flex items-center bg-gray-200 text-gray-700 text-[10px] font-bold px-1.5 py-0.5 rounded-md">
+                              <span className="inline-flex items-center whitespace-nowrap shrink-0 bg-gray-200/80 text-gray-700 text-[10px] font-bold px-2 py-0.5 rounded-md">
                                 Image {idx + 1}
                               </span>
                             )}
@@ -5169,7 +5177,7 @@ export default function AdminInventory() {
                             <button
                               type="button"
                               onClick={() => handleRemoveAddProductImage(idx)}
-                              className="text-rose-500 hover:text-rose-700 hover:bg-rose-50 p-1 rounded-md transition-colors"
+                              className="text-rose-500 hover:text-rose-700 hover:bg-rose-50 p-1 rounded-md transition-colors cursor-pointer shrink-0"
                               title="Remove Image"
                             >
                               <Trash2 size={13} />
@@ -5177,16 +5185,16 @@ export default function AdminInventory() {
                           </div>
 
                           {/* Thumbnail Image */}
-                          <div className="aspect-square w-full p-2 bg-gray-50/50 flex items-center justify-center overflow-hidden">
+                          <div className="aspect-square w-full p-3 bg-white flex items-center justify-center overflow-hidden">
                             <img 
                               src={previewUrl} 
                               alt={`Product Preview ${idx + 1}`} 
-                              className="w-full h-full object-contain mix-blend-multiply" 
+                              className="w-full h-full object-contain" 
                             />
                           </div>
 
                           {/* Reorder Buttons Footer */}
-                          <div className="p-1.5 flex items-center justify-between bg-white border-t border-gray-100">
+                          <div className="h-8 px-2 flex items-center justify-between bg-gray-50/60 border-t border-gray-100 shrink-0">
                             <button
                               type="button"
                               disabled={idx === 0}
@@ -5209,10 +5217,30 @@ export default function AdminInventory() {
                           </div>
                         </div>
                       ))}
+
+                      {newDeviceImages.length < 5 && (
+                        <label className="min-h-[180px] h-full rounded-2xl border-2 border-dashed border-purple-200 hover:border-[#5c0099] bg-purple-50/20 hover:bg-purple-50/60 flex flex-col items-center justify-center gap-1.5 p-4 text-center cursor-pointer transition-all group">
+                          <div className="w-9 h-9 rounded-full bg-purple-100/80 group-hover:bg-purple-200/80 flex items-center justify-center text-[#5c0099] transition-colors">
+                            <Upload size={16} />
+                          </div>
+                          <span className="text-xs font-bold text-[#5c0099]">Add Photo</span>
+                          <span className="text-[10px] text-gray-500 leading-tight">Click or drag &amp; drop ({5 - newDeviceImages.length} left)</span>
+                          <input
+                            type="file"
+                            accept="image/png, image/jpeg, image/jpg, image/webp"
+                            multiple
+                            className="hidden"
+                            onChange={(e) => {
+                              if (e.target.files) handleAddProductImages(e.target.files);
+                              e.target.value = '';
+                            }}
+                          />
+                        </label>
+                      )}
                     </div>
 
-                    <p className="text-[11px] text-gray-500 italic">
-                      💡 <strong className="text-gray-700">Display Order:</strong> Image 1 is the main product cover. Use the &larr; &rarr; arrows to reorder gallery images.
+                    <p className="text-[11px] text-gray-500">
+                      <strong className="text-gray-700 font-semibold">Display Order:</strong> <span className="font-medium text-[#5c0099]">Cover (#1)</span> is the primary storefront photo. Use &larr; &rarr; to reorder.
                     </p>
                   </div>
                 )}
@@ -6000,21 +6028,29 @@ export default function AdminInventory() {
                     />
                   </label>
                 ) : (
-                  <div className="flex flex-col gap-3">
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+                  <div className="flex flex-col gap-2.5">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
                       {editImages.map((img, idx) => (
                         <div 
                           key={img.id || idx}
-                          className="group relative bg-white rounded-2xl border-2 border-purple-200 hover:border-[#5c0099] overflow-hidden flex flex-col shadow-xs transition-all"
+                          className={`group relative bg-white rounded-2xl border overflow-hidden flex flex-col shadow-xs transition-all ${
+                            idx === 0
+                              ? 'border-[#5c0099] ring-2 ring-purple-100'
+                              : 'border-gray-200 hover:border-purple-300'
+                          }`}
                         >
                           {/* Header Badge */}
-                          <div className="p-1.5 flex items-center justify-between bg-purple-50/80 border-b border-purple-100">
+                          <div className={`h-9 px-2.5 flex items-center justify-between border-b shrink-0 ${
+                            idx === 0
+                              ? 'bg-purple-50/80 border-purple-100'
+                              : 'bg-gray-50/80 border-gray-100'
+                          }`}>
                             {idx === 0 ? (
-                              <span className="inline-flex items-center gap-1 bg-[#5c0099] text-white text-[10px] font-black px-1.5 py-0.5 rounded-md shadow-xs">
-                                <Sparkles size={10} /> Cover / Main
+                              <span className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 bg-[#5c0099] text-white text-[10px] font-bold px-2 py-0.5 rounded-md shadow-xs">
+                                <Sparkles size={10} /> Cover
                               </span>
                             ) : (
-                              <span className="inline-flex items-center bg-gray-200 text-gray-700 text-[10px] font-bold px-1.5 py-0.5 rounded-md">
+                              <span className="inline-flex items-center whitespace-nowrap shrink-0 bg-gray-200/80 text-gray-700 text-[10px] font-bold px-2 py-0.5 rounded-md">
                                 Image {idx + 1}
                               </span>
                             )}
@@ -6022,7 +6058,7 @@ export default function AdminInventory() {
                             <button
                               type="button"
                               onClick={() => handleRemoveEditImage(idx)}
-                              className="text-rose-500 hover:text-rose-700 hover:bg-rose-50 p-1 rounded-md transition-colors"
+                              className="text-rose-500 hover:text-rose-700 hover:bg-rose-50 p-1 rounded-md transition-colors cursor-pointer shrink-0"
                               title="Remove Image"
                             >
                               <Trash2 size={13} />
@@ -6030,16 +6066,16 @@ export default function AdminInventory() {
                           </div>
 
                           {/* Thumbnail Image */}
-                          <div className="aspect-square w-full p-2 bg-gray-50/50 flex items-center justify-center overflow-hidden">
+                          <div className="aspect-square w-full p-3 bg-white flex items-center justify-center overflow-hidden">
                             <img 
                               src={img.url} 
                               alt={`Product Preview ${idx + 1}`} 
-                              className="w-full h-full object-contain mix-blend-multiply" 
+                              className="w-full h-full object-contain" 
                             />
                           </div>
 
                           {/* Reorder Buttons Footer */}
-                          <div className="p-1.5 flex items-center justify-between bg-white border-t border-gray-100">
+                          <div className="h-8 px-2 flex items-center justify-between bg-gray-50/60 border-t border-gray-100 shrink-0">
                             <button
                               type="button"
                               disabled={idx === 0}
@@ -6062,10 +6098,30 @@ export default function AdminInventory() {
                           </div>
                         </div>
                       ))}
+
+                      {editImages.length < 5 && (
+                        <label className="min-h-[180px] h-full rounded-2xl border-2 border-dashed border-purple-200 hover:border-[#5c0099] bg-purple-50/20 hover:bg-purple-50/60 flex flex-col items-center justify-center gap-1.5 p-4 text-center cursor-pointer transition-all group">
+                          <div className="w-9 h-9 rounded-full bg-purple-100/80 group-hover:bg-purple-200/80 flex items-center justify-center text-[#5c0099] transition-colors">
+                            <Upload size={16} />
+                          </div>
+                          <span className="text-xs font-bold text-[#5c0099]">Add Photo</span>
+                          <span className="text-[10px] text-gray-500 leading-tight">Click or drag &amp; drop ({5 - editImages.length} left)</span>
+                          <input
+                            type="file"
+                            accept="image/png, image/jpeg, image/jpg, image/webp"
+                            multiple
+                            className="hidden"
+                            onChange={(e) => {
+                              if (e.target.files) handleAddEditImages(e.target.files);
+                              e.target.value = '';
+                            }}
+                          />
+                        </label>
+                      )}
                     </div>
 
-                    <p className="text-[11px] text-gray-500 italic">
-                      💡 <strong className="text-gray-700">Display Order:</strong> Image 1 is the main product cover. Use the &larr; &rarr; arrows to reorder gallery images.
+                    <p className="text-[11px] text-gray-500">
+                      <strong className="text-gray-700 font-semibold">Display Order:</strong> <span className="font-medium text-[#5c0099]">Cover (#1)</span> is the primary storefront photo. Use &larr; &rarr; to reorder.
                     </p>
                   </div>
                 )}
