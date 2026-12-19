@@ -24,6 +24,28 @@ import { AppPagination } from '../../components/ui/pagination';
 import { FadeArc } from '../../components/ui/FadeArc';
 import AddDiscountModal from '../../components/Common/AddDiscountModal';
 
+const MODAL_CONDITION_OPTIONS: DropdownOption[] = [
+  { value: 'new', label: 'Brand New', dotColor: 'bg-emerald-500' },
+  { value: 'pre-owned', label: 'Pre-Owned', dotColor: 'bg-amber-500' },
+];
+
+const MODAL_ADD_DEVICE_TYPE_OPTIONS: DropdownOption[] = [
+  { value: 'Smartphone', label: 'Smartphone', icon: Smartphone, iconColor: 'text-purple-600', badgeBg: 'bg-purple-50' },
+  { value: 'Laptop', label: 'Laptop', icon: Laptop, iconColor: 'text-blue-600', badgeBg: 'bg-blue-50' },
+  { value: 'Tablet', label: 'Tablet', icon: Tablet, iconColor: 'text-sky-600', badgeBg: 'bg-sky-50' },
+  { value: 'Accessories', label: 'Accessories', icon: Headphones, iconColor: 'text-emerald-600', badgeBg: 'bg-emerald-50' },
+];
+
+const MODAL_EDIT_DEVICE_TYPE_OPTIONS: DropdownOption[] = [
+  { value: 'Smartphone', label: 'Smartphone', icon: Smartphone, iconColor: 'text-purple-600', badgeBg: 'bg-purple-50' },
+  { value: 'Laptop', label: 'Laptop', icon: Laptop, iconColor: 'text-blue-600', badgeBg: 'bg-blue-50' },
+  { value: 'iPad', label: 'iPad / Tablet', icon: Tablet, iconColor: 'text-sky-600', badgeBg: 'bg-sky-50' },
+  { value: 'Tablet', label: 'Tablet', icon: Tablet, iconColor: 'text-sky-600', badgeBg: 'bg-sky-50' },
+  { value: 'TV', label: 'TV', icon: Tv, iconColor: 'text-amber-600', badgeBg: 'bg-amber-50' },
+  { value: 'Speaker', label: 'Speaker', icon: Speaker, iconColor: 'text-rose-600', badgeBg: 'bg-rose-50' },
+  { value: 'Accessories', label: 'Accessories', icon: Headphones, iconColor: 'text-emerald-600', badgeBg: 'bg-emerald-50' },
+];
+
 const DEVICE_TYPE_OPTIONS: DropdownOption[] = [
   { value: 'all', label: 'All Types', icon: Box },
   { value: 'smartphone', label: 'Smartphones', icon: Smartphone, iconColor: 'text-purple-600', badgeBg: 'bg-purple-50' },
@@ -3649,8 +3671,8 @@ export default function CashierDevices() {
 
             <form onSubmit={handleAddProduct} noValidate className="flex-1 overflow-y-auto p-6 flex flex-col gap-5 text-left">
               {/* Basic Details */}
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <div className="md:col-span-2">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+                <div className="md:col-span-5">
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Product Name / Model *</label>
                   <input
                     type="text"
@@ -3663,60 +3685,62 @@ export default function CashierDevices() {
                         setAddInvalidUnitFields(prev => prev.filter(k => k !== 'add-name'));
                       }
                     }}
-                    className={`w-full border bg-white text-gray-900 placeholder-gray-400 rounded-xl p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-purple-500 shadow-2xs ${
+                    className={`w-full h-11 border bg-white text-gray-900 placeholder-gray-400 rounded-xl px-3 text-sm font-bold outline-none focus:ring-2 focus:ring-purple-500 shadow-2xs ${
                       addInvalidUnitFields.includes('add-name') ? 'border-rose-400 bg-rose-50/70' : 'border-gray-300'
                     }`}
                     required
                   />
                 </div>
-                <div>
-                  <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Product Condition *</label>
-                  <select
+                <div className="md:col-span-3">
+                  <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1 whitespace-nowrap">Product Condition *</label>
+                  <CustomDropdown
                     value={newDeviceIsPreOwned ? 'pre-owned' : 'new'}
-                    onChange={(e) => setNewDeviceIsPreOwned(e.target.value === 'pre-owned')}
-                    className="w-full border border-purple-300 bg-white rounded-xl p-2.5 text-sm font-bold text-[#5c0099] outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer shadow-2xs"
-                  >
-                    <option value="new">Brand New</option>
-                    <option value="pre-owned">Pre-Owned</option>
-                  </select>
+                    onChange={(val) => setNewDeviceIsPreOwned(val === 'pre-owned')}
+                    options={MODAL_CONDITION_OPTIONS}
+                    className="w-full"
+                    buttonClassName="!h-11 !rounded-xl !border !border-purple-300 !bg-white hover:!border-[#5c0099] !px-3 !text-sm"
+                    menuClassName="w-full !max-w-none"
+                  />
                 </div>
-                <div>
-                  <div className="flex justify-between items-center mb-1">
-                    <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block">Brand / Category *</label>
+                <div className="md:col-span-4">
+                  <div className="flex justify-between items-center gap-2 mb-1">
+                    <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block whitespace-nowrap">Brand / Category *</label>
                     <button
                       type="button"
                       onClick={() => setCategoriesModalOpen(true)}
-                      className="text-[11px] font-bold text-[#5c0099] hover:underline flex items-center gap-0.5 bg-transparent border-none cursor-pointer p-0"
+                      className="text-[11px] font-bold text-[#5c0099] hover:underline flex items-center gap-0.5 bg-transparent border-none cursor-pointer p-0 whitespace-nowrap shrink-0"
                     >
                       <Plus size={12} /> Add Brand
                     </button>
                   </div>
-                  <select
-                    data-field-key="add-category"
-                    value={newDeviceCategory}
-                    onChange={(e) => {
-                      setNewDeviceCategory(e.target.value);
-                      if (addInvalidUnitFields.includes('add-category')) {
-                        setAddInvalidUnitFields(prev => prev.filter(k => k !== 'add-category'));
-                      }
-                    }}
-                    className={`w-full border bg-white text-gray-900 rounded-xl p-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer shadow-2xs ${
-                      addInvalidUnitFields.includes('add-category') ? 'border-rose-400 bg-rose-50/70' : 'border-gray-300'
-                    }`}
-                    required
-                  >
-                    <option value="">Select Brand...</option>
-                    {categories.map(c => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
-                  </select>
+                  <div data-field-key="add-category" className="rounded-xl">
+                    <CustomDropdown
+                      value={newDeviceCategory}
+                      onChange={(val) => {
+                        setNewDeviceCategory(val);
+                        if (addInvalidUnitFields.includes('add-category')) {
+                          setAddInvalidUnitFields(prev => prev.filter(k => k !== 'add-category'));
+                        }
+                      }}
+                      options={categories.map((c: any) => ({ value: c.id, label: c.name }))}
+                      placeholder="Select Brand..."
+                      align="right"
+                      className="w-full"
+                      buttonClassName={`!h-11 !rounded-xl !border !px-3 !text-sm ${
+                        addInvalidUnitFields.includes('add-category')
+                          ? '!border-rose-400 !bg-rose-50/70'
+                          : '!border-gray-300 !bg-white hover:!border-purple-400'
+                      }`}
+                      menuClassName="w-full !max-w-none"
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
                 <div>
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Origin / Branch *</label>
-                  <div className="w-full bg-gray-100 border border-gray-200 rounded-xl p-2.5 text-sm font-bold text-gray-700">
+                  <div className="w-full h-11 px-3 bg-gray-100 border border-gray-200 rounded-xl text-sm font-bold text-gray-700 flex items-center">
                     {userBranch || 'Tagoloan'} Branch
                   </div>
                 </div>
@@ -3735,7 +3759,7 @@ export default function CashierDevices() {
                         setAddInvalidUnitFields(prev => prev.filter(k => k !== 'add-price'));
                       }
                     }}
-                    className={`w-full bg-white border rounded-xl p-2.5 text-sm font-bold text-[#5c0099] outline-none focus:ring-2 focus:ring-purple-500 placeholder:text-gray-400 ${
+                    className={`w-full h-11 bg-white border rounded-xl px-3 text-sm font-bold text-[#5c0099] outline-none focus:ring-2 focus:ring-purple-500 placeholder:text-gray-400 ${
                       addInvalidUnitFields.includes('add-price') ? 'border-rose-400 bg-rose-50/70' : 'border-purple-300'
                     }`}
                     required
@@ -3743,16 +3767,15 @@ export default function CashierDevices() {
                 </div>
                 <div>
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Device Type</label>
-                  <select
+                  <CustomDropdown
                     value={newDeviceType}
-                    onChange={(e) => setNewDeviceType(e.target.value)}
-                    className="w-full bg-white text-gray-900 border border-gray-300 rounded-xl p-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer"
-                  >
-                    <option value="Smartphone">Smartphone</option>
-                    <option value="Laptop">Laptop</option>
-                    <option value="Tablet">Tablet</option>
-                    <option value="Accessories">Accessories</option>
-                  </select>
+                    onChange={setNewDeviceType}
+                    options={MODAL_ADD_DEVICE_TYPE_OPTIONS}
+                    align="right"
+                    className="w-full"
+                    buttonClassName="!h-11 !rounded-xl !border !border-gray-300 !bg-white hover:!border-purple-400 !px-3 !text-sm"
+                    menuClassName="w-full !max-w-none"
+                  />
                 </div>
               </div>
 
@@ -4342,8 +4365,8 @@ export default function CashierDevices() {
             </div>
 
             <form onSubmit={handleEditProductSubmit} noValidate className="flex-1 overflow-y-auto p-6 flex flex-col gap-5 text-left">
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <div className="md:col-span-2">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+                <div className="md:col-span-5">
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Product Name / Model *</label>
                   <input
                     type="text"
@@ -4355,51 +4378,53 @@ export default function CashierDevices() {
                         setEditInvalidUnitFields(prev => prev.filter(k => k !== 'edit-name'));
                       }
                     }}
-                    className={`w-full border bg-white text-gray-900 placeholder-gray-400 rounded-xl p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-purple-500 shadow-2xs ${
+                    className={`w-full h-11 border bg-white text-gray-900 placeholder-gray-400 rounded-xl px-3 text-sm font-bold outline-none focus:ring-2 focus:ring-purple-500 shadow-2xs ${
                       editInvalidUnitFields.includes('edit-name') ? 'border-rose-400 bg-rose-50/70' : 'border-gray-300'
                     }`}
                     required
                   />
                 </div>
-                <div>
-                  <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Product Condition *</label>
-                  <select
+                <div className="md:col-span-3">
+                  <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1 whitespace-nowrap">Product Condition *</label>
+                  <CustomDropdown
                     value={editDeviceIsPreOwned ? 'pre-owned' : 'new'}
-                    onChange={(e) => setEditDeviceIsPreOwned(e.target.value === 'pre-owned')}
-                    className="w-full border border-purple-300 bg-white rounded-xl p-2.5 text-sm font-bold text-[#5c0099] outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer shadow-2xs"
-                  >
-                    <option value="new">New</option>
-                    <option value="pre-owned">Pre-Owned</option>
-                  </select>
+                    onChange={(val) => setEditDeviceIsPreOwned(val === 'pre-owned')}
+                    options={MODAL_CONDITION_OPTIONS}
+                    className="w-full"
+                    buttonClassName="!h-11 !rounded-xl !border !border-purple-300 !bg-white hover:!border-[#5c0099] !px-3 !text-sm"
+                    menuClassName="w-full !max-w-none"
+                  />
                 </div>
-                <div>
-                  <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Brand / Category *</label>
-                  <select
-                    data-field-key="edit-category"
-                    value={editDeviceCategory}
-                    onChange={(e) => {
-                      setEditDeviceCategory(e.target.value);
-                      if (editInvalidUnitFields.includes('edit-category')) {
-                        setEditInvalidUnitFields(prev => prev.filter(k => k !== 'edit-category'));
-                      }
-                    }}
-                    className={`w-full border bg-white text-gray-900 rounded-xl p-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer shadow-2xs ${
-                      editInvalidUnitFields.includes('edit-category') ? 'border-rose-400 bg-rose-50/70' : 'border-gray-300'
-                    }`}
-                    required
-                  >
-                    <option value="">Select Brand...</option>
-                    {categories.map(c => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
-                  </select>
+                <div className="md:col-span-4">
+                  <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1 whitespace-nowrap">Brand / Category *</label>
+                  <div data-field-key="edit-category" className="rounded-xl">
+                    <CustomDropdown
+                      value={editDeviceCategory}
+                      onChange={(val) => {
+                        setEditDeviceCategory(val);
+                        if (editInvalidUnitFields.includes('edit-category')) {
+                          setEditInvalidUnitFields(prev => prev.filter(k => k !== 'edit-category'));
+                        }
+                      }}
+                      options={categories.map((c: any) => ({ value: c.id, label: c.name }))}
+                      placeholder="Select Brand..."
+                      align="right"
+                      className="w-full"
+                      buttonClassName={`!h-11 !rounded-xl !border !px-3 !text-sm ${
+                        editInvalidUnitFields.includes('edit-category')
+                          ? '!border-rose-400 !bg-rose-50/70'
+                          : '!border-gray-300 !bg-white hover:!border-purple-400'
+                      }`}
+                      menuClassName="w-full !max-w-none"
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
                 <div>
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Branch</label>
-                  <div className="w-full bg-gray-100 border border-gray-200 rounded-xl p-2.5 text-sm font-bold text-gray-700">
+                  <div className="w-full h-11 px-3 bg-gray-100 border border-gray-200 rounded-xl text-sm font-bold text-gray-700 flex items-center">
                     {userBranch} Branch
                   </div>
                 </div>
@@ -4410,7 +4435,7 @@ export default function CashierDevices() {
                     min="0"
                     value={editDeviceCost}
                     onChange={(e) => setEditDeviceCost(e.target.value)}
-                    className="w-full border border-gray-300 bg-white text-gray-900 placeholder-gray-400 rounded-xl p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-purple-500 shadow-2xs"
+                    className="w-full h-11 border border-gray-300 bg-white text-gray-900 placeholder-gray-400 rounded-xl px-3 text-sm font-semibold outline-none focus:ring-2 focus:ring-purple-500 shadow-2xs"
                     required
                   />
                 </div>
@@ -4427,7 +4452,7 @@ export default function CashierDevices() {
                         setEditInvalidUnitFields(prev => prev.filter(k => k !== 'edit-price'));
                       }
                     }}
-                    className={`w-full border bg-white text-[#5c0099] placeholder-gray-400 rounded-xl p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-purple-500 shadow-2xs ${
+                    className={`w-full h-11 border bg-white text-[#5c0099] placeholder-gray-400 rounded-xl px-3 text-sm font-bold outline-none focus:ring-2 focus:ring-purple-500 shadow-2xs ${
                       editInvalidUnitFields.includes('edit-price') ? 'border-rose-400 bg-rose-50/70' : 'border-gray-300'
                     }`}
                     required
@@ -4435,18 +4460,15 @@ export default function CashierDevices() {
                 </div>
                 <div>
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Device Type</label>
-                  <select
+                  <CustomDropdown
                     value={editDeviceType}
-                    onChange={(e) => setEditDeviceType(e.target.value)}
-                    className="w-full border border-gray-300 bg-white text-gray-900 rounded-xl p-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer shadow-2xs"
-                  >
-                    <option value="Smartphone">Smartphone</option>
-                    <option value="Laptop">Laptop</option>
-                    <option value="iPad">iPad / Tablet</option>
-                    <option value="TV">TV</option>
-                    <option value="Speaker">Speaker</option>
-                    <option value="Accessories">Accessories</option>
-                  </select>
+                    onChange={setEditDeviceType}
+                    options={MODAL_EDIT_DEVICE_TYPE_OPTIONS}
+                    align="right"
+                    className="w-full"
+                    buttonClassName="!h-11 !rounded-xl !border !border-gray-300 !bg-white hover:!border-purple-400 !px-3 !text-sm"
+                    menuClassName="w-full !max-w-none"
+                  />
                 </div>
               </div>
 
