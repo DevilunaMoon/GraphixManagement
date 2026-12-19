@@ -6312,7 +6312,7 @@ export default function AdminInventory() {
 
       {/* Success Modal */}
       {successModalOpen && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
+        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white rounded-2xl w-full max-w-sm p-6 text-center shadow-2xl animate-in zoom-in-95 flex flex-col items-center gap-3">
             <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center">
               <CheckCircle2 size={28} />
@@ -6430,10 +6430,10 @@ export default function AdminInventory() {
             </div>
 
             {/* Modal Body */}
-            <div className="flex-1 overflow-y-auto overscroll-contain p-6 flex flex-col gap-6">
+            <div className="flex-1 min-h-0 flex flex-col overflow-hidden max-sm:overflow-y-auto overscroll-contain p-5 gap-4">
               
               {/* Form: Add or Edit Brand */}
-              <div className={`p-5 rounded-2xl border flex flex-col gap-4 transition-colors ${editingCategory ? 'bg-indigo-50/70 border-indigo-300' : 'bg-purple-50/60 border-purple-200'}`}>
+              <div className={`shrink-0 p-4 rounded-2xl border flex flex-col gap-3 transition-colors ${editingCategory ? 'bg-indigo-50/70 border-indigo-300' : 'bg-purple-50/60 border-purple-200'}`}>
                 <div className="flex items-center justify-between gap-2">
                   <h4 className="text-sm font-extrabold text-purple-900 m-0 uppercase tracking-wider flex items-center gap-2">
                     {editingCategory ? <Pencil size={15} className="text-[#5c0099]" /> : <Plus size={16} className="text-[#5c0099]" />}
@@ -6527,8 +6527,8 @@ export default function AdminInventory() {
               </div>
 
               {/* Existing Brands Catalog */}
-              <div className="flex flex-col gap-3">
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-gray-100 pb-2">
+              <div className="flex-1 min-h-0 flex flex-col gap-3">
+                <div className="shrink-0 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-gray-100 pb-2">
                   <div className="flex items-center gap-2">
                     <h4 className="text-sm font-extrabold text-gray-900 m-0 uppercase tracking-wider">
                       Existing Brands Catalog
@@ -6557,7 +6557,7 @@ export default function AdminInventory() {
                     <p className="text-[11px] text-gray-400 m-0 mt-0.5">Use the form above to add your first device brand.</p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-60 overflow-y-auto overscroll-contain pr-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 content-start flex-1 min-h-0 sm:overflow-y-auto overscroll-contain pr-1">
                     {categories
                       .filter(c => !brandSearchTerm.trim() || c.name.toLowerCase().includes(brandSearchTerm.toLowerCase()))
                       .map((cat) => {
