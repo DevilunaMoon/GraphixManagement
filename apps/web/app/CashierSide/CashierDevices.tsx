@@ -5149,11 +5149,11 @@ export default function CashierDevices() {
               </button>
             </div>
 
-            <div className="p-6 flex flex-col gap-6 overflow-y-auto overscroll-contain flex-1">
+            <div className="p-5 flex flex-col gap-4 flex-1 min-h-0 overflow-hidden max-sm:overflow-y-auto overscroll-contain">
               {/* Add or Edit Brand Form */}
               <form
                 onSubmit={handleAddCategory}
-                className={`p-4 rounded-xl border flex flex-col gap-3 transition-colors ${
+                className={`shrink-0 p-4 rounded-xl border flex flex-col gap-3 transition-colors ${
                   editingCategory ? 'bg-indigo-50/80 border-indigo-300' : 'bg-purple-50/70 border-purple-200'
                 }`}
               >
@@ -5225,9 +5225,9 @@ export default function CashierDevices() {
               </form>
 
               {/* Brands List */}
-              <div className="flex flex-col gap-2">
-                <span className="text-xs font-bold text-gray-600 uppercase tracking-wider">Existing Brands ({categories.length})</span>
-                <div className="grid grid-cols-2 gap-2.5 max-h-64 overflow-y-auto overscroll-contain pr-1">
+              <div className="flex-1 min-h-0 flex flex-col gap-2">
+                <span className="shrink-0 text-xs font-bold text-gray-600 uppercase tracking-wider">Existing Brands ({categories.length})</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 content-start flex-1 min-h-0 sm:overflow-y-auto overscroll-contain pr-1">
                   {categories.map((cat) => {
                     const isBeingEdited = editingCategory?.id === cat.id;
                     return (
@@ -5383,7 +5383,7 @@ export default function CashierDevices() {
       {/* 11. SUCCESS MODAL                                         */}
       {/* ========================================================== */}
       {successModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
+        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white rounded-2xl w-full max-w-sm p-6 flex flex-col items-center text-center shadow-2xl border border-emerald-100 animate-in zoom-in-95">
             <div className="w-14 h-14 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mb-4">
               <CheckCircle2 size={30} />
