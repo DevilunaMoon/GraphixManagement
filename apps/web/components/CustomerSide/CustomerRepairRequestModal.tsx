@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Upload, Trash2, CheckCircle2, AlertCircle, Wrench, Building2, Smartphone, HelpCircle, ShieldCheck, Camera, Eye, RefreshCw } from 'lucide-react';
 import imageCompression from 'browser-image-compression';
 import { FadeArc } from '../ui/FadeArc';
+import CustomDropdown, { DropdownOption } from '../ui/CustomDropdown';
 
 interface CustomerRepairRequestModalProps {
   isOpen: boolean;
@@ -20,6 +21,7 @@ const BRAND_OPTIONS = [
   'Oppo',
   'Realme',
   'Infinix',
+  'Tecno',
   'Huawei',
   'Lenovo',
   'Asus',
@@ -45,6 +47,10 @@ const PROBLEM_OPTIONS = [
   'Physical Damage',
   'Other'
 ];
+
+const BRAND_DROPDOWN_OPTIONS: DropdownOption[] = BRAND_OPTIONS.map((b) => ({ value: b, label: b }));
+const DEVICE_TYPE_DROPDOWN_OPTIONS: DropdownOption[] = DEVICE_TYPES.map((t) => ({ value: t, label: t }));
+const PROBLEM_DROPDOWN_OPTIONS: DropdownOption[] = PROBLEM_OPTIONS.map((p) => ({ value: p, label: p }));
 
 const BRANCH_OPTIONS = [
   'Tagoloan',
@@ -78,7 +84,7 @@ export default function CustomerRepairRequestModal({
   const [imei, setImei] = useState('');
 
   // Repair Problem
-  const [problem, setProblem] = useState(PROBLEM_OPTIONS[0]);
+  const [problem, setProblem] = useState<string>(PROBLEM_OPTIONS[0] || 'Broken LCD/Screen');
   const [customProblem, setCustomProblem] = useState('');
   const [problemDescription, setProblemDescription] = useState('');
 
@@ -394,7 +400,7 @@ export default function CustomerRepairRequestModal({
     setDeviceType('Smartphone');
     setCustomDeviceType('');
     setImei('');
-    setProblem(PROBLEM_OPTIONS[0]);
+    setProblem(PROBLEM_OPTIONS[0] || 'Broken LCD/Screen');
     setCustomProblem('');
     setProblemDescription('');
     setIsWorking('Yes');
@@ -488,15 +494,16 @@ export default function CustomerRepairRequestModal({
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wider">
                     Brand <span className="text-red-500">*</span>
                   </label>
-                  <select
+                  <CustomDropdown
                     value={brand}
-                    onChange={(e) => setBrand(e.target.value)}
-                    className="h-11 px-4 rounded-xl border border-gray-300 focus:border-[#bd00ff] focus:ring-2 focus:ring-purple-100 outline-none text-sm font-medium text-black bg-white transition-all cursor-pointer"
-                  >
-                    {BRAND_OPTIONS.map((b) => (
-                      <option key={b} value={b}>{b}</option>
-                    ))}
-                  </select>
+                    onChange={setBrand}
+                    options={BRAND_DROPDOWN_OPTIONS}
+                    placeholder="Select brand"
+                    size="md"
+                    usePortal
+                    className="w-full"
+                    buttonClassName="w-full !h-11 !rounded-xl !border !border-gray-300 hover:!border-purple-400 !bg-white !px-4 !text-sm font-medium text-gray-900 shadow-none"
+                  />
                   {brand === 'Other' && (
                     <input
                       type="text"
@@ -513,15 +520,16 @@ export default function CustomerRepairRequestModal({
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wider">
                     Device Type <span className="text-red-500">*</span>
                   </label>
-                  <select
+                  <CustomDropdown
                     value={deviceType}
-                    onChange={(e) => setDeviceType(e.target.value)}
-                    className="h-11 px-4 rounded-xl border border-gray-300 focus:border-[#bd00ff] focus:ring-2 focus:ring-purple-100 outline-none text-sm font-medium text-black bg-white transition-all cursor-pointer"
-                  >
-                    {DEVICE_TYPES.map((t) => (
-                      <option key={t} value={t}>{t}</option>
-                    ))}
-                  </select>
+                    onChange={setDeviceType}
+                    options={DEVICE_TYPE_DROPDOWN_OPTIONS}
+                    placeholder="Select device type"
+                    size="md"
+                    usePortal
+                    className="w-full"
+                    buttonClassName="w-full !h-11 !rounded-xl !border !border-gray-300 hover:!border-purple-400 !bg-white !px-4 !text-sm font-medium text-gray-900 shadow-none"
+                  />
                   {deviceType === 'Other' && (
                     <input
                       type="text"
@@ -563,15 +571,16 @@ export default function CustomerRepairRequestModal({
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wider">
                     Problem / Issue <span className="text-red-500">*</span>
                   </label>
-                  <select
+                  <CustomDropdown
                     value={problem}
-                    onChange={(e) => setProblem(e.target.value)}
-                    className="h-11 px-4 rounded-xl border border-gray-300 focus:border-[#bd00ff] focus:ring-2 focus:ring-purple-100 outline-none text-sm font-medium text-black bg-white transition-all cursor-pointer"
-                  >
-                    {PROBLEM_OPTIONS.map((p) => (
-                      <option key={p} value={p}>{p}</option>
-                    ))}
-                  </select>
+                    onChange={setProblem}
+                    options={PROBLEM_DROPDOWN_OPTIONS}
+                    placeholder="Select problem"
+                    size="md"
+                    usePortal
+                    className="w-full"
+                    buttonClassName="w-full !h-11 !rounded-xl !border !border-gray-300 hover:!border-purple-400 !bg-white !px-4 !text-sm font-medium text-gray-900 shadow-none"
+                  />
                   {problem === 'Other' && (
                     <input
                       type="text"
