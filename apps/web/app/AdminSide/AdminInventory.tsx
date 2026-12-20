@@ -837,7 +837,7 @@ export default function AdminInventory() {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   }
 
-  function generateAutoProductId(modelName: string, variantName: string) {
+  function generateAutoProductId(modelName: string, variantName: string, isPreOwned: boolean = false) {
     const cleanModel = (modelName || 'DEVICE')
       .toUpperCase()
       .replace(/[^A-Z0-9]/g, '-')
@@ -857,7 +857,8 @@ export default function AdminInventory() {
     }
 
     if (!cleanVar) cleanVar = 'STD';
-    return `${cleanModel}-${cleanVar}`;
+    const base = `${cleanModel}-${cleanVar}`;
+    return isPreOwned && !base.endsWith('-PO') ? `${base}-PO` : base;
   }
 
   function getCurrentTimeString() {
@@ -1773,8 +1774,8 @@ export default function AdminInventory() {
           ? (v.name?.trim() || 'Standard')
           : formatRamStorageLabel(v.ram, v.storage || v.name);
         const autoProdId = isAddNonStorageSubmit
-          ? generateAutoProductId(newDeviceName, resolvedName)
-          : (v.productId?.trim() || generateAutoProductId(newDeviceName, resolvedName));
+          ? generateAutoProductId(newDeviceName, resolvedName, newDeviceIsPreOwned)
+          : generateAutoProductId(newDeviceName, resolvedName, newDeviceIsPreOwned);
         const tagStock = isSuperAdmin ? parseInt(v.tagoloanStock || '0', 10) : (dedicatedBranch.toLowerCase() === 'tagoloan' ? parseInt(v.tagoloanStock || '0', 10) : 0);
         const vilStock = isSuperAdmin ? parseInt(v.villanuevaStock || '0', 10) : (dedicatedBranch.toLowerCase() === 'villanueva' ? parseInt(v.villanuevaStock || '0', 10) : 0);
         const jasStock = isSuperAdmin ? parseInt(v.jasaanStock || '0', 10) : (dedicatedBranch.toLowerCase() === 'jasaan' ? parseInt(v.jasaanStock || '0', 10) : 0);
@@ -1919,7 +1920,7 @@ export default function AdminInventory() {
           ram: parsedRs.ram,
           color: color !== '—' ? color : '',
           storage: resolvedStorage,
-          productId: v.productId || generateAutoProductId(prod.name, resolvedLabel),
+          productId: v.productId || generateAutoProductId(prod.name, resolvedLabel, Boolean(prod.isPreOwned)),
           uniqueIds: Array.isArray(v.uniqueIds) ? v.uniqueIds : [],
           price: v.price?.toString() || prod.price?.toString() || '',
           cost: v.cost?.toString() || prod.cost?.toString() || '',
@@ -2093,7 +2094,7 @@ export default function AdminInventory() {
         const resolvedName = isEditNonStorageSubmit
           ? (v.name?.trim() || 'Standard')
           : formatRamStorageLabel(v.ram, v.storage || v.name);
-        const autoProdId = generateAutoProductId(editDeviceName, resolvedName);
+        const autoProdId = generateAutoProductId(editDeviceName, resolvedName, editDeviceIsPreOwned);
         const tagStock = parseInt(v.tagoloanStock || '0', 10) || 0;
         const vilStock = parseInt(v.villanuevaStock || '0', 10) || 0;
         const jasStock = parseInt(v.jasaanStock || '0', 10) || 0;

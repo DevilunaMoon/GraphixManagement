@@ -618,7 +618,7 @@ export default function CashierDevices() {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   }
 
-  function generateAutoProductId(modelName: string, variantName: string) {
+  function generateAutoProductId(modelName: string, variantName: string, isPreOwned: boolean = false) {
     const cleanModel = (modelName || 'DEVICE')
       .toUpperCase()
       .replace(/[^A-Z0-9]/g, '-')
@@ -638,7 +638,8 @@ export default function CashierDevices() {
     }
 
     if (!cleanVar) cleanVar = 'STD';
-    return `${cleanModel}-${cleanVar}`;
+    const base = `${cleanModel}-${cleanVar}`;
+    return isPreOwned && !base.endsWith('-PO') ? `${base}-PO` : base;
   }
 
   function getCurrentTimeString() {
@@ -1482,8 +1483,8 @@ export default function CashierDevices() {
           ? (v.name?.trim() || 'Standard')
           : formatRamStorageLabel(v.ram, v.storage || v.name);
         const autoProdId = isAddNonStorageSubmit
-          ? generateAutoProductId(newDeviceName, resolvedName)
-          : (v.productId?.trim() || generateAutoProductId(newDeviceName, resolvedName));
+          ? generateAutoProductId(newDeviceName, resolvedName, newDeviceIsPreOwned)
+          : generateAutoProductId(newDeviceName, resolvedName, newDeviceIsPreOwned);
         const tagStock = normalizedBranch === 'tagoloan' ? (parseInt(v.tagoloanStock || '0', 10) || 0) : 0;
         const vilStock = normalizedBranch === 'villanueva' ? (parseInt(v.villanuevaStock || '0', 10) || 0) : 0;
         const jasStock = normalizedBranch === 'jasaan' ? (parseInt(v.jasaanStock || '0', 10) || 0) : 0;
@@ -1623,7 +1624,7 @@ export default function CashierDevices() {
           ram: parsedRs.ram,
           color: color !== '—' ? color : '',
           storage: resolvedStorage,
-          productId: v.productId || generateAutoProductId(prod.name, resolvedLabel),
+          productId: v.productId || generateAutoProductId(prod.name, resolvedLabel, Boolean(prod.isPreOwned)),
           price: v.price?.toString() || prod.price?.toString() || '',
           cost: v.cost?.toString() || prod.cost?.toString() || '',
           tagoloanStock: (v.tagoloanStock ?? v.branchStocks?.Tagoloan ?? 0).toString(),
@@ -1795,7 +1796,7 @@ export default function CashierDevices() {
         const resolvedName = isEditNonStorageSubmit
           ? (v.name?.trim() || 'Standard')
           : formatRamStorageLabel(v.ram, v.storage || v.name);
-        const autoProdId = generateAutoProductId(editDeviceName, resolvedName);
+        const autoProdId = generateAutoProductId(editDeviceName, resolvedName, editDeviceIsPreOwned);
         const tagStock = parseInt(v.tagoloanStock || '0', 10) || 0;
         const vilStock = parseInt(v.villanuevaStock || '0', 10) || 0;
         const jasStock = parseInt(v.jasaanStock || '0', 10) || 0;
