@@ -19,6 +19,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useBranch } from '../../context/BranchContext';
+import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdown';
 import { FadeArc } from '../../components/ui/FadeArc';
 
 interface BranchReportItem {
@@ -234,39 +235,59 @@ export default function AdminReports() {
           </div>
 
           {isSuperAdmin && (
-            <select
+            <CustomDropdown
               value={branchFilter}
-              onChange={(e) => setBranchFilter(e.target.value)}
-              className="bg-purple-50 border border-purple-200 text-[#5c0099] rounded-xl px-3 py-2 text-xs font-bold outline-none cursor-pointer"
-            >
-              <option value="all">All Branches</option>
-              {branchList.map((b) => (
-                <option key={b} value={b}>
-                  {b} Branch
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setBranchFilter(val)}
+              options={(() => {
+                const opts: DropdownOption[] = [
+                  { value: 'all', label: 'All Branches' },
+                  ...branchList.map((b) => ({
+                    value: b,
+                    label: `${b} Branch`,
+                  })),
+                ];
+                if (branchFilter && !opts.some((o) => o.value === branchFilter)) {
+                  opts.push({ value: branchFilter, label: `${branchFilter} Branch` });
+                }
+                return opts;
+              })()}
+              usePortal
+              size="sm"
+              className="w-full sm:w-auto sm:min-w-[155px]"
+              buttonClassName="!h-[36px] !px-3 !bg-purple-50 hover:!bg-purple-100/70 !border !border-purple-200 !rounded-xl !text-xs shadow-none [&_span]:!text-[#5c0099]"
+              menuClassName="!min-w-[170px]"
+            />
           )}
 
-          <select
+          <CustomDropdown
             value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value)}
-            className="bg-white border border-gray-200 text-gray-700 rounded-xl px-3 py-2 text-xs font-bold outline-none cursor-pointer"
-          >
-            <option value="all">All Report Types</option>
-            <option value="PRODUCT_ANALYTICS">Product Analytics</option>
-            <option value="REPAIR_ANALYTICS">Repair Analytics</option>
-          </select>
+            onChange={(val) => setTypeFilter(val)}
+            options={[
+              { value: 'all', label: 'All Report Types' },
+              { value: 'PRODUCT_ANALYTICS', label: 'Product Analytics' },
+              { value: 'REPAIR_ANALYTICS', label: 'Repair Analytics' },
+            ]}
+            usePortal
+            size="sm"
+            className="w-full sm:w-auto sm:min-w-[160px]"
+            buttonClassName="!h-[36px] !px-3 !bg-white hover:!bg-gray-50 !border !border-gray-200 hover:!border-purple-300 !rounded-xl !text-xs shadow-none"
+            menuClassName="!min-w-[175px]"
+          />
 
-          <select
+          <CustomDropdown
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="bg-white border border-gray-200 text-gray-700 rounded-xl px-3 py-2 text-xs font-bold outline-none cursor-pointer"
-          >
-            <option value="all">All Statuses</option>
-            <option value="Pending">Pending Review</option>
-            <option value="Reviewed">Reviewed</option>
-          </select>
+            onChange={(val) => setStatusFilter(val)}
+            options={[
+              { value: 'all', label: 'All Statuses' },
+              { value: 'Pending', label: 'Pending Review' },
+              { value: 'Reviewed', label: 'Reviewed' },
+            ]}
+            usePortal
+            size="sm"
+            className="w-full sm:w-auto sm:min-w-[150px]"
+            buttonClassName="!h-[36px] !px-3 !bg-white hover:!bg-gray-50 !border !border-gray-200 hover:!border-purple-300 !rounded-xl !text-xs shadow-none"
+            menuClassName="!min-w-[165px]"
+          />
         </div>
 
         {/* Reports List */}

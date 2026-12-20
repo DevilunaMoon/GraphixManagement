@@ -168,3 +168,83 @@ export async function POST(req: Request) {
     );
   }
 }
+
+export async function PATCH(req: Request) {
+  try {
+    const session = await getSession();
+    if (!session || !session.userId) {
+      return NextResponse.json({ error: 'Unauthorized: Please log in' }, { status: 401 });
+    }
+
+    // Super Admin remains strictly view-only for branch documentation
+    if (session.role === 'SUPER_ADMIN') {
+      return NextResponse.json(
+        { error: 'Forbidden: Super Admin has view-only permissions for branch documentation.' },
+        { status: 403 }
+      );
+    }
+
+    const dbUser = await prisma.user.findUnique({
+      where: { id: session.userId },
+      select: { id: true, branch: true }
+    });
+
+    if (!dbUser) {
+      return NextResponse.json({ error: 'User record not found' }, { status: 404 });
+    }
+
+    const userBranch = dbUser.branch || session.branch || 'Tagoloan';
+    const body = await req.json();
+    const rawOrderedIds = body?.orderedIds;
+
+    if (!Array.isArray(rawOrderedIds) || rawOrderedIds.length === 0) {
+      return NextResponse.json({ error: 'orderedIds must be a non-empty array' }, { status: 400 });
+    }
+
+    const uniqueIds = Array.from(
+      new Set(rawOrderedIds.filter((x: unknown): x is string => typeof x === 'string' && x.trim().length > 0))
+    );
+
+    if (uniqueIds.length === 0) {
+      return NextResponse.json({ error: 'No valid photo IDs provided' }, { status: 400 });
+    }
+
+    // Verify all IDs belong to this branch admin's assigned branch
+    const branchPhotos = await prisma.branchDocumentation.findMany({
+      where: {
+        branch: {
+          equals: userBranch,
+          mode: 'insensitive'
+        }
+      },
+      select: { id: true }
+    });
+
+    const allowedIds = new Set(branchPhotos.map((p) => p.id));
+    if (uniqueIds.some((id) => !allowedIds.has(id))) {
+      return NextResponse.json(
+        { error: `Forbidden: You can only reorder photos belonging to ${userBranch} branch.` },
+        { status: 403 }
+      );
+    }
+
+    // Assign descending timestamps so index 0 becomes Slot 1 (Featured Cover under orderBy createdAt desc)
+    const baseTime = Date.now();
+    await prisma.$transaction(
+      uniqueIds.map((id, idx) =>
+        prisma.branchDocumentation.update({
+          where: { id },
+          data: { createdAt: new Date(baseTime - idx * 1000) }
+        })
+      )
+    );
+
+    return NextResponse.json({ success: true });
+  } catch (error: any) {
+    console.error('Error reordering branch documentation:', error);
+    return NextResponse.json(
+      { error: error?.message || 'Failed to reorder branch documentation' },
+      { status: 500 }
+    );
+  }
+}

@@ -21,6 +21,7 @@ import {
   Check
 } from 'lucide-react';
 import { useBranch } from '../../context/BranchContext';
+import CustomDropdown from '../../components/ui/CustomDropdown';
 import { FadeArc } from '../../components/ui/FadeArc';
 
 interface QuestionReply {
@@ -240,35 +241,39 @@ export default function AdminSupportQuestions() {
         <div className="flex items-center gap-2.5 flex-wrap">
           {/* Branch Filter (Super Admin Only) */}
           {isSuperAdmin && (
-            <div className="flex items-center gap-1.5 bg-white px-3 py-2 rounded-xl border border-gray-200 shadow-xs text-xs font-bold text-gray-700">
-              <Building2 size={15} className="text-[#bd00ff]" />
-              <select
-                value={selectedBranchFilter}
-                onChange={(e) => setSelectedBranchFilter(e.target.value)}
-                className="bg-transparent border-none outline-none font-bold text-gray-800 cursor-pointer"
-              >
-                <option value="all">All Branches</option>
-                <option value="Tagoloan">Tagoloan Branch</option>
-                <option value="Villanueva">Villanueva Branch</option>
-                <option value="Jasaan">Jasaan Branch</option>
-              </select>
-            </div>
+            <CustomDropdown
+              value={selectedBranchFilter}
+              onChange={(val) => setSelectedBranchFilter(val)}
+              options={[
+                { value: 'all', label: 'All Branches', icon: Building2, iconColor: 'text-[#bd00ff]', badgeBg: 'bg-purple-50' },
+                { value: 'Tagoloan', label: 'Tagoloan Branch', icon: Building2, iconColor: 'text-[#bd00ff]', badgeBg: 'bg-purple-50' },
+                { value: 'Villanueva', label: 'Villanueva Branch', icon: Building2, iconColor: 'text-[#bd00ff]', badgeBg: 'bg-purple-50' },
+                { value: 'Jasaan', label: 'Jasaan Branch', icon: Building2, iconColor: 'text-[#bd00ff]', badgeBg: 'bg-purple-50' },
+              ]}
+              usePortal
+              size="sm"
+              className="!w-auto min-w-[165px]"
+              buttonClassName="!h-[40px] !px-2.5 !bg-white hover:!bg-gray-50 !border !border-gray-200 hover:!border-purple-300 !rounded-xl !text-xs shadow-xs"
+              menuClassName="!min-w-[180px]"
+            />
           )}
 
           {/* Status Filter */}
-          <div className="flex items-center gap-1.5 bg-white px-3 py-2 rounded-xl border border-gray-200 shadow-xs text-xs font-bold text-gray-700">
-            <Filter size={15} className="text-[#bd00ff]" />
-            <select
-              value={selectedStatusFilter}
-              onChange={(e) => setSelectedStatusFilter(e.target.value)}
-              className="bg-transparent border-none outline-none font-bold text-gray-800 cursor-pointer"
-            >
-              <option value="all">All Statuses</option>
-              <option value="Pending">Pending</option>
-              <option value="Answered">Answered</option>
-              <option value="Closed">Closed</option>
-            </select>
-          </div>
+          <CustomDropdown
+            value={selectedStatusFilter}
+            onChange={(val) => setSelectedStatusFilter(val)}
+            options={[
+              { value: 'all', label: 'All Statuses', icon: Filter, iconColor: 'text-[#bd00ff]', badgeBg: 'bg-purple-50' },
+              { value: 'Pending', label: 'Pending', icon: Filter, iconColor: 'text-[#bd00ff]', badgeBg: 'bg-purple-50' },
+              { value: 'Answered', label: 'Answered', icon: Filter, iconColor: 'text-[#bd00ff]', badgeBg: 'bg-purple-50' },
+              { value: 'Closed', label: 'Closed', icon: Filter, iconColor: 'text-[#bd00ff]', badgeBg: 'bg-purple-50' },
+            ]}
+            usePortal
+            size="sm"
+            className="!w-auto min-w-[150px]"
+            buttonClassName="!h-[40px] !px-2.5 !bg-white hover:!bg-gray-50 !border !border-gray-200 hover:!border-purple-300 !rounded-xl !text-xs shadow-xs"
+            menuClassName="!min-w-[160px]"
+          />
         </div>
       </div>
 

@@ -16,7 +16,10 @@ import {
 import { useRouter } from 'next/navigation';
 import { updateProfile } from '../../actions/user';
 import DatePicker from '../../components/ui/DatePicker';
+import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdown';
 import { formatStaffId } from '../../lib/staffId';
+
+const GENDER_OPTIONS = ['Male', 'Female', 'Prefer not to say'];
 
 export default function TechnicianProfile({ user }: { user?: any }) {
   const router = useRouter();
@@ -168,15 +171,19 @@ export default function TechnicianProfile({ user }: { user?: any }) {
                 Gender
               </label>
               <div className="flex-1">
-                <select 
-                  value={gender} 
-                  onChange={e => setGender(e.target.value)}
-                  className="w-full h-11 border-2 border-gray-200 rounded-xl px-4 outline-none focus:border-[#bd00ff] focus:ring-2 focus:ring-purple-500/20 text-gray-900 font-semibold transition-all bg-white cursor-pointer shadow-2xs"
-                >
-                  <option value="Male">Male</option>
-                  <option value="Female">Female</option>
-                  <option value="Prefer not to say">Prefer not to say</option>
-                </select>
+                <CustomDropdown
+                  value={gender}
+                  onChange={setGender}
+                  usePortal
+                  options={(
+                    gender && !GENDER_OPTIONS.includes(gender)
+                      ? [...GENDER_OPTIONS, gender]
+                      : GENDER_OPTIONS
+                  ).map(g => ({ value: g, label: g })) as DropdownOption[]}
+                  className="w-full"
+                  buttonClassName="!h-11 !border-2 !border-gray-200 hover:!border-purple-300 aria-expanded:!border-[#bd00ff] !bg-white !rounded-xl !px-4 !text-gray-900 !text-sm !font-semibold shadow-2xs [&_span]:!font-semibold [&_span]:!text-gray-900"
+                  menuClassName="!min-w-full"
+                />
               </div>
             </div>
 

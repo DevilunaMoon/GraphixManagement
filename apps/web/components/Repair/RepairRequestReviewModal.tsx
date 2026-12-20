@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { X, CheckCircle, XCircle, Building2, Smartphone, Calendar, User, Phone, Mail, ShieldAlert, Image as ImageIcon, Wrench } from 'lucide-react';
+import CustomDropdown, { DropdownOption } from '../ui/CustomDropdown';
 
 export interface RepairRequestData {
   id: string;
@@ -183,6 +184,14 @@ export default function RepairRequestReviewModal({
       setIsProcessing(false);
     }
   };
+
+  const technicianOptions: DropdownOption[] = [
+    { value: '', label: '-- Unassigned --' },
+    ...technicians.map((t) => ({ value: t.name, label: t.name })),
+  ];
+  if (selectedTechnician && !technicianOptions.some((o) => o.value === selectedTechnician)) {
+    technicianOptions.push({ value: selectedTechnician, label: selectedTechnician });
+  }
 
   return (
     <>
@@ -449,16 +458,16 @@ export default function RepairRequestReviewModal({
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
                 <div className="flex items-center gap-1.5 bg-purple-50/60 border border-purple-200/80 rounded-xl px-2.5 py-1.5">
                   <span className="text-[11px] font-black text-purple-900 uppercase tracking-wide whitespace-nowrap">Assign Tech:</span>
-                  <select
+                  <CustomDropdown
                     value={selectedTechnician}
-                    onChange={(e) => setSelectedTechnician(e.target.value)}
-                    className="text-xs py-1 px-2 bg-white border border-purple-200 rounded-lg font-bold text-gray-800 outline-none focus:ring-1 focus:ring-purple-500 cursor-pointer"
-                  >
-                    <option value="">-- Unassigned --</option>
-                    {technicians.map((t) => (
-                      <option key={t.id} value={t.name}>{t.name}</option>
-                    ))}
-                  </select>
+                    onChange={setSelectedTechnician}
+                    options={technicianOptions}
+                    size="sm"
+                    usePortal
+                    className="flex-1 min-w-[140px] sm:flex-none sm:w-auto sm:min-w-[155px]"
+                    buttonClassName="!h-7 !py-1 !px-2 !bg-white hover:!bg-white !border !border-purple-200 hover:!border-purple-400 !rounded-lg !text-xs !font-bold !text-gray-800 shadow-none"
+                    menuClassName="!min-w-[180px]"
+                  />
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex sm:items-center sm:gap-2.5">

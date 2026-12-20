@@ -2483,16 +2483,25 @@ export default function AdminInventory() {
                 <Building2 size={16} className="text-[#5c0099]" />
                 <span className="text-[11px] sm:text-xs font-bold text-[#5c0099] uppercase tracking-wider whitespace-nowrap">Branch View:</span>
               </div>
-              <select
+              <CustomDropdown
                 value={selectedBranch}
-                onChange={(e) => setSelectedBranch(e.target.value)}
-                className="bg-white border border-purple-300 rounded-lg px-2 sm:px-2.5 py-1 text-xs sm:text-sm font-bold text-gray-800 outline-none cursor-pointer focus:ring-2 focus:ring-[#5c0099] min-w-0 flex-1 sm:flex-none"
-              >
-                <option value="all">🌐 All Branches (Global)</option>
-                <option value="Tagoloan">📍 Tagoloan Branch</option>
-                <option value="Villanueva">📍 Villanueva Branch</option>
-                <option value="Jasaan">📍 Jasaan Branch</option>
-              </select>
+                onChange={(val) => setSelectedBranch(val)}
+                options={(() => {
+                  const base: DropdownOption[] = [
+                    { value: 'all', label: '🌐 All Branches (Global)' },
+                    { value: 'Tagoloan', label: '📍 Tagoloan Branch' },
+                    { value: 'Villanueva', label: '📍 Villanueva Branch' },
+                    { value: 'Jasaan', label: '📍 Jasaan Branch' },
+                  ];
+                  return selectedBranch && !base.some(o => o.value === selectedBranch)
+                    ? [{ value: selectedBranch, label: selectedBranch }, ...base]
+                    : base;
+                })()}
+                usePortal
+                size="sm"
+                className="min-w-0 flex-1 sm:flex-none sm:min-w-[210px]"
+                buttonClassName="!bg-white !border !border-purple-300 hover:!border-purple-400 !rounded-lg !px-2.5 !py-1 !h-auto !text-xs sm:!text-sm font-bold [&>div>div>span]:!text-gray-800 shadow-none"
+              />
             </div>
           ) : (
             <div className="flex items-center gap-2 bg-gray-100 border border-gray-300 rounded-xl px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-bold text-gray-700">
@@ -3812,20 +3821,26 @@ export default function AdminInventory() {
 
               <div>
                 <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Select Product Model</label>
-                <select
+                <CustomDropdown
                   value={transferDeviceId}
-                  onChange={(e) => {
-                    setTransferDeviceId(e.target.value);
+                  onChange={(val) => {
+                    setTransferDeviceId(val);
                     setTransferVariationId('');
                   }}
-                  className="w-full border border-gray-300 rounded-xl p-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-purple-500"
-                  required
-                >
-                  <option value="">Select a product...</option>
-                  {products.map(p => (
-                    <option key={p.id} value={p.id}>{p.name}</option>
-                  ))}
-                </select>
+                  options={(() => {
+                    const base: DropdownOption[] = [
+                      { value: '', label: 'Select a product...' },
+                      ...products.map(p => ({ value: p.id, label: p.name })),
+                    ];
+                    return transferDeviceId && !base.some(o => o.value === transferDeviceId)
+                      ? [...base, { value: transferDeviceId, label: transferDeviceId }]
+                      : base;
+                  })()}
+                  placeholder="Select a product..."
+                  usePortal
+                  className="!w-full"
+                  buttonClassName="!w-full !h-auto !bg-white !border !border-gray-300 hover:!border-purple-400 !rounded-xl !px-3 !py-2.5 !text-sm font-medium shadow-none"
+                />
               </div>
 
               {/* Variant Selector */}
@@ -3833,21 +3848,28 @@ export default function AdminInventory() {
                 const selectedDev = products.find(p => p.id === transferDeviceId);
                 const vars: VariantData[] = selectedDev?.variations || [];
                 if (vars.length === 0) return null;
+                const variantOptions: DropdownOption[] = [
+                  { value: '', label: 'All Variants / Standard' },
+                  ...vars.map(v => ({
+                    value: v.id || '',
+                    label: `${v.name} (${v.productId}) — Tag: ${v.tagoloanStock || 0}, Vil: ${v.villanuevaStock || 0}, Jas: ${v.jasaanStock || 0}`,
+                  })),
+                ];
+                if (transferVariationId && !variantOptions.some(o => o.value === transferVariationId)) {
+                  variantOptions.push({ value: transferVariationId, label: transferVariationId });
+                }
                 return (
                   <div>
                     <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Select Unit / Storage</label>
-                    <select
+                    <CustomDropdown
                       value={transferVariationId}
-                      onChange={(e) => setTransferVariationId(e.target.value)}
-                      className="w-full border border-gray-300 rounded-xl p-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-purple-500"
-                    >
-                      <option value="">All Variants / Standard</option>
-                      {vars.map(v => (
-                        <option key={v.id} value={v.id}>
-                          {v.name} ({v.productId}) — Tag: {v.tagoloanStock || 0}, Vil: {v.villanuevaStock || 0}, Jas: {v.jasaanStock || 0}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => setTransferVariationId(val)}
+                      options={variantOptions}
+                      placeholder="All Variants / Standard"
+                      usePortal
+                      className="!w-full"
+                      buttonClassName="!w-full !h-auto !bg-white !border !border-gray-300 hover:!border-purple-400 !rounded-xl !px-3 !py-2.5 !text-sm font-medium shadow-none"
+                    />
                   </div>
                 );
               })()}
@@ -3855,29 +3877,43 @@ export default function AdminInventory() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">From Branch</label>
-                  <select
+                  <CustomDropdown
                     value={transferFromBranch}
-                    onChange={(e) => setTransferFromBranch(e.target.value)}
-                    className="w-full border border-gray-300 rounded-xl p-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-purple-500"
-                    required
-                  >
-                    <option value="Tagoloan">Tagoloan</option>
-                    <option value="Villanueva">Villanueva</option>
-                    <option value="Jasaan">Jasaan</option>
-                  </select>
+                    onChange={(val) => setTransferFromBranch(val)}
+                    options={(() => {
+                      const base: DropdownOption[] = [
+                        { value: 'Tagoloan', label: 'Tagoloan' },
+                        { value: 'Villanueva', label: 'Villanueva' },
+                        { value: 'Jasaan', label: 'Jasaan' },
+                      ];
+                      return transferFromBranch && !base.some(o => o.value === transferFromBranch)
+                        ? [{ value: transferFromBranch, label: transferFromBranch }, ...base]
+                        : base;
+                    })()}
+                    usePortal
+                    className="!w-full"
+                    buttonClassName="!w-full !h-auto !bg-white !border !border-gray-300 hover:!border-purple-400 !rounded-xl !px-3 !py-2.5 !text-sm font-medium shadow-none"
+                  />
                 </div>
                 <div>
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">To Branch</label>
-                  <select
+                  <CustomDropdown
                     value={transferToBranch}
-                    onChange={(e) => setTransferToBranch(e.target.value)}
-                    className="w-full border border-gray-300 rounded-xl p-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-purple-500"
-                    required
-                  >
-                    <option value="Villanueva">Villanueva</option>
-                    <option value="Tagoloan">Tagoloan</option>
-                    <option value="Jasaan">Jasaan</option>
-                  </select>
+                    onChange={(val) => setTransferToBranch(val)}
+                    options={(() => {
+                      const base: DropdownOption[] = [
+                        { value: 'Villanueva', label: 'Villanueva' },
+                        { value: 'Tagoloan', label: 'Tagoloan' },
+                        { value: 'Jasaan', label: 'Jasaan' },
+                      ];
+                      return transferToBranch && !base.some(o => o.value === transferToBranch)
+                        ? [{ value: transferToBranch, label: transferToBranch }, ...base]
+                        : base;
+                    })()}
+                    usePortal
+                    className="!w-full"
+                    buttonClassName="!w-full !h-auto !bg-white !border !border-gray-300 hover:!border-purple-400 !rounded-xl !px-3 !py-2.5 !text-sm font-medium shadow-none"
+                  />
                 </div>
               </div>
 
@@ -3955,29 +3991,40 @@ export default function AdminInventory() {
 
               <div>
                 <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Target Branch</label>
-                <select
+                <CustomDropdown
                   value={adjustBranch}
                   disabled={!isSuperAdmin}
-                  onChange={(e) => setAdjustBranch(e.target.value)}
-                  className="w-full border border-gray-300 rounded-xl p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-purple-500 disabled:bg-gray-100"
-                >
-                  <option value="Tagoloan">Tagoloan Branch</option>
-                  <option value="Villanueva">Villanueva Branch</option>
-                  <option value="Jasaan">Jasaan Branch</option>
-                </select>
+                  onChange={(val) => setAdjustBranch(val)}
+                  options={(() => {
+                    const base: DropdownOption[] = [
+                      { value: 'Tagoloan', label: 'Tagoloan Branch' },
+                      { value: 'Villanueva', label: 'Villanueva Branch' },
+                      { value: 'Jasaan', label: 'Jasaan Branch' },
+                    ];
+                    return adjustBranch && !base.some(o => o.value === adjustBranch)
+                      ? [{ value: adjustBranch, label: adjustBranch }, ...base]
+                      : base;
+                  })()}
+                  usePortal
+                  className="!w-full"
+                  buttonClassName={`!w-full !h-auto !border !border-gray-300 hover:!border-purple-400 !rounded-xl !px-3 !py-2.5 !text-sm font-bold shadow-none ${!isSuperAdmin ? '!bg-gray-100' : '!bg-white'}`}
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Action Type</label>
-                  <select
+                  <CustomDropdown
                     value={adjustType}
-                    onChange={(e) => setAdjustType(e.target.value as any)}
-                    className="w-full border border-gray-300 rounded-xl p-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-purple-500"
-                  >
-                    <option value="SET">Set Exact Stock</option>
-                    <option value="ADD">Add to Stock (+)</option>
-                  </select>
+                    onChange={(val) => setAdjustType(val as any)}
+                    options={[
+                      { value: 'SET', label: 'Set Exact Stock' },
+                      { value: 'ADD', label: 'Add to Stock (+)' },
+                    ]}
+                    usePortal
+                    className="!w-full"
+                    buttonClassName="!w-full !h-auto !bg-white !border !border-gray-300 hover:!border-purple-400 !rounded-xl !px-3 !py-2.5 !text-sm font-medium shadow-none"
+                  />
                 </div>
                 <div>
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Quantity</label>
@@ -4100,19 +4147,24 @@ export default function AdminInventory() {
 
               <div className="flex items-center justify-end gap-2 shrink-0">
                 {isSuperAdmin && (
-                  <select
+                  <CustomDropdown
                     value={historyBranchFilter}
-                    onChange={(e) => {
-                      setHistoryBranchFilter(e.target.value);
+                    onChange={(val) => {
+                      setHistoryBranchFilter(val);
                       setHistoryPage(1);
                     }}
-                    className="border border-purple-200 rounded-xl px-3 py-1.5 text-xs font-bold text-[#5c0099] bg-purple-50/70 shadow-2xs outline-none cursor-pointer hover:border-purple-300 transition-colors"
-                  >
-                    <option value="all">All Branches</option>
-                    <option value="Tagoloan">Tagoloan</option>
-                    <option value="Villanueva">Villanueva</option>
-                    <option value="Jasaan">Jasaan</option>
-                  </select>
+                    options={[
+                      { value: 'all', label: 'All Branches' },
+                      { value: 'Tagoloan', label: 'Tagoloan' },
+                      { value: 'Villanueva', label: 'Villanueva' },
+                      { value: 'Jasaan', label: 'Jasaan' },
+                    ]}
+                    usePortal
+                    size="sm"
+                    align="right"
+                    className="!w-auto min-w-[140px]"
+                    buttonClassName="!border !border-purple-200 hover:!border-purple-300 !rounded-xl !px-3 !py-1.5 !h-auto !text-xs font-bold !bg-purple-50/70 [&>div>div>span]:!text-[#5c0099] shadow-none"
+                  />
                 )}
                 <button
                   type="button"
@@ -4380,15 +4432,20 @@ export default function AdminInventory() {
               </div>
 
               <div className="flex items-center gap-2">
-                <select
+                <CustomDropdown
                   value={unitsStatusFilter}
-                  onChange={(e) => setUnitsStatusFilter(e.target.value)}
-                  className="border border-gray-300 rounded-xl px-3 py-1.5 text-xs font-bold text-gray-700 outline-none"
-                >
-                  <option value="ALL">All Statuses</option>
-                  <option value="Available">Available Only</option>
-                  <option value="Sold">Sold Only</option>
-                </select>
+                  onChange={(val) => setUnitsStatusFilter(val)}
+                  options={[
+                    { value: 'ALL', label: 'All Statuses' },
+                    { value: 'Available', label: 'Available Only' },
+                    { value: 'Sold', label: 'Sold Only' },
+                  ]}
+                  usePortal
+                  size="sm"
+                  align="right"
+                  className="!w-auto min-w-[145px]"
+                  buttonClassName="!border !border-gray-300 hover:!border-purple-400 !rounded-xl !px-3 !py-1.5 !h-auto !text-xs font-bold !bg-white [&>div>div>span]:!text-gray-700 shadow-none"
+                />
               </div>
             </div>
 
@@ -4405,27 +4462,43 @@ export default function AdminInventory() {
                 className="border border-purple-300 rounded-xl px-3 py-1.5 text-xs font-mono font-bold flex-1 min-w-[200px] outline-none focus:ring-2 focus:ring-purple-500"
                 required
               />
-              <select
+              <CustomDropdown
                 value={newImeiDeviceId}
-                onChange={(e) => setNewImeiDeviceId(e.target.value)}
-                className="border border-purple-300 rounded-xl px-3 py-1.5 text-xs font-medium bg-white outline-none"
-                required
-              >
-                <option value="">Select Device Model...</option>
-                {products.map(p => (
-                  <option key={p.id} value={p.id}>{p.name}</option>
-                ))}
-              </select>
+                onChange={(val) => setNewImeiDeviceId(val)}
+                options={(() => {
+                  const base: DropdownOption[] = [
+                    { value: '', label: 'Select Device Model...' },
+                    ...products.map(p => ({ value: p.id, label: p.name })),
+                  ];
+                  return newImeiDeviceId && !base.some(o => o.value === newImeiDeviceId)
+                    ? [...base, { value: newImeiDeviceId, label: newImeiDeviceId }]
+                    : base;
+                })()}
+                placeholder="Select Device Model..."
+                usePortal
+                size="sm"
+                className="!w-auto min-w-[190px] max-w-[260px]"
+                buttonClassName="!border !border-purple-300 hover:!border-purple-400 !rounded-xl !px-3 !py-1.5 !h-auto !text-xs font-medium !bg-white shadow-none"
+              />
               {isSuperAdmin && (
-                <select
+                <CustomDropdown
                   value={newImeiBranch}
-                  onChange={(e) => setNewImeiBranch(e.target.value)}
-                  className="border border-purple-300 rounded-xl px-3 py-1.5 text-xs font-medium bg-white outline-none"
-                >
-                  <option value="Tagoloan">Tagoloan</option>
-                  <option value="Villanueva">Villanueva</option>
-                  <option value="Jasaan">Jasaan</option>
-                </select>
+                  onChange={(val) => setNewImeiBranch(val)}
+                  options={(() => {
+                    const base: DropdownOption[] = [
+                      { value: 'Tagoloan', label: 'Tagoloan' },
+                      { value: 'Villanueva', label: 'Villanueva' },
+                      { value: 'Jasaan', label: 'Jasaan' },
+                    ];
+                    return newImeiBranch && !base.some(o => o.value === newImeiBranch)
+                      ? [{ value: newImeiBranch, label: newImeiBranch }, ...base]
+                      : base;
+                  })()}
+                  usePortal
+                  size="sm"
+                  className="!w-auto min-w-[130px]"
+                  buttonClassName="!border !border-purple-300 hover:!border-purple-400 !rounded-xl !px-3 !py-1.5 !h-auto !text-xs font-medium !bg-white shadow-none"
+                />
               )}
               <button
                 type="submit"
@@ -7341,41 +7414,53 @@ export default function AdminInventory() {
                 </div>
 
                 {/* Provider Filter */}
-                <select
+                <CustomDropdown
                   value={installmentProviderFilter}
-                  onChange={(e) => setInstallmentProviderFilter(e.target.value)}
-                  className="bg-white border border-gray-200 hover:border-purple-300 rounded-xl px-3 py-1.5 text-xs font-bold text-gray-700 outline-none cursor-pointer shadow-2xs transition-colors"
-                >
-                  <option value="all">All Providers</option>
-                  <option value="Skyro">Skyro</option>
-                  <option value="Home Credit">Home Credit</option>
-                </select>
+                  onChange={(val) => setInstallmentProviderFilter(val)}
+                  options={[
+                    { value: 'all', label: 'All Providers' },
+                    { value: 'Skyro', label: 'Skyro' },
+                    { value: 'Home Credit', label: 'Home Credit' },
+                  ]}
+                  usePortal
+                  size="sm"
+                  className="!w-auto min-w-[135px]"
+                  buttonClassName="!bg-white !border !border-gray-200 hover:!border-purple-300 !rounded-xl !px-3 !py-1.5 !h-auto !text-xs font-bold [&>div>div>span]:!text-gray-700 shadow-none"
+                />
 
                 {/* Status Filter */}
-                <select
+                <CustomDropdown
                   value={installmentStatusFilter}
-                  onChange={(e) => setInstallmentStatusFilter(e.target.value)}
-                  className="bg-white border border-gray-200 hover:border-purple-300 rounded-xl px-3 py-1.5 text-xs font-bold text-gray-700 outline-none cursor-pointer shadow-2xs transition-colors"
-                >
-                  <option value="all">All Statuses</option>
-                  <option value="Pending">Pending</option>
-                  <option value="Contacted">Contacted</option>
-                  <option value="Approved">Approved</option>
-                  <option value="Declined">Declined</option>
-                </select>
+                  onChange={(val) => setInstallmentStatusFilter(val)}
+                  options={[
+                    { value: 'all', label: 'All Statuses' },
+                    { value: 'Pending', label: 'Pending' },
+                    { value: 'Contacted', label: 'Contacted' },
+                    { value: 'Approved', label: 'Approved' },
+                    { value: 'Declined', label: 'Declined' },
+                  ]}
+                  usePortal
+                  size="sm"
+                  className="!w-auto min-w-[135px]"
+                  buttonClassName="!bg-white !border !border-gray-200 hover:!border-purple-300 !rounded-xl !px-3 !py-1.5 !h-auto !text-xs font-bold [&>div>div>span]:!text-gray-700 shadow-none"
+                />
 
                 {/* Branch Switcher (SUPER ADMIN ONLY) */}
                 {isSuperAdmin ? (
-                  <select
+                  <CustomDropdown
                     value={installmentBranchFilter}
-                    onChange={(e) => setInstallmentBranchFilter(e.target.value)}
-                    className="bg-purple-50 border border-purple-200 text-[#5c0099] rounded-xl px-3 py-1.5 text-xs font-bold outline-none cursor-pointer shadow-2xs"
-                  >
-                    <option value="all">All Branches</option>
-                    <option value="Tagoloan">Tagoloan Branch</option>
-                    <option value="Villanueva">Villanueva Branch</option>
-                    <option value="Jasaan">Jasaan Branch</option>
-                  </select>
+                    onChange={(val) => setInstallmentBranchFilter(val)}
+                    options={[
+                      { value: 'all', label: 'All Branches' },
+                      { value: 'Tagoloan', label: 'Tagoloan Branch' },
+                      { value: 'Villanueva', label: 'Villanueva Branch' },
+                      { value: 'Jasaan', label: 'Jasaan Branch' },
+                    ]}
+                    usePortal
+                    size="sm"
+                    className="!w-auto min-w-[155px]"
+                    buttonClassName="!bg-purple-50 !border !border-purple-200 hover:!border-purple-300 !rounded-xl !px-3 !py-1.5 !h-auto !text-xs font-bold [&>div>div>span]:!text-[#5c0099] shadow-none"
+                  />
                 ) : (
                   <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 border border-purple-200/80 text-xs font-bold text-[#5c0099] whitespace-nowrap">
                     <MapPin size={12} className="shrink-0" />
@@ -7542,25 +7627,36 @@ export default function AdminInventory() {
 
                               {/* Status Selector */}
                               <td className="py-3.5 px-3 text-center whitespace-nowrap">
-                                <select
+                                <CustomDropdown
                                   value={app.status}
                                   disabled={updatingAppId === app.id}
-                                  onChange={(e) => handleUpdateAppStatus(app.id, e.target.value)}
-                                  className={`text-[11px] font-black px-3 py-1.5 rounded-full border outline-none cursor-pointer transition-colors ${
+                                  onChange={(val) => handleUpdateAppStatus(app.id, val)}
+                                  options={(() => {
+                                    const base: DropdownOption[] = [
+                                      { value: 'Pending', label: 'Pending', dotColor: 'bg-amber-500' },
+                                      { value: 'Contacted', label: 'Contacted', dotColor: 'bg-blue-500' },
+                                      { value: 'Approved', label: 'Approved', dotColor: 'bg-emerald-500' },
+                                      { value: 'Declined', label: 'Declined', dotColor: 'bg-rose-500' },
+                                    ];
+                                    return app.status && !base.some(o => o.value === app.status)
+                                      ? [{ value: app.status, label: app.status }, ...base]
+                                      : base;
+                                  })()}
+                                  variant="pill"
+                                  size="sm"
+                                  align="right"
+                                  usePortal
+                                  className="!w-auto inline-block min-w-[122px]"
+                                  buttonClassName={`!text-[11px] !font-black !px-3 !py-1.5 !h-auto !border shadow-none ${
                                     app.status === 'Pending'
-                                      ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                      ? '!bg-amber-50 hover:!bg-amber-100 !border-amber-200 [&>div>div>span]:!text-amber-800 [&>svg]:!text-amber-600'
                                       : app.status === 'Contacted'
-                                        ? 'bg-blue-50 text-blue-800 border-blue-200'
+                                        ? '!bg-blue-50 hover:!bg-blue-100 !border-blue-200 [&>div>div>span]:!text-blue-800 [&>svg]:!text-blue-600'
                                         : app.status === 'Approved'
-                                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                          : 'bg-rose-50 text-rose-800 border-rose-200'
+                                          ? '!bg-emerald-50 hover:!bg-emerald-100 !border-emerald-200 [&>div>div>span]:!text-emerald-800 [&>svg]:!text-emerald-600'
+                                          : '!bg-rose-50 hover:!bg-rose-100 !border-rose-200 [&>div>div>span]:!text-rose-800 [&>svg]:!text-rose-600'
                                   }`}
-                                >
-                                  <option value="Pending">Pending</option>
-                                  <option value="Contacted">Contacted</option>
-                                  <option value="Approved">Approved</option>
-                                  <option value="Declined">Declined</option>
-                                </select>
+                                />
                               </td>
 
                               {/* Date */}
@@ -7655,25 +7751,36 @@ export default function AdminInventory() {
                             )}
                           </div>
 
-                          <select
+                          <CustomDropdown
                             value={app.status}
                             disabled={updatingAppId === app.id}
-                            onChange={(e) => handleUpdateAppStatus(app.id, e.target.value)}
-                            className={`text-xs font-black px-2.5 py-1 rounded-full border cursor-pointer ${
+                            onChange={(val) => handleUpdateAppStatus(app.id, val)}
+                            options={(() => {
+                              const base: DropdownOption[] = [
+                                { value: 'Pending', label: 'Pending', dotColor: 'bg-amber-500' },
+                                { value: 'Contacted', label: 'Contacted', dotColor: 'bg-blue-500' },
+                                { value: 'Approved', label: 'Approved', dotColor: 'bg-emerald-500' },
+                                { value: 'Declined', label: 'Declined', dotColor: 'bg-rose-500' },
+                              ];
+                              return app.status && !base.some(o => o.value === app.status)
+                                ? [{ value: app.status, label: app.status }, ...base]
+                                : base;
+                            })()}
+                            variant="pill"
+                            size="sm"
+                            align="right"
+                            usePortal
+                            className="!w-auto min-w-[122px]"
+                            buttonClassName={`!text-xs !font-black !px-2.5 !py-1 !h-auto !border shadow-none ${
                               app.status === 'Pending'
-                                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                ? '!bg-amber-50 hover:!bg-amber-100 !border-amber-200 [&>div>div>span]:!text-amber-800 [&>svg]:!text-amber-600'
                                 : app.status === 'Contacted'
-                                  ? 'bg-blue-50 text-blue-800 border-blue-200'
+                                  ? '!bg-blue-50 hover:!bg-blue-100 !border-blue-200 [&>div>div>span]:!text-blue-800 [&>svg]:!text-blue-600'
                                   : app.status === 'Approved'
-                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                    : 'bg-rose-50 text-rose-800 border-rose-200'
+                                    ? '!bg-emerald-50 hover:!bg-emerald-100 !border-emerald-200 [&>div>div>span]:!text-emerald-800 [&>svg]:!text-emerald-600'
+                                    : '!bg-rose-50 hover:!bg-rose-100 !border-rose-200 [&>div>div>span]:!text-rose-800 [&>svg]:!text-rose-600'
                             }`}
-                          >
-                            <option value="Pending">Pending</option>
-                            <option value="Contacted">Contacted</option>
-                            <option value="Approved">Approved</option>
-                            <option value="Declined">Declined</option>
-                          </select>
+                          />
                         </div>
                       </div>
                     ))}

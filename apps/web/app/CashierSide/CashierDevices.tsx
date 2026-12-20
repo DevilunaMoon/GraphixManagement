@@ -3437,20 +3437,25 @@ export default function CashierDevices() {
             <div className="p-3 sm:p-4 border-b border-gray-200 bg-gray-50/90 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold text-gray-600">Type:</span>
-                <select
+                <CustomDropdown
                   value={historyTypeFilter}
-                  onChange={(e) => {
-                    setHistoryTypeFilter(e.target.value);
+                  onChange={(val) => {
+                    setHistoryTypeFilter(val);
                     setHistoryPage(1);
                   }}
-                  className="bg-white border border-gray-200 hover:border-purple-300 rounded-xl px-3 py-1.5 text-xs font-semibold text-gray-800 outline-none cursor-pointer shadow-sm transition-colors flex-1 sm:flex-none"
-                >
-                  <option value="ALL">All Movements</option>
-                  <option value="RESTOCK">Restocks</option>
-                  <option value="TRANSFER">Transfers</option>
-                  <option value="SALE">Sales (POS/Online)</option>
-                  <option value="ADJUSTMENT">Adjustments</option>
-                </select>
+                  options={[
+                    { value: 'ALL', label: 'All Movements' },
+                    { value: 'RESTOCK', label: 'Restocks' },
+                    { value: 'TRANSFER', label: 'Transfers' },
+                    { value: 'SALE', label: 'Sales (POS/Online)' },
+                    { value: 'ADJUSTMENT', label: 'Adjustments' },
+                  ]}
+                  size="sm"
+                  className="flex-1 sm:flex-none sm:min-w-[165px]"
+                  buttonClassName="!bg-white !border !border-gray-200 hover:!border-purple-300 !rounded-xl !px-3 !py-1.5 !h-auto !text-xs shadow-sm [&_span.truncate]:!font-semibold [&_span.truncate]:!text-gray-800"
+                  menuClassName="!max-w-none"
+                  usePortal
+                />
               </div>
               <button
                 onClick={() => fetchHistory(historyPage)}
@@ -3652,17 +3657,23 @@ export default function CashierDevices() {
                 />
               </div>
 
-              <select
+              <CustomDropdown
                 value={newImeiDeviceId}
-                onChange={(e) => setNewImeiDeviceId(e.target.value)}
-                className="border border-gray-300 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-purple-500 bg-white cursor-pointer"
-                required
-              >
-                <option value="">Select Product...</option>
-                {products.map(p => (
-                  <option key={p.id} value={p.id}>{p.name}</option>
-                ))}
-              </select>
+                onChange={(val) => setNewImeiDeviceId(val)}
+                placeholder="Select Product..."
+                options={[
+                  { value: '', label: 'Select Product...' },
+                  ...products.map(p => ({ value: p.id, label: p.name })),
+                  ...(newImeiDeviceId && !products.some(p => p.id === newImeiDeviceId)
+                    ? [{ value: newImeiDeviceId, label: newImeiDeviceId }]
+                    : []),
+                ]}
+                size="sm"
+                className="min-w-[190px] w-full sm:w-auto"
+                buttonClassName="!border !border-gray-300 !rounded-xl !px-3 !py-2 !h-auto !text-xs !bg-white hover:!border-purple-500 shadow-none"
+                menuClassName="!max-w-none"
+                usePortal
+              />
 
               <button
                 type="submit"

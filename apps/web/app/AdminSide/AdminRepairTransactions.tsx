@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { ReceiptText, Search, ChevronLeft, ChevronRight, UserCircle2, Receipt, Wrench, FileText, FileSpreadsheet } from 'lucide-react';
 import DatePicker from '../../components/ui/DatePicker';
+import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdown';
 import { useBranch } from '../../context/BranchContext';
 import RepairServiceReceiptModal from '../../components/Repair/RepairServiceReceiptModal';
 import { AppPagination } from '../../components/ui/pagination';
@@ -381,29 +382,39 @@ export default function AdminRepairTransactions({ type = "full" }: { type?: "ful
           <div className="flex flex-wrap items-center w-full lg:w-auto gap-2.5 sm:gap-3">
             {isSuperAdmin && (
               <div className="relative w-full sm:w-48">
-                <select
+                <CustomDropdown
                   value={selectedBranch || 'all'}
-                  onChange={(e) => {
-                    setSelectedBranch(e.target.value);
+                  onChange={(val) => {
+                    setSelectedBranch(val);
                     setCurrentPage(1);
                   }}
-                  className="w-full h-[48px] px-3.5 py-2.5 bg-gray-50 border-2 border-gray-100 rounded-2xl focus:border-purple-500 focus:bg-white outline-none transition-all text-xs md:text-sm font-bold text-gray-700 cursor-pointer shadow-sm"
-                >
-                  <option value="all">🏢 All Branches</option>
-                  {branches && branches.length > 0 ? (
-                    branches.map(b => (
-                      <option key={b.id || b.name} value={b.name}>
-                        📍 {b.name.replace(/ branch/i, '')} Branch
-                      </option>
-                    ))
-                  ) : (
-                    <>
-                      <option value="Tagoloan">📍 Tagoloan Branch</option>
-                      <option value="Villanueva">📍 Villanueva Branch</option>
-                      <option value="Jasaan">📍 Jasaan Branch</option>
-                    </>
-                  )}
-                </select>
+                  options={(() => {
+                    const branchOpts: DropdownOption[] =
+                      branches && branches.length > 0
+                        ? branches.map((b) => ({
+                            value: b.name,
+                            label: `📍 ${b.name.replace(/ branch/i, '')} Branch`,
+                          }))
+                        : [
+                            { value: 'Tagoloan', label: '📍 Tagoloan Branch' },
+                            { value: 'Villanueva', label: '📍 Villanueva Branch' },
+                            { value: 'Jasaan', label: '📍 Jasaan Branch' },
+                          ];
+                    const opts: DropdownOption[] = [
+                      { value: 'all', label: '🏢 All Branches' },
+                      ...branchOpts,
+                    ];
+                    const currentVal = selectedBranch || 'all';
+                    if (currentVal && !opts.some((o) => o.value === currentVal)) {
+                      opts.push({ value: currentVal, label: `📍 ${currentVal.replace(/ branch/i, '')} Branch` });
+                    }
+                    return opts;
+                  })()}
+                  usePortal
+                  className="!w-full"
+                  buttonClassName="!h-[48px] !px-3.5 !bg-gray-50 hover:!bg-white !border-2 !border-gray-100 hover:!border-purple-300 !rounded-2xl !text-xs md:!text-sm shadow-sm"
+                  menuClassName="!min-w-full"
+                />
               </div>
             )}
 

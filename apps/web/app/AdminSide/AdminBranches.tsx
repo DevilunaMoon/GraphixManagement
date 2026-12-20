@@ -23,6 +23,7 @@ import {
   Mail
 } from 'lucide-react';
 import { useBranch } from '../../context/BranchContext';
+import CustomDropdown from '../../components/ui/CustomDropdown';
 import { FadeArc } from '../../components/ui/FadeArc';
 import DiscardChangesModal from '../../components/Common/DiscardChangesModal';
 
@@ -800,15 +801,19 @@ export default function AdminBranches() {
 
                   <div>
                     <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Branch Status</label>
-                    <select
+                    <CustomDropdown
                       value={formStatus}
                       disabled={!isSuperAdmin}
-                      onChange={(e) => setFormStatus(e.target.value)}
-                      className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm outline-none focus:border-[#bd00ff] focus:bg-white transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed font-medium"
-                    >
-                      <option value="Active">Active (Open for transactions & staff)</option>
-                      <option value="Inactive">Inactive (Restricted)</option>
-                    </select>
+                      onChange={(val) => setFormStatus(val)}
+                      options={[
+                        { value: 'Active', label: 'Active (Open for transactions & staff)', dotColor: 'bg-emerald-500' },
+                        { value: 'Inactive', label: 'Inactive (Restricted)', dotColor: 'bg-rose-400' },
+                      ]}
+                      usePortal
+                      className="!w-full"
+                      buttonClassName="!h-[46px] !px-4 !bg-gray-50 hover:!bg-white !border !border-gray-200 hover:!border-[#bd00ff] !rounded-xl !text-sm shadow-none disabled:!opacity-60"
+                      menuClassName="!min-w-full"
+                    />
                     {!isSuperAdmin && (
                       <span className="text-[10px] text-gray-400 mt-1 block">Only Super Admins can alter operational branch status.</span>
                     )}

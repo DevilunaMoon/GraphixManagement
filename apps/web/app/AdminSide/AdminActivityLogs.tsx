@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useBranch } from '../../context/BranchContext';
 import DatePicker from '../../components/ui/DatePicker';
+import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdown';
 import { AppPagination } from '../../components/ui/pagination';
 import { FadeArc } from '../../components/ui/FadeArc';
 
@@ -200,40 +201,55 @@ export default function AdminActivityLogs() {
         <div className="grid grid-cols-1 sm:grid-cols-3 md:flex items-center gap-2.5 sm:gap-3 w-full md:w-auto">
           {/* Branch Filter */}
           <div className="w-full md:w-auto md:min-w-[170px]">
-            <select
+            <CustomDropdown
               value={selectedBranchFilter}
-              onChange={(e) => { setSelectedBranchFilter(e.target.value); setCurrentPage(1); }}
-              className="w-full px-3.5 sm:px-4 py-2.5 sm:py-3 bg-gray-50 rounded-xl sm:rounded-2xl border border-gray-200 text-xs sm:text-sm font-semibold text-gray-700 outline-none cursor-pointer hover:bg-gray-100/60 transition-colors"
-            >
-              <option value="all">🌐 All Branches</option>
-              {branches.map(b => (
-                <option key={b.id} value={b.name}>📍 {b.name} Branch</option>
-              ))}
-            </select>
+              onChange={(val) => { setSelectedBranchFilter(val); setCurrentPage(1); }}
+              options={(() => {
+                const opts: DropdownOption[] = [
+                  { value: 'all', label: '🌐 All Branches' },
+                  ...branches.map((b) => ({
+                    value: b.name,
+                    label: `📍 ${b.name} Branch`,
+                  })),
+                ];
+                if (selectedBranchFilter && !opts.some((o) => o.value === selectedBranchFilter)) {
+                  opts.push({ value: selectedBranchFilter, label: `📍 ${selectedBranchFilter} Branch` });
+                }
+                return opts;
+              })()}
+              usePortal
+              className="!w-full"
+              buttonClassName="!h-[42px] sm:!h-[46px] !px-3.5 sm:!px-4 !bg-gray-50 hover:!bg-gray-100/60 !border !border-gray-200 !rounded-xl sm:!rounded-2xl !text-xs sm:!text-sm shadow-none"
+              menuClassName="!min-w-[190px]"
+            />
           </div>
 
           {/* Action Filter */}
           <div className="w-full md:w-auto md:min-w-[170px]">
-            <select
+            <CustomDropdown
               value={selectedActionFilter}
-              onChange={(e) => { setSelectedActionFilter(e.target.value); setCurrentPage(1); }}
-              className="w-full px-3.5 sm:px-4 py-2.5 sm:py-3 bg-gray-50 rounded-xl sm:rounded-2xl border border-gray-200 text-xs sm:text-sm font-semibold text-gray-700 outline-none cursor-pointer hover:bg-gray-100/60 transition-colors"
-            >
-              <option value="all">⚡ All Actions</option>
-              <option value="CREATE_BRANCH">Create Branch</option>
-              <option value="UPDATE_BRANCH">Update Branch</option>
-              <option value="DEACTIVATE_BRANCH">Deactivate Branch</option>
-              <option value="DELETE_BRANCH">Delete Branch</option>
-              <option value="CREATE_ACCOUNT">Create Staff Account</option>
-              <option value="EDIT_ACCOUNT">Edit Staff Account</option>
-              <option value="SUSPEND_ACCOUNT">Suspend Account</option>
-              <option value="LIFT_SUSPENSION">Reactivate Account</option>
-              <option value="DELETE_ACCOUNT">Delete Account</option>
-              <option value="ADD_DEVICE">Add Inventory Product</option>
-              <option value="CREATE_FAQ">Create FAQ</option>
-              <option value="UPDATE_FAQ">Update FAQ</option>
-              <option value="DELETE_FAQ">Delete FAQ</option>
-            </select>
+              onChange={(val) => { setSelectedActionFilter(val); setCurrentPage(1); }}
+              options={[
+                { value: 'all', label: '⚡ All Actions' },
+                { value: 'CREATE_BRANCH', label: 'Create Branch' },
+                { value: 'UPDATE_BRANCH', label: 'Update Branch' },
+                { value: 'DEACTIVATE_BRANCH', label: 'Deactivate Branch' },
+                { value: 'DELETE_BRANCH', label: 'Delete Branch' },
+                { value: 'CREATE_ACCOUNT', label: 'Create Staff Account' },
+                { value: 'EDIT_ACCOUNT', label: 'Edit Staff Account' },
+                { value: 'SUSPEND_ACCOUNT', label: 'Suspend Account' },
+                { value: 'LIFT_SUSPENSION', label: 'Reactivate Account' },
+                { value: 'DELETE_ACCOUNT', label: 'Delete Account' },
+                { value: 'ADD_DEVICE', label: 'Add Inventory Product' },
+                { value: 'CREATE_FAQ', label: 'Create FAQ' },
+                { value: 'UPDATE_FAQ', label: 'Update FAQ' },
+                { value: 'DELETE_FAQ', label: 'Delete FAQ' },
+              ]}
+              usePortal
+              className="!w-full"
+              buttonClassName="!h-[42px] sm:!h-[46px] !px-3.5 sm:!px-4 !bg-gray-50 hover:!bg-gray-100/60 !border !border-gray-200 !rounded-xl sm:!rounded-2xl !text-xs sm:!text-sm shadow-none"
+              menuClassName="!min-w-[200px]"
+            />
           </div>
 
           {/* Date Filter */}

@@ -20,6 +20,13 @@ import { useRouter } from 'next/navigation';
 import { updateProfile } from '../../actions/user';
 import DatePicker from '../../components/ui/DatePicker';
 import { formatStaffId } from '../../lib/staffId';
+import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdown';
+
+const GENDER_OPTIONS: DropdownOption[] = [
+  { value: 'Male', label: 'Male' },
+  { value: 'Female', label: 'Female' },
+  { value: 'Prefer not to say', label: 'Prefer not to say' },
+];
 
 export default function CashierProfile({ user }: { user?: any }) {
   const router = useRouter();
@@ -179,15 +186,19 @@ export default function CashierProfile({ user }: { user?: any }) {
               <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6 w-full">
                 <label className="sm:w-[130px] text-left sm:text-right text-gray-600 font-bold text-sm shrink-0">Gender</label>
                 <div className="flex-1">
-                  <select 
-                    value={gender} 
-                    onChange={e => setGender(e.target.value)}
-                    className="w-full h-11 border-2 border-gray-200 rounded-xl px-4 outline-none focus:border-[#bd00ff] focus:ring-2 focus:ring-purple-500/20 text-gray-900 font-semibold transition-all bg-white cursor-pointer shadow-2xs"
-                  >
-                    <option value="Male">Male</option>
-                    <option value="Female">Female</option>
-                    <option value="Prefer not to say">Prefer not to say</option>
-                  </select>
+                  <CustomDropdown
+                    value={gender}
+                    onChange={setGender}
+                    options={
+                      gender && !GENDER_OPTIONS.some(opt => opt.value === gender)
+                        ? [...GENDER_OPTIONS, { value: gender, label: gender }]
+                        : GENDER_OPTIONS
+                    }
+                    className="w-full"
+                    buttonClassName="!h-11 !border-2 !border-gray-200 hover:!border-purple-300 !rounded-xl !px-4 !text-sm !bg-white shadow-2xs [&_span.truncate]:!font-semibold [&_span.truncate]:!text-gray-900"
+                    menuClassName="w-full !max-w-none"
+                    usePortal
+                  />
                 </div>
               </div>
 

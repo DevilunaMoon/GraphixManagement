@@ -8,7 +8,7 @@ import {
   Wrench, Search, RefreshCw, CheckCircle2, AlertCircle, Clock, 
   Smartphone, User, Camera, FileText, ChevronRight, X, ChevronLeft, 
   UploadCloud, Plus, Trash2, Cpu, CheckCircle, ShieldAlert, Receipt, Pencil, Eye,
-  Building2, ChevronDown, Upload, Check, Lock, Circle, Activity, PhoneCall
+  Building2, Upload, Check, Lock, Circle, Activity, PhoneCall
 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import CustomerDetailsModal from '../../components/Common/CustomerDetailsModal';
@@ -20,6 +20,7 @@ import RepairPriorityBanner from '../../components/Repair/RepairPriorityBanner';
 import imageCompression from 'browser-image-compression';
 import { AppPagination } from '../../components/ui/pagination';
 import { FadeArc } from '../../components/ui/FadeArc';
+import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdown';
 
 const BRAND_OPTIONS = [
   'Apple',
@@ -29,6 +30,7 @@ const BRAND_OPTIONS = [
   'Oppo',
   'Realme',
   'Infinix',
+  'Tecno',
   'Huawei',
   'Lenovo',
   'Asus',
@@ -176,13 +178,18 @@ const renderProgressBadge = (progress: string) => {
   );
 };
 
-const getProgressColor = (progress: string) => {
+const getProgressDropdownClass = (progress: string) => {
   const prog = (progress || '').toLowerCase();
-  if (prog === 'completed' || prog === '100%') return 'text-green-600 bg-green-50 border-green-200';
-  if (prog === 'repairing' || prog === '50%' || prog === '75%') return 'text-yellow-600 bg-yellow-50 border-yellow-200';
-  if (prog === 'diagnostic' || prog === 'diagnosis' || prog === '25%' || prog === '0%') return 'text-blue-600 bg-blue-50 border-blue-200';
-  if (prog === 'cancelled') return 'text-red-600 bg-red-50 border-red-200';
-  return 'text-purple-600 bg-purple-50 border-purple-200';
+  if (prog === 'completed' || prog === '100%') return '!text-green-600 !bg-green-50 !border-green-200 [&_span]:!text-green-700';
+  if (prog === 'repairing' || prog === '50%' || prog === '75%') return '!text-yellow-600 !bg-yellow-50 !border-yellow-200 [&_span]:!text-yellow-700';
+  if (prog === 'diagnostic' || prog === 'diagnosis' || prog === '25%' || prog === '0%') return '!text-blue-600 !bg-blue-50 !border-blue-200 [&_span]:!text-blue-700';
+  if (prog === 'cancelled') return '!text-red-600 !bg-red-50 !border-red-200 [&_span]:!text-red-700';
+  return '!text-purple-600 !bg-purple-50 !border-purple-200 [&_span]:!text-purple-700';
+};
+
+const buildDropdownOptions = (base: string[], currentValue: string, formatLabel?: (v: string) => string): DropdownOption[] => {
+  const list = currentValue && !base.includes(currentValue) ? [...base, currentValue] : base;
+  return list.map(v => ({ value: v, label: formatLabel ? formatLabel(v) : v }));
 };
 
 export default function TechnicianMonitoring() {
@@ -1748,29 +1755,31 @@ export default function TechnicianMonitoring() {
                       <Building2 size={13} className="text-[#bd00ff]" />
                       Preferred Branch
                     </label>
-                    <select
+                    <CustomDropdown
                       value={editBranch}
+                      onChange={() => {}}
                       disabled
-                      className="h-10 border-2 border-gray-200 bg-gray-100 rounded-xl px-3 text-gray-700 text-sm outline-none font-medium cursor-not-allowed"
-                    >
-                      {BRANCH_OPTIONS.map(b => (
-                        <option key={b} value={b}>{b} Branch</option>
-                      ))}
-                    </select>
+                      usePortal
+                      options={buildDropdownOptions(BRANCH_OPTIONS, editBranch, b => `${b} Branch`)}
+                      className="w-full"
+                      buttonClassName="!h-10 !border-2 !border-gray-200 !bg-gray-100 !rounded-xl !px-3 !text-gray-700 !text-sm !font-medium shadow-none [&_span]:!font-medium [&_span]:!text-gray-700"
+                      menuClassName="!min-w-full"
+                    />
                   </div>
 
                   {/* Brand */}
                   <div className="flex flex-col gap-1.5">
                     <label className="font-semibold text-xs text-gray-700">Brand</label>
-                    <select
+                    <CustomDropdown
                       value={editBrand}
+                      onChange={() => {}}
                       disabled
-                      className="h-10 border-2 border-gray-200 bg-gray-100 rounded-xl px-3 text-gray-700 text-sm outline-none font-medium cursor-not-allowed"
-                    >
-                      {BRAND_OPTIONS.map(b => (
-                        <option key={b} value={b}>{b}</option>
-                      ))}
-                    </select>
+                      usePortal
+                      options={buildDropdownOptions(BRAND_OPTIONS, editBrand)}
+                      className="w-full"
+                      buttonClassName="!h-10 !border-2 !border-gray-200 !bg-gray-100 !rounded-xl !px-3 !text-gray-700 !text-sm !font-medium shadow-none [&_span]:!font-medium [&_span]:!text-gray-700"
+                      menuClassName="!min-w-full"
+                    />
                     {editBrand === 'Other' && (
                       <input 
                         type="text"
@@ -1785,15 +1794,16 @@ export default function TechnicianMonitoring() {
                   {/* Device Type */}
                   <div className="flex flex-col gap-1.5">
                     <label className="font-semibold text-xs text-gray-700">Device Type</label>
-                    <select
+                    <CustomDropdown
                       value={editDeviceType}
+                      onChange={() => {}}
                       disabled
-                      className="h-10 border-2 border-gray-200 bg-gray-100 rounded-xl px-3 text-gray-700 text-sm outline-none font-medium cursor-not-allowed"
-                    >
-                      {DEVICE_TYPES.map(t => (
-                        <option key={t} value={t}>{t}</option>
-                      ))}
-                    </select>
+                      usePortal
+                      options={buildDropdownOptions(DEVICE_TYPES, editDeviceType)}
+                      className="w-full"
+                      buttonClassName="!h-10 !border-2 !border-gray-200 !bg-gray-100 !rounded-xl !px-3 !text-gray-700 !text-sm !font-medium shadow-none [&_span]:!font-medium [&_span]:!text-gray-700"
+                      menuClassName="!min-w-full"
+                    />
                     {editDeviceType === 'Other' && (
                       <input 
                         type="text"
@@ -1842,44 +1852,57 @@ export default function TechnicianMonitoring() {
                         </span>
                       )}
                     </label>
-                    <div className="relative">
-                      <select 
-                        value={editProgress}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          if (val === 'Completed' && initialEditProgress === 'Diagnostic') {
-                            alert('Cannot skip directly to Completed: Please move and save this repair as "Repairing" first.');
-                            return;
-                          }
-                          if ((val === 'Repairing' || val === 'Completed') && !isDiagnosticReadyForRepair && val !== initialEditProgress) {
-                            alert('Cannot advance to ' + val + ': Please complete Step 1 (Describe the Problem), Step 2 (Suggested Repair), and Step 3 (Itemized Replacement Parts & Materials) first.');
-                            return;
-                          }
-                          setEditProgress(val);
-                        }}
-                        className={`w-full h-10 border-2 border-gray-200 rounded-xl px-4 outline-none focus:border-[#bd00ff] transition-colors font-bold text-sm appearance-none bg-white cursor-pointer ${getProgressColor(editProgress)}`}
-                      >
-                        <option value="Diagnostic" disabled={progressLevels.indexOf('Diagnostic') < initialProgressIndex} className="text-blue-500 font-semibold">Diagnostic</option>
-                        <option 
-                          value="Repairing" 
-                          disabled={(!isDiagnosticReadyForRepair && initialEditProgress !== 'Repairing' && initialEditProgress !== 'Completed') || progressLevels.indexOf('Repairing') < initialProgressIndex} 
-                          className="text-yellow-600 font-semibold"
-                        >
-                          Repairing {!isDiagnosticReadyForRepair && initialEditProgress !== 'Repairing' ? '🔒 (Complete Steps 1, 2, 3 first)' : ''}
-                        </option>
-                        <option 
-                          value="Completed" 
-                          disabled={!isDiagnosticReadyForRepair || initialEditProgress === 'Diagnostic'} 
-                          className="text-green-600 font-semibold"
-                        >
-                          Completed {initialEditProgress === 'Diagnostic' ? '🔒 (Move to Repairing first)' : (!isDiagnosticReadyForRepair ? '🔒 (Locked - Complete Steps 1, 2, 3 first)' : '')}
-                        </option>
-                        <option value="Cancelled" className="text-red-500 font-semibold">Cancelled</option>
-                      </select>
-                      <div className="absolute inset-y-0 right-4 flex items-center pointer-events-none">
-                        <ChevronDown size={18} className="text-gray-500" />
-                      </div>
-                    </div>
+                    {(() => {
+                      const editProgressOptions: DropdownOption[] = [
+                        {
+                          value: 'Diagnostic',
+                          label: 'Diagnostic',
+                          dotColor: 'bg-blue-500',
+                          disabled: progressLevels.indexOf('Diagnostic') < initialProgressIndex
+                        },
+                        {
+                          value: 'Repairing',
+                          label: `Repairing ${!isDiagnosticReadyForRepair && initialEditProgress !== 'Repairing' ? '🔒 (Complete Steps 1, 2, 3 first)' : ''}`.trim(),
+                          dotColor: 'bg-amber-500',
+                          disabled: (!isDiagnosticReadyForRepair && initialEditProgress !== 'Repairing' && initialEditProgress !== 'Completed') || progressLevels.indexOf('Repairing') < initialProgressIndex
+                        },
+                        {
+                          value: 'Completed',
+                          label: `Completed ${initialEditProgress === 'Diagnostic' ? '🔒 (Move to Repairing first)' : (!isDiagnosticReadyForRepair ? '🔒 (Locked - Complete Steps 1, 2, 3 first)' : '')}`.trim(),
+                          dotColor: 'bg-emerald-500',
+                          disabled: !isDiagnosticReadyForRepair || initialEditProgress === 'Diagnostic'
+                        },
+                        {
+                          value: 'Cancelled',
+                          label: 'Cancelled',
+                          dotColor: 'bg-red-500'
+                        }
+                      ];
+                      if (editProgress && !editProgressOptions.some(o => o.value === editProgress)) {
+                        editProgressOptions.push({ value: editProgress, label: editProgress, dotColor: 'bg-purple-500' });
+                      }
+                      return (
+                        <CustomDropdown
+                          value={editProgress}
+                          onChange={(val) => {
+                            if (val === 'Completed' && initialEditProgress === 'Diagnostic') {
+                              alert('Cannot skip directly to Completed: Please move and save this repair as "Repairing" first.');
+                              return;
+                            }
+                            if ((val === 'Repairing' || val === 'Completed') && !isDiagnosticReadyForRepair && val !== initialEditProgress) {
+                              alert('Cannot advance to ' + val + ': Please complete Step 1 (Describe the Problem), Step 2 (Suggested Repair), and Step 3 (Itemized Replacement Parts & Materials) first.');
+                              return;
+                            }
+                            setEditProgress(val);
+                          }}
+                          usePortal
+                          options={editProgressOptions}
+                          className="w-full"
+                          buttonClassName={`!h-10 !border-2 !rounded-xl !px-4 !text-sm !font-bold shadow-none ${getProgressDropdownClass(editProgress)}`}
+                          menuClassName="!min-w-full"
+                        />
+                      );
+                    })()}
 
                     {/* Diagnostic Prerequisite Checklist Badge Card */}
                     <div className="mt-2 p-3 rounded-2xl border border-purple-100 bg-gradient-to-br from-purple-50/50 via-gray-50 to-white flex flex-col gap-2">
@@ -1967,15 +1990,15 @@ export default function TechnicianMonitoring() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="flex flex-col gap-1.5">
                     <label className="font-semibold text-xs text-gray-700">Problem / Issue Category</label>
-                    <select
+                    <CustomDropdown
                       value={editProblem}
-                      onChange={(e) => setEditProblem(e.target.value)}
-                      className="h-10 border-2 border-gray-200 focus:border-[#bd00ff] bg-white rounded-xl px-3 text-black text-sm outline-none transition-colors font-medium"
-                    >
-                      {PROBLEM_OPTIONS.map(p => (
-                        <option key={p} value={p}>{p}</option>
-                      ))}
-                    </select>
+                      onChange={(val) => setEditProblem(val)}
+                      usePortal
+                      options={buildDropdownOptions(PROBLEM_OPTIONS, editProblem)}
+                      className="w-full"
+                      buttonClassName="!h-10 !border-2 !border-gray-200 hover:!border-purple-300 aria-expanded:!border-[#bd00ff] !bg-white !rounded-xl !px-3 !text-black !text-sm !font-medium shadow-none [&_span]:!font-medium [&_span]:!text-black"
+                      menuClassName="!min-w-full"
+                    />
                     {editProblem === 'Other' && (
                       <input 
                         type="text"
@@ -2503,29 +2526,29 @@ export default function TechnicianMonitoring() {
                       <Building2 size={13} className="text-[#bd00ff]" />
                       Preferred Repair Branch
                     </label>
-                    <select
+                    <CustomDropdown
                       value={addBranch}
-                      onChange={(e) => setAddBranch(e.target.value)}
-                      className="h-10 border-2 border-gray-200 focus:border-[#bd00ff] bg-white rounded-xl px-3 text-black text-sm outline-none transition-colors font-medium"
-                    >
-                      {BRANCH_OPTIONS.map(b => (
-                        <option key={b} value={b}>{b} Branch</option>
-                      ))}
-                    </select>
+                      onChange={(val) => setAddBranch(val)}
+                      usePortal
+                      options={buildDropdownOptions(BRANCH_OPTIONS, addBranch, b => `${b} Branch`)}
+                      className="w-full"
+                      buttonClassName="!h-10 !border-2 !border-gray-200 hover:!border-purple-300 aria-expanded:!border-[#bd00ff] !bg-white !rounded-xl !px-3 !text-black !text-sm !font-medium shadow-none [&_span]:!font-medium [&_span]:!text-black"
+                      menuClassName="!min-w-full"
+                    />
                   </div>
 
                   {/* Brand */}
                   <div className="flex flex-col gap-1.5">
                     <label className="font-semibold text-xs text-gray-700">Brand</label>
-                    <select
+                    <CustomDropdown
                       value={addBrand}
-                      onChange={(e) => setAddBrand(e.target.value)}
-                      className="h-10 border-2 border-gray-200 focus:border-[#bd00ff] bg-white rounded-xl px-3 text-black text-sm outline-none transition-colors font-medium"
-                    >
-                      {BRAND_OPTIONS.map(b => (
-                        <option key={b} value={b}>{b}</option>
-                      ))}
-                    </select>
+                      onChange={(val) => setAddBrand(val)}
+                      usePortal
+                      options={buildDropdownOptions(BRAND_OPTIONS, addBrand)}
+                      className="w-full"
+                      buttonClassName="!h-10 !border-2 !border-gray-200 hover:!border-purple-300 aria-expanded:!border-[#bd00ff] !bg-white !rounded-xl !px-3 !text-black !text-sm !font-medium shadow-none [&_span]:!font-medium [&_span]:!text-black"
+                      menuClassName="!min-w-full"
+                    />
                     {addBrand === 'Other' && (
                       <input 
                         type="text"
@@ -2540,15 +2563,15 @@ export default function TechnicianMonitoring() {
                   {/* Device Type */}
                   <div className="flex flex-col gap-1.5">
                     <label className="font-semibold text-xs text-gray-700">Device Type</label>
-                    <select
+                    <CustomDropdown
                       value={addDeviceType}
-                      onChange={(e) => setAddDeviceType(e.target.value)}
-                      className="h-10 border-2 border-gray-200 focus:border-[#bd00ff] bg-white rounded-xl px-3 text-black text-sm outline-none transition-colors font-medium"
-                    >
-                      {DEVICE_TYPES.map(t => (
-                        <option key={t} value={t}>{t}</option>
-                      ))}
-                    </select>
+                      onChange={(val) => setAddDeviceType(val)}
+                      usePortal
+                      options={buildDropdownOptions(DEVICE_TYPES, addDeviceType)}
+                      className="w-full"
+                      buttonClassName="!h-10 !border-2 !border-gray-200 hover:!border-purple-300 aria-expanded:!border-[#bd00ff] !bg-white !rounded-xl !px-3 !text-black !text-sm !font-medium shadow-none [&_span]:!font-medium [&_span]:!text-black"
+                      menuClassName="!min-w-full"
+                    />
                     {addDeviceType === 'Other' && (
                       <input 
                         type="text"
@@ -2597,43 +2620,51 @@ export default function TechnicianMonitoring() {
                         </span>
                       )}
                     </label>
-                    <div className="relative">
-                      <select 
-                        value={addProgress}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          if (val === 'Completed') {
-                            alert('Cannot create a new repair directly as Completed: Please start in Diagnostic or Repairing first.');
-                            return;
-                          }
-                          if (val === 'Repairing' && !isAddDiagnosticReadyForRepair) {
-                            alert('Cannot start in Repairing: Please complete Step 1 (Describe the Problem), Step 2 (Suggested Repair), and Step 3 (Itemized Replacement Parts & Materials) first.');
-                            return;
-                          }
-                          setAddProgress(val);
-                        }}
-                        className={`w-full h-10 border-2 border-gray-200 rounded-xl px-4 outline-none focus:border-[#bd00ff] transition-colors font-bold text-sm appearance-none bg-white cursor-pointer ${getProgressColor(addProgress)}`}
-                      >
-                        <option value="Diagnostic" className="text-blue-500 font-semibold">Diagnostic</option>
-                        <option 
-                          value="Repairing" 
-                          disabled={!isAddDiagnosticReadyForRepair}
-                          className="text-yellow-600 font-semibold"
-                        >
-                          Repairing {!isAddDiagnosticReadyForRepair ? '🔒 (Complete Steps 1, 2, 3 first)' : ''}
-                        </option>
-                        <option 
-                          value="Completed" 
-                          disabled={true}
-                          className="text-green-600 font-semibold"
-                        >
-                          Completed 🔒 (Save as Repairing first)
-                        </option>
-                      </select>
-                      <div className="absolute inset-y-0 right-4 flex items-center pointer-events-none">
-                        <ChevronDown size={18} className="text-gray-500" />
-                      </div>
-                    </div>
+                    {(() => {
+                      const addProgressOptions: DropdownOption[] = [
+                        {
+                          value: 'Diagnostic',
+                          label: 'Diagnostic',
+                          dotColor: 'bg-blue-500'
+                        },
+                        {
+                          value: 'Repairing',
+                          label: `Repairing ${!isAddDiagnosticReadyForRepair ? '🔒 (Complete Steps 1, 2, 3 first)' : ''}`.trim(),
+                          dotColor: 'bg-amber-500',
+                          disabled: !isAddDiagnosticReadyForRepair
+                        },
+                        {
+                          value: 'Completed',
+                          label: 'Completed 🔒 (Save as Repairing first)',
+                          dotColor: 'bg-emerald-500',
+                          disabled: true
+                        }
+                      ];
+                      if (addProgress && !addProgressOptions.some(o => o.value === addProgress)) {
+                        addProgressOptions.push({ value: addProgress, label: addProgress, dotColor: 'bg-purple-500' });
+                      }
+                      return (
+                        <CustomDropdown
+                          value={addProgress}
+                          onChange={(val) => {
+                            if (val === 'Completed') {
+                              alert('Cannot create a new repair directly as Completed: Please start in Diagnostic or Repairing first.');
+                              return;
+                            }
+                            if (val === 'Repairing' && !isAddDiagnosticReadyForRepair) {
+                              alert('Cannot start in Repairing: Please complete Step 1 (Describe the Problem), Step 2 (Suggested Repair), and Step 3 (Itemized Replacement Parts & Materials) first.');
+                              return;
+                            }
+                            setAddProgress(val);
+                          }}
+                          usePortal
+                          options={addProgressOptions}
+                          className="w-full"
+                          buttonClassName={`!h-10 !border-2 !rounded-xl !px-4 !text-sm !font-bold shadow-none ${getProgressDropdownClass(addProgress)}`}
+                          menuClassName="!min-w-full"
+                        />
+                      );
+                    })()}
 
                     {/* Diagnostic Prerequisite Checklist Badge Card */}
                     <div className="mt-2 p-3 rounded-2xl border border-purple-100 bg-gradient-to-br from-purple-50/50 via-gray-50 to-white flex flex-col gap-2">
@@ -2716,15 +2747,15 @@ export default function TechnicianMonitoring() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="flex flex-col gap-1.5">
                     <label className="font-semibold text-xs text-gray-700">Problem / Issue Category</label>
-                    <select
+                    <CustomDropdown
                       value={addProblem}
-                      onChange={(e) => setAddProblem(e.target.value)}
-                      className="h-10 border-2 border-gray-200 focus:border-[#bd00ff] bg-white rounded-xl px-3 text-black text-sm outline-none transition-colors font-medium"
-                    >
-                      {PROBLEM_OPTIONS.map(p => (
-                        <option key={p} value={p}>{p}</option>
-                      ))}
-                    </select>
+                      onChange={(val) => setAddProblem(val)}
+                      usePortal
+                      options={buildDropdownOptions(PROBLEM_OPTIONS, addProblem)}
+                      className="w-full"
+                      buttonClassName="!h-10 !border-2 !border-gray-200 hover:!border-purple-300 aria-expanded:!border-[#bd00ff] !bg-white !rounded-xl !px-3 !text-black !text-sm !font-medium shadow-none [&_span]:!font-medium [&_span]:!text-black"
+                      menuClassName="!min-w-full"
+                    />
                     {addProblem === 'Other' && (
                       <input 
                         type="text"

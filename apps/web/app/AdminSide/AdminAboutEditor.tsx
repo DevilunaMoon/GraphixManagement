@@ -5,7 +5,8 @@ import {
   FileText, Save, Info, ShoppingBag, Store, CreditCard, 
   Facebook, Image as ImageIcon, ExternalLink, CheckCircle, AlertCircle, RefreshCw,
   Plus, Trash2, Building2, Upload, Link as LinkIcon, Zap, Camera, Eye, X, 
-  ShieldCheck, Lock, Edit3, Columns, Monitor, Smartphone, Check, Sparkles, ArrowUpRight
+  ShieldCheck, Lock, Edit3, Columns, Monitor, Smartphone, Check, Sparkles, ArrowUpRight,
+  GripVertical
 } from 'lucide-react';
 import { useBranch } from '../../context/BranchContext';
 import { FadeArc } from '../../components/ui/FadeArc';
@@ -152,6 +153,13 @@ export default function AdminAboutEditor() {
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
   const [isSubmittingPhoto, setIsSubmittingPhoto] = useState(false);
 
+  // Drag-and-drop upload & reorder state (Branch Admins only)
+  const [dragOverSlot, setDragOverSlot] = useState<number | null>(null);
+  const [uploadingSlot, setUploadingSlot] = useState<number | null>(null);
+  const [draggingPhotoId, setDraggingPhotoId] = useState<string | null>(null);
+  const [isReordering, setIsReordering] = useState(false);
+  const [isModalDragOver, setIsModalDragOver] = useState(false);
+
   // Photo viewer / delete modal state
   const [photoToView, setPhotoToView] = useState<BranchDocumentationItem | null>(null);
   const [photoToDelete, setPhotoToDelete] = useState<BranchDocumentationItem | null>(null);
@@ -206,9 +214,143 @@ export default function AdminAboutEditor() {
     const files = e.target.files;
     if (files && files[0]) {
       const file = files[0];
+      if (imagePreviewUrl) {
+        URL.revokeObjectURL(imagePreviewUrl);
+      }
       setSelectedFile(file);
       const url = URL.createObjectURL(file);
       setImagePreviewUrl(url);
+    }
+  };
+
+  const handleDirectDropFiles = async (files: FileList | File[], slotNumber: number) => {
+    if (isSuperAdmin || uploadingSlot !== null || isReordering) return;
+
+    const imageFiles = Array.from(files).filter((file) => file.type.startsWith('image/'));
+    if (imageFiles.length === 0) {
+      setToastMessage({ type: 'error', text: 'Please drop valid image files (JPG, PNG, or WEBP).' });
+      setDragOverSlot(null);
+      return;
+    }
+
+    if (slotsRemaining <= 0) {
+      setToastMessage({
+        type: 'error',
+        text: 'Maximum limit of 8 images reached. Delete an existing photo to upload a new one.'
+      });
+      setDragOverSlot(null);
+      return;
+    }
+
+    const filesToUpload = imageFiles.slice(0, slotsRemaining);
+    const wasTrimmed = imageFiles.length > slotsRemaining;
+
+    setUploadingSlot(slotNumber);
+    setDragOverSlot(null);
+    setToastMessage(null);
+
+    try {
+      const uploadedList: Array<{ photoUrl: string; title: null; caption: null }> = [];
+
+      for (const file of filesToUpload) {
+        const compressedBlob = await compressImageFile(file);
+        const formData = new FormData();
+        formData.append('file', compressedBlob, file.name);
+        formData.append('folder', `branch-documentation/${activeBranchName.toLowerCase()}`);
+
+        const uploadRes = await fetch('/api/upload', {
+          method: 'POST',
+          body: formData
+        });
+
+        if (!uploadRes.ok) {
+          const errData = await uploadRes.json().catch(() => ({}));
+          throw new Error(errData.error || `Failed to upload ${file.name}`);
+        }
+
+        const uploadData = await uploadRes.json();
+        if (uploadData.url) {
+          uploadedList.push({
+            photoUrl: uploadData.url,
+            title: null,
+            caption: null
+          });
+        }
+      }
+
+      if (uploadedList.length === 0) {
+        throw new Error('No photos could be uploaded.');
+      }
+
+      const savePayload = uploadedList.length === 1 ? uploadedList[0] : { photos: uploadedList };
+      const saveRes = await fetch('/api/branch-documentation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(savePayload)
+      });
+
+      if (!saveRes.ok) {
+        const errData = await saveRes.json().catch(() => ({}));
+        throw new Error(errData.error || 'Failed to save branch documentation');
+      }
+
+      setToastMessage({
+        type: 'success',
+        text: `Uploaded ${uploadedList.length} photo${uploadedList.length === 1 ? '' : 's'} to ${activeBranchName} Branch!${wasTrimmed ? ' (8-slot limit reached)' : ''}`
+      });
+      await fetchBranchDocumentation();
+    } catch (err: any) {
+      console.error('Error uploading dropped branch photo(s):', err);
+      setToastMessage({ type: 'error', text: err?.message || 'Failed to upload dropped photo(s).' });
+    } finally {
+      setUploadingSlot(null);
+      setDragOverSlot(null);
+    }
+  };
+
+  const handleReorderDrop = async (targetSlotIndex: number) => {
+    if (isSuperAdmin || !draggingPhotoId || isReordering) return;
+
+    const fromIndex = branchPhotos.findIndex((p) => p.id === draggingPhotoId);
+    setDraggingPhotoId(null);
+    setDragOverSlot(null);
+
+    if (fromIndex === -1 || fromIndex === targetSlotIndex) return;
+
+    const reordered = [...branchPhotos];
+    const [moved] = reordered.splice(fromIndex, 1);
+    if (!moved) return;
+    const boundedTarget = Math.max(0, Math.min(targetSlotIndex, reordered.length));
+    reordered.splice(boundedTarget, 0, moved);
+
+    setBranchPhotos(reordered);
+    setIsReordering(true);
+    setToastMessage(null);
+
+    try {
+      const res = await fetch('/api/branch-documentation', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderedIds: reordered.map((p) => p.id) })
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || 'Failed to reorder showcase photos.');
+      }
+
+      setToastMessage({
+        type: 'success',
+        text: boundedTarget === 0
+          ? 'Updated Slot 1 Featured Cover photo!'
+          : 'Showcase photo order updated!'
+      });
+    } catch (err: any) {
+      console.error('Error reordering showcase photos:', err);
+      setToastMessage({ type: 'error', text: err?.message || 'Failed to reorder showcase photos.' });
+      await fetchBranchDocumentation();
+    } finally {
+      setIsReordering(false);
     }
   };
 
@@ -921,14 +1063,65 @@ export default function AdminAboutEditor() {
                         const isFeaturedCover = slotNumber === 1;
 
                         if (photo) {
+                          const isDraggingThis = draggingPhotoId === photo.id;
+                          const isDropTarget = !isSuperAdmin && dragOverSlot === slotNumber;
                           return (
                             <div 
                               key={photo.id}
+                              draggable={!isSuperAdmin && !isReordering && uploadingSlot === null}
+                              onDragStart={(e) => {
+                                if (isSuperAdmin || isReordering || uploadingSlot !== null) return;
+                                setDraggingPhotoId(photo.id);
+                                e.dataTransfer.effectAllowed = 'move';
+                                e.dataTransfer.setData('text/plain', photo.id);
+                              }}
+                              onDragEnd={() => {
+                                setDraggingPhotoId(null);
+                                setDragOverSlot(null);
+                              }}
+                              onDragEnter={(e) => {
+                                if (isSuperAdmin) return;
+                                e.preventDefault();
+                                if (draggingPhotoId || (e.dataTransfer.types.includes('Files') && slotsRemaining > 0)) {
+                                  setDragOverSlot(slotNumber);
+                                }
+                              }}
+                              onDragOver={(e) => {
+                                if (isSuperAdmin) return;
+                                e.preventDefault();
+                                if (draggingPhotoId) {
+                                  e.dataTransfer.dropEffect = 'move';
+                                  if (dragOverSlot !== slotNumber) setDragOverSlot(slotNumber);
+                                } else if (e.dataTransfer.types.includes('Files') && slotsRemaining > 0) {
+                                  e.dataTransfer.dropEffect = 'copy';
+                                  if (dragOverSlot !== slotNumber) setDragOverSlot(slotNumber);
+                                }
+                              }}
+                              onDragLeave={(e) => {
+                                if (isSuperAdmin) return;
+                                if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                                  setDragOverSlot((prev) => (prev === slotNumber ? null : prev));
+                                }
+                              }}
+                              onDrop={(e) => {
+                                if (isSuperAdmin) return;
+                                e.preventDefault();
+                                setDragOverSlot(null);
+                                if (draggingPhotoId) {
+                                  handleReorderDrop(slotNumber - 1);
+                                } else if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                                  handleDirectDropFiles(e.dataTransfer.files, slotNumber);
+                                }
+                              }}
                               className={`group relative bg-white rounded-2xl overflow-hidden border transition-all duration-200 flex flex-col shadow-xs hover:shadow-md ${
-                                isFeaturedCover 
-                                  ? 'border-purple-300 ring-2 ring-purple-100' 
-                                  : 'border-gray-200 hover:border-purple-300'
-                              }`}
+                                isDraggingThis ? 'opacity-50 scale-[0.98]' : ''
+                              } ${
+                                isDropTarget
+                                  ? 'border-[#bd00ff] ring-2 ring-purple-300 scale-[1.02]'
+                                  : isFeaturedCover 
+                                    ? 'border-purple-300 ring-2 ring-purple-100' 
+                                    : 'border-gray-200 hover:border-purple-300'
+                              } ${!isSuperAdmin && !isReordering ? 'cursor-grab active:cursor-grabbing' : ''}`}
                             >
                               {/* Image Container */}
                               <div 
@@ -938,7 +1131,7 @@ export default function AdminAboutEditor() {
                                 <img 
                                   src={photo.photoUrl} 
                                   alt={photo.title || `Slot ${slotNumber}`} 
-                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 pointer-events-none"
                                 />
 
                                 {/* Slot Badge */}
@@ -951,6 +1144,25 @@ export default function AdminAboutEditor() {
                                     {isFeaturedCover ? '⭐ Slot 1 • Cover' : `Slot ${slotNumber}`}
                                   </span>
                                 </div>
+
+                                {/* Drag Handle Indicator (Branch Admins only) */}
+                                {!isSuperAdmin && (
+                                  <div
+                                    className="absolute top-2.5 right-2.5 z-10 p-1 rounded-md bg-black/55 text-white/90 backdrop-blur-md shadow-xs pointer-events-none"
+                                    title="Drag to reorder or drop onto Slot 1 to set cover"
+                                  >
+                                    <GripVertical size={13} />
+                                  </div>
+                                )}
+
+                                {/* Drop Target Overlay */}
+                                {isDropTarget && (
+                                  <div className="absolute inset-0 bg-[#bd00ff]/25 backdrop-blur-[1px] z-20 flex items-center justify-center pointer-events-none">
+                                    <span className="px-2.5 py-1 rounded-lg bg-[#bd00ff] text-white text-[10px] font-black uppercase tracking-wider shadow-md">
+                                      {draggingPhotoId ? `Move to Slot ${slotNumber}` : 'Drop to Upload'}
+                                    </span>
+                                  </div>
+                                )}
 
                                 {/* Hover Actions Overlay */}
                                 <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
@@ -999,11 +1211,13 @@ export default function AdminAboutEditor() {
                         }
 
                         // EMPTY SLOT
+                        const isEmptyDragOver = !isSuperAdmin && dragOverSlot === slotNumber;
+                        const isEmptyUploading = !isSuperAdmin && uploadingSlot === slotNumber;
                         return (
                           <div
                             key={`empty-${slotNumber}`}
                             onClick={() => {
-                              if (isSuperAdmin) return;
+                              if (isSuperAdmin || uploadingSlot !== null) return;
                               setTargetSlot(slotNumber);
                               setIsUploadModalOpen(true);
                               setSelectedFile(null);
@@ -1011,28 +1225,79 @@ export default function AdminAboutEditor() {
                               setUploadTitle('');
                               setUploadCaption('');
                             }}
+                            onDragEnter={(e) => {
+                              if (isSuperAdmin) return;
+                              e.preventDefault();
+                              if (e.dataTransfer.types.includes('Files')) {
+                                setDragOverSlot(slotNumber);
+                              }
+                            }}
+                            onDragOver={(e) => {
+                              if (isSuperAdmin) return;
+                              e.preventDefault();
+                              if (e.dataTransfer.types.includes('Files')) {
+                                e.dataTransfer.dropEffect = 'copy';
+                                if (dragOverSlot !== slotNumber) setDragOverSlot(slotNumber);
+                              }
+                            }}
+                            onDragLeave={(e) => {
+                              if (isSuperAdmin) return;
+                              if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                                setDragOverSlot((prev) => (prev === slotNumber ? null : prev));
+                              }
+                            }}
+                            onDrop={(e) => {
+                              if (isSuperAdmin) return;
+                              e.preventDefault();
+                              setDragOverSlot(null);
+                              if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                                handleDirectDropFiles(e.dataTransfer.files, slotNumber);
+                              }
+                            }}
                             className={`rounded-2xl border-2 border-dashed p-4 flex flex-col items-center justify-center gap-2 text-center transition-all ${
                               isSuperAdmin
                                 ? 'border-gray-200 bg-gray-50/50 text-gray-400'
-                                : 'border-purple-200 hover:border-[#bd00ff] bg-purple-50/20 hover:bg-purple-50/50 cursor-pointer shadow-2xs hover:shadow-xs group'
+                                : isEmptyDragOver
+                                  ? 'border-[#bd00ff] bg-purple-100/60 ring-2 ring-purple-200 scale-[1.02] cursor-pointer'
+                                  : isEmptyUploading
+                                    ? 'border-purple-300 bg-purple-50/50 cursor-wait'
+                                    : 'border-purple-200 hover:border-[#bd00ff] bg-purple-50/20 hover:bg-purple-50/50 cursor-pointer shadow-2xs hover:shadow-xs group'
                             } min-h-[190px]`}
                           >
-                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center transition-transform group-hover:scale-110 ${
-                              isSuperAdmin ? 'bg-gray-100 text-gray-400' : 'bg-purple-100 text-[#bd00ff]'
-                            }`}>
-                              <Plus size={20} strokeWidth={2.5} />
-                            </div>
-                            <div className="flex flex-col">
-                              <span className="font-extrabold text-xs text-gray-800">
-                                {isFeaturedCover ? 'Add Cover Photo' : `Add Photo`}
-                              </span>
-                              <span className="text-[10px] font-bold text-purple-600 uppercase tracking-wider">
-                                {isFeaturedCover ? 'Slot 1 (Featured)' : `Slot ${slotNumber}`}
-                              </span>
-                            </div>
-                            <span className="text-[10px] text-gray-400 font-medium">
-                              {isSuperAdmin ? 'Empty slot' : 'Click to upload'}
-                            </span>
+                            {isEmptyUploading ? (
+                              <>
+                                <FadeArc size={26} className="text-[#bd00ff]" />
+                                <span className="font-extrabold text-xs text-purple-900">Uploading photo...</span>
+                                <span className="text-[10px] text-purple-600 font-medium">Auto-compressing & saving</span>
+                              </>
+                            ) : (
+                              <>
+                                <div className={`w-10 h-10 rounded-xl flex items-center justify-center transition-transform group-hover:scale-110 ${
+                                  isSuperAdmin
+                                    ? 'bg-gray-100 text-gray-400'
+                                    : isEmptyDragOver
+                                      ? 'bg-[#bd00ff] text-white scale-110'
+                                      : 'bg-purple-100 text-[#bd00ff]'
+                                }`}>
+                                  {isEmptyDragOver ? <Upload size={20} strokeWidth={2.5} /> : <Plus size={20} strokeWidth={2.5} />}
+                                </div>
+                                <div className="flex flex-col">
+                                  <span className="font-extrabold text-xs text-gray-800">
+                                    {isEmptyDragOver
+                                      ? 'Drop photo here to upload'
+                                      : isFeaturedCover
+                                        ? 'Add Cover Photo'
+                                        : 'Add Photo'}
+                                  </span>
+                                  <span className="text-[10px] font-bold text-purple-600 uppercase tracking-wider">
+                                    {isFeaturedCover ? 'Slot 1 (Featured)' : `Slot ${slotNumber}`}
+                                  </span>
+                                </div>
+                                <span className="text-[10px] text-gray-400 font-medium">
+                                  {isSuperAdmin ? 'Empty slot' : 'Drag & drop or click to upload'}
+                                </span>
+                              </>
+                            )}
                           </div>
                         );
                       })}
@@ -1419,13 +1684,52 @@ export default function AdminAboutEditor() {
                       <Sparkles size={11} /> Auto-Compressed
                     </span>
                   </div>
-                  <div className="flex flex-col items-center justify-center border-2 border-dashed border-purple-200 hover:border-[#bd00ff] rounded-2xl p-4 bg-purple-50/20 transition-colors">
+                  <div
+                    onDragEnter={(e) => {
+                      e.preventDefault();
+                      setIsModalDragOver(true);
+                    }}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = 'copy';
+                      if (!isModalDragOver) setIsModalDragOver(true);
+                    }}
+                    onDragLeave={(e) => {
+                      if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                        setIsModalDragOver(false);
+                      }
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setIsModalDragOver(false);
+                      const file = e.dataTransfer.files?.[0];
+                      if (!file) return;
+                      if (!file.type.startsWith('image/')) {
+                        setToastMessage({ type: 'error', text: 'Please drop a valid image file (JPG, PNG, or WEBP).' });
+                        return;
+                      }
+                      if (imagePreviewUrl) {
+                        URL.revokeObjectURL(imagePreviewUrl);
+                      }
+                      setSelectedFile(file);
+                      setImagePreviewUrl(URL.createObjectURL(file));
+                    }}
+                    className={`flex flex-col items-center justify-center border-2 border-dashed rounded-2xl p-4 transition-all ${
+                      isModalDragOver
+                        ? 'border-[#bd00ff] bg-purple-100/60 ring-2 ring-purple-200 scale-[1.01]'
+                        : 'border-purple-200 hover:border-[#bd00ff] bg-purple-50/20'
+                    }`}
+                  >
                     {imagePreviewUrl ? (
                       <div className="relative w-full h-48 rounded-xl overflow-hidden bg-black/5 flex items-center justify-center">
                         <img src={imagePreviewUrl} alt="Preview" className="w-full h-full object-contain" />
                         <button
                           type="button"
-                          onClick={() => { setSelectedFile(null); setImagePreviewUrl(null); }}
+                          onClick={() => {
+                            if (imagePreviewUrl) URL.revokeObjectURL(imagePreviewUrl);
+                            setSelectedFile(null);
+                            setImagePreviewUrl(null);
+                          }}
                           className="absolute top-2 right-2 p-1.5 bg-black/60 hover:bg-black/80 text-white rounded-lg transition cursor-pointer border-none"
                         >
                           <X size={16} />
@@ -1434,7 +1738,9 @@ export default function AdminAboutEditor() {
                     ) : (
                       <label className="flex flex-col items-center justify-center gap-2 cursor-pointer py-6 w-full">
                         <Upload size={32} className="text-[#bd00ff]" />
-                        <span className="text-xs font-bold text-gray-800">Click to choose image file</span>
+                        <span className="text-xs font-bold text-gray-800">
+                          {isModalDragOver ? 'Drop image here' : 'Drag & drop image here or click to choose'}
+                        </span>
                         <span className="text-[10px] text-gray-400 font-medium">Supports JPG, PNG, WEBP (Max 1200px auto-optimized)</span>
                         <input
                           type="file"
