@@ -237,6 +237,7 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
   const getPageTitle = (path: string) => {
     if (path.startsWith('/admin/transactions')) return 'Order History';
     if (path.startsWith('/admin/monitoring')) return 'Devices Monitoring';
+    if (path.startsWith('/admin/repairs/transactions/downpayments')) return 'Repair Downpayments';
     if (path.startsWith('/admin/repairs/transactions')) return 'Completed Repairs';
     if (path.startsWith('/admin/accounts')) return 'User Management';
     if (path.startsWith('/admin/inventory')) return 'Product Inventory';

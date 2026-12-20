@@ -372,8 +372,10 @@ export default function AdminRepairTransactions({ type = "full" }: { type?: "ful
                 </h2>
               </div>
               <p className="text-gray-500 m-0 text-xs sm:text-sm mt-0.5">
-                {isSuperAdmin 
-                  ? "System-wide multi-branch completed repair monitoring and receipts" 
+                {isSuperAdmin
+                  ? (type === "downpayment"
+                      ? "System-wide multi-branch active repair downpayments and balances"
+                      : "System-wide multi-branch completed repair monitoring and receipts")
                   : (type === "downpayment" ? "View all active repair downpayments" : "View all completed repair payments")}
               </p>
             </div>
