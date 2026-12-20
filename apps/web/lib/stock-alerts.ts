@@ -282,7 +282,7 @@ export async function triggerStockAlert({
       const branchStaff = await db.user.findMany({
         where: {
           role: { in: ['ADMIN', 'CASHIER'] },
-          branch: alert.branch
+          branch: { equals: alert.branch, mode: 'insensitive' }
         },
         select: { id: true }
       });
@@ -338,18 +338,31 @@ export async function syncStockAlertsForUser(userId: string, role: string, userB
     const lowBranchStocks = await prisma.branchStock.findMany({
       where: {
         stock: { lte: 3 },
-        ...(!isSuperAdmin && userBranch ? { branch: userBranch } : {})
+        ...(!isSuperAdmin && userBranch
+          ? { branch: { equals: userBranch, mode: 'insensitive' } }
+          : {})
       },
       include: {
         device: {
-          select: { id: true, name: true }
+          select: { id: true, name: true, branch: true }
         },
         variation: {
           select: { id: true, name: true }
         }
       },
-      take: 50
+      take: 250
     });
+
+    // Build set of stale Out-of-Stock keys for untouched placeholder rows (stock <= 0 && sold <= 0)
+    const staleOutOfStockKeys = new Set<string>();
+    for (const bs of lowBranchStocks) {
+      if (!bs.device) continue;
+      if (bs.stock <= 0 && (bs.sold || 0) <= 0) {
+        const branchName = (bs.branch || 'Tagoloan').trim();
+        const displayName = bs.variation ? `${bs.device.name} (${bs.variation.name})` : bs.device.name;
+        staleOutOfStockKeys.add(`Out of Stock: ${displayName}|${branchName.toLowerCase()}`);
+      }
+    }
 
     // 2. Fetch ALL existing notifications for this user (both read and unread) to never duplicate
     const allUserNotifications = await prisma.notification.findMany({
@@ -358,6 +371,7 @@ export async function syncStockAlertsForUser(userId: string, role: string, userB
       },
       select: {
         id: true,
+        type: true,
         title: true,
         branch: true,
         isRead: true
@@ -365,23 +379,27 @@ export async function syncStockAlertsForUser(userId: string, role: string, userB
       orderBy: { createdAt: 'desc' }
     });
 
-    // Clean up any existing duplicate unread notifications that were created previously
+    // Clean up duplicate notifications AND stale false Out-of-Stock notifications for untouched 0-stock rows
     const seenKeyMap = new Map<string, string>();
-    const duplicateIdsToDelete: string[] = [];
+    const idsToDelete: string[] = [];
 
     for (const notif of allUserNotifications) {
-      const key = `${notif.title}|${notif.branch || ''}`;
+      const key = `${notif.title}|${(notif.branch || '').trim().toLowerCase()}`;
+      if (notif.type === 'STOCK_OUT' && staleOutOfStockKeys.has(key)) {
+        idsToDelete.push(notif.id);
+        continue;
+      }
       if (seenKeyMap.has(key)) {
-        duplicateIdsToDelete.push(notif.id);
+        idsToDelete.push(notif.id);
       } else {
         seenKeyMap.set(key, notif.id);
       }
     }
 
-    if (duplicateIdsToDelete.length > 0) {
+    if (idsToDelete.length > 0) {
       await prisma.notification.deleteMany({
         where: {
-          id: { in: duplicateIdsToDelete }
+          id: { in: idsToDelete }
         }
       });
     }
@@ -396,7 +414,10 @@ export async function syncStockAlertsForUser(userId: string, role: string, userB
 
     for (const bs of lowBranchStocks) {
       if (!bs.device) continue;
-      const branchName = bs.branch || 'Tagoloan';
+      // Never generate Out-of-Stock alerts for branches/variants that were never stocked or sold
+      if (bs.stock <= 0 && (bs.sold || 0) <= 0) continue;
+
+      const branchName = (bs.branch || 'Tagoloan').trim();
       const displayName = bs.variation ? `${bs.device.name} (${bs.variation.name})` : bs.device.name;
       const isOut = bs.stock <= 0;
       const alertType = isOut ? 'STOCK_OUT' : 'STOCK_LOW';
@@ -405,7 +426,7 @@ export async function syncStockAlertsForUser(userId: string, role: string, userB
         ? `"${displayName}" is now OUT OF STOCK (0 units remaining) at ${branchName} branch. Immediate restock required.`
         : `"${displayName}" is running low on inventory (Only ${bs.stock} unit${bs.stock === 1 ? '' : 's'} remaining) at ${branchName} branch.`;
 
-      const key = `${title}|${branchName}`;
+      const key = `${title}|${branchName.toLowerCase()}`;
       if (!seenKeyMap.has(key)) {
         seenKeyMap.set(key, 'pending');
         notificationsToCreate.push({
