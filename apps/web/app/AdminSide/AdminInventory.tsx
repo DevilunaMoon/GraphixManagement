@@ -1784,7 +1784,7 @@ export default function AdminInventory() {
           return {
             type: 'Option',
             name: resolvedName,
-            color: resolvedName.toLowerCase() === 'standard' ? '' : resolvedName,
+            color: '',
             productId: autoProdId,
             uniqueIds: [],
             unitDetails: [],
@@ -2104,7 +2104,7 @@ export default function AdminInventory() {
             id: v.id,
             type: 'Option',
             name: resolvedName,
-            color: resolvedName.toLowerCase() === 'standard' ? '' : resolvedName,
+            color: '',
             productId: autoProdId,
             uniqueIds: [],
             uniqueId: '',

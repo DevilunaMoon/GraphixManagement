@@ -210,8 +210,14 @@ export async function GET(req: Request, props: { params: Promise<{ id: string }>
           .map((v) => v.name.trim().toLowerCase())
       );
 
+      const existingOptionKeys = new Set(
+        bVariants
+          .filter((v) => (v.type || '').toLowerCase() === 'option')
+          .map((v) => v.name.trim().toLowerCase())
+      );
+
       for (const [key, info] of colorCounts.entries()) {
-        if (!existingColorKeys.has(key)) {
+        if (!existingColorKeys.has(key) && !existingOptionKeys.has(key)) {
           const slug = key.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'color';
           bVariants.push({
             id: `color-${b.toLowerCase()}-${slug}`,
