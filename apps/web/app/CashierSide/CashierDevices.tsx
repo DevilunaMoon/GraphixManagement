@@ -30,6 +30,7 @@ import {
 } from '../../lib/ram-storage';
 import { isAccessoryProduct, validateRequiredPhoneUnits } from '../../lib/imei';
 import { focusFieldByKey } from '../../lib/form-focus';
+import { formatPriceWithCommas, sanitizePriceInput } from '../../lib/price-format';
 import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdown';
 import { AppPagination } from '../../components/ui/pagination';
 import { FadeArc } from '../../components/ui/FadeArc';
@@ -3893,14 +3894,15 @@ export default function CashierDevices() {
                 <div>
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Price Unit (₱) *</label>
                   <input
-                    type="number"
-                    min="0"
+                    type="text"
+                    inputMode="decimal"
                     data-field-key="add-price"
-                    placeholder="5999"
-                    value={newDevicePrice}
+                    placeholder="5,999"
+                    value={formatPriceWithCommas(newDevicePrice)}
                     onChange={(e) => {
-                      setNewDevicePrice(e.target.value);
-                      setNewDeviceCost(e.target.value);
+                      const clean = sanitizePriceInput(e.target.value);
+                      setNewDevicePrice(clean);
+                      setNewDeviceCost(clean);
                       if (addInvalidUnitFields.includes('add-price')) {
                         setAddInvalidUnitFields(prev => prev.filter(k => k !== 'add-price'));
                       }
@@ -4129,13 +4131,13 @@ export default function CashierDevices() {
                       <div>
                         <label className="text-[10px] font-bold text-gray-600 uppercase tracking-wider block mb-0.5">Price (₱)</label>
                         <input
-                          type="number"
-                          min="0"
-                          placeholder={newDevicePrice || "5999"}
-                          value={v.price}
+                          type="text"
+                          inputMode="decimal"
+                          placeholder={formatPriceWithCommas(newDevicePrice) || "5,999"}
+                          value={formatPriceWithCommas(v.price)}
                           onChange={(e) => {
                             const updated = [...addVariants];
-                            updated[idx]!.price = e.target.value;
+                            updated[idx]!.price = sanitizePriceInput(e.target.value);
                             setAddVariants(updated);
                           }}
                           className="w-full bg-white text-[#5c0099] border border-purple-300 rounded-lg p-2 text-xs font-bold outline-none focus:ring-2 focus:ring-purple-500"
@@ -4348,13 +4350,13 @@ export default function CashierDevices() {
                               </td>
                               <td className="py-2 px-3 text-right">
                                 <input
-                                  type="number"
-                                  min="0"
-                                  placeholder={newDevicePrice || "5999"}
-                                  value={v.price}
+                                  type="text"
+                                  inputMode="decimal"
+                                  placeholder={formatPriceWithCommas(newDevicePrice) || "5,999"}
+                                  value={formatPriceWithCommas(v.price)}
                                   onChange={(e) => {
                                     const updated = [...addVariants];
-                                    updated[idx]!.price = e.target.value;
+                                    updated[idx]!.price = sanitizePriceInput(e.target.value);
                                     setAddVariants(updated);
                                   }}
                                   className="border border-gray-300 bg-white text-[#5c0099] placeholder-gray-400 rounded-lg p-1.5 text-xs font-bold w-28 text-right outline-none focus:ring-1 focus:ring-purple-500 shadow-2xs"
@@ -4795,10 +4797,11 @@ export default function CashierDevices() {
                 <div>
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Base Cost (₱) *</label>
                   <input
-                    type="number"
-                    min="0"
-                    value={editDeviceCost}
-                    onChange={(e) => setEditDeviceCost(e.target.value)}
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="5,999"
+                    value={formatPriceWithCommas(editDeviceCost)}
+                    onChange={(e) => setEditDeviceCost(sanitizePriceInput(e.target.value))}
                     className="w-full h-11 border border-gray-300 bg-white text-gray-900 placeholder-gray-400 rounded-xl px-3 text-sm font-semibold outline-none focus:ring-2 focus:ring-purple-500 shadow-2xs"
                     required
                   />
@@ -4806,12 +4809,13 @@ export default function CashierDevices() {
                 <div>
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Base Price (₱) *</label>
                   <input
-                    type="number"
-                    min="0"
+                    type="text"
+                    inputMode="decimal"
                     data-field-key="edit-price"
-                    value={editDevicePrice}
+                    placeholder="5,999"
+                    value={formatPriceWithCommas(editDevicePrice)}
                     onChange={(e) => {
-                      setEditDevicePrice(e.target.value);
+                      setEditDevicePrice(sanitizePriceInput(e.target.value));
                       if (editInvalidUnitFields.includes('edit-price')) {
                         setEditInvalidUnitFields(prev => prev.filter(k => k !== 'edit-price'));
                       }
@@ -5003,13 +5007,13 @@ export default function CashierDevices() {
                                 </td>
                                 <td className="py-2 px-3 text-right">
                                   <input
-                                    type="number"
-                                    min="0"
-                                    placeholder={editDevicePrice || "5999"}
-                                    value={v.price}
+                                    type="text"
+                                    inputMode="decimal"
+                                    placeholder={formatPriceWithCommas(editDevicePrice) || "5,999"}
+                                    value={formatPriceWithCommas(v.price)}
                                     onChange={(e) => {
                                       const updated = [...editVariants];
-                                      updated[idx]!.price = e.target.value;
+                                      updated[idx]!.price = sanitizePriceInput(e.target.value);
                                       setEditVariants(updated);
                                     }}
                                     className="border border-gray-300 bg-white text-[#5c0099] placeholder-gray-400 rounded-lg p-1.5 text-xs font-bold w-28 text-right outline-none focus:ring-1 focus:ring-purple-500 shadow-2xs"
