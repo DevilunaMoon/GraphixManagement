@@ -1493,7 +1493,7 @@ export default function CashierDevices() {
           return {
             type: 'Option',
             name: resolvedName,
-            color: resolvedName.toLowerCase() === 'standard' ? '' : resolvedName,
+            color: '',
             productId: autoProdId,
             uniqueIds: [],
             unitDetails: [],
@@ -1806,7 +1806,7 @@ export default function CashierDevices() {
             id: v.id,
             type: 'Option',
             name: resolvedName,
-            color: resolvedName.toLowerCase() === 'standard' ? '' : resolvedName,
+            color: '',
             productId: autoProdId,
             uniqueIds: [],
             uniqueId: '',
