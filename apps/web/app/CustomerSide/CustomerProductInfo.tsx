@@ -261,7 +261,10 @@ function CustomerProductInfoContent() {
 
   const selectedStorageVar = useMemo(() => {
     const entry = Object.entries(selectedVariations).find(
-      ([sec]) => sec.toLowerCase() === 'storage' || sec.toLowerCase() === 'unit'
+      ([sec]) =>
+        sec.toLowerCase() === 'storage' ||
+        sec.toLowerCase() === 'unit' ||
+        sec.toLowerCase() === 'option'
     );
     return entry ? entry[1] : null;
   }, [selectedVariations]);
