@@ -480,11 +480,13 @@ export async function POST(req: Request) {
           isGcash: isGcashOrder
         });
 
-        // Check and trigger stock alerts for all purchased cart items
-        for (const cId of cartItemIds) {
-          const cItem = await prisma.cartItem.findUnique({ where: { id: cId } }).catch(() => null);
-          if (cItem?.deviceId) {
-            await triggerStockAlert({ deviceId: cItem.deviceId });
+        // Check and trigger stock alerts strictly for the purchased branch(es)
+        for (const p of result.createdPurchases) {
+          if (p?.deviceId) {
+            await triggerStockAlert({
+              deviceId: p.deviceId,
+              branch: p.branch || operatingBranch
+            });
           }
         }
 
@@ -786,8 +788,12 @@ export async function POST(req: Request) {
       isGcash: isGcashOrder
     });
 
-    // Trigger stock alert check for single purchase
-    await triggerStockAlert({ deviceId });
+    // Trigger stock alert check strictly for the purchased branch & variant
+    await triggerStockAlert({
+      deviceId,
+      branch: purchase.branch || operatingBranch,
+      variationId: variationId || null
+    });
 
     if (actualUserId !== session.userId) {
       // If cashier created downpayment for a walk-in customer, create a notification for that customer

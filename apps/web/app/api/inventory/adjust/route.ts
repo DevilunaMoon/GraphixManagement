@@ -153,7 +153,11 @@ export async function POST(req: Request) {
       });
     }
 
-    await triggerStockAlert({ deviceId });
+    await triggerStockAlert({
+      deviceId,
+      branch: targetBranch,
+      variationId: variationId || null
+    });
 
     return NextResponse.json(result);
   } catch (error: any) {
