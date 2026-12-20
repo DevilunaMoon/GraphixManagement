@@ -237,6 +237,13 @@ function CustomerProductInfoContent() {
     return 0;
   };
 
+  useEffect(() => {
+    if (!product || !hasSelectedBranch) return;
+    if (getBranchStockCount(selectedBranch) <= 0) {
+      setHasSelectedBranch(false);
+    }
+  }, [product, hasSelectedBranch, selectedBranch]);
+
   const availableVariations = useMemo(() => {
     if (branchData && branchData.variations && branchData.variations.length > 0) {
       return branchData.variations;
@@ -1001,34 +1008,41 @@ function CustomerProductInfoContent() {
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         {branchNames.map((bName) => {
                           const bStock = getBranchStockCount(bName);
-                          const isChosen = hasSelectedBranch && selectedBranch.toLowerCase() === bName.toLowerCase();
+                          const isOutOfStock = bStock <= 0;
+                          const isChosen = !isOutOfStock && hasSelectedBranch && selectedBranch.toLowerCase() === bName.toLowerCase();
                           return (
                             <button
                               key={bName}
                               type="button"
+                              disabled={isOutOfStock}
+                              aria-disabled={isOutOfStock}
+                              title={isOutOfStock ? `${bName} Branch is currently out of stock` : `Select ${bName} Branch`}
                               onClick={() => {
+                                if (isOutOfStock) return;
                                 setSelectedBranch(bName);
                                 setHasSelectedBranch(true);
                                 setSelectedVariations({});
                                 setQty(1);
                               }}
-                              className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col gap-0.5 ${isChosen
-                                  ? 'border-[#8b00cc] bg-gradient-to-r from-[#8b00cc] to-[#9d00e6] text-white shadow-sm shadow-purple-500/20'
-                                  : bStock > 0
-                                    ? 'border-gray-200 bg-white hover:border-purple-400 text-gray-800'
-                                    : 'border-gray-200 bg-gray-50/80 hover:border-gray-300 text-gray-500'
-                                }`}
+                              className={`p-2.5 rounded-xl border text-left transition-all flex flex-col gap-0.5 ${
+                                isOutOfStock
+                                  ? 'border-gray-200 bg-gray-50/80 text-gray-400 opacity-60 cursor-not-allowed'
+                                  : isChosen
+                                    ? 'border-[#8b00cc] bg-gradient-to-r from-[#8b00cc] to-[#9d00e6] text-white shadow-sm shadow-purple-500/20 cursor-pointer'
+                                    : 'border-gray-200 bg-white hover:border-purple-400 text-gray-800 cursor-pointer'
+                              }`}
                             >
                               <div className="flex items-center justify-between gap-1">
                                 <span className="text-xs font-black truncate">{bName}</span>
                                 {isChosen && <CheckCircle size={13} className="text-white shrink-0" />}
                               </div>
-                              <span className={`text-[10px] font-bold ${isChosen
-                                  ? 'text-purple-100'
-                                  : bStock > 0
-                                    ? 'text-emerald-600'
-                                    : 'text-rose-500'
-                                }`}>
+                              <span className={`text-[10px] font-bold ${
+                                isOutOfStock
+                                  ? 'text-rose-500'
+                                  : isChosen
+                                    ? 'text-purple-100'
+                                    : 'text-emerald-600'
+                              }`}>
                                 {bStock > 0 ? `${bStock} in stock` : 'Out of stock'}
                               </span>
                             </button>
