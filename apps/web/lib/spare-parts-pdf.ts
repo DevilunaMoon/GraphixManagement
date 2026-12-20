@@ -93,9 +93,12 @@ export async function generateSparePartsInventoryPDF(
   } = options;
 
   const cleanBranch = (branch || 'Tagoloan').trim();
-  const branchDisplay = cleanBranch.toLowerCase().includes('branch')
-    ? cleanBranch
-    : `${cleanBranch} Branch`;
+  const isAllBranches = cleanBranch.toLowerCase() === 'all' || cleanBranch.toLowerCase() === 'all branches';
+  const branchDisplay = isAllBranches
+    ? 'All Branches'
+    : cleanBranch.toLowerCase().includes('branch')
+      ? cleanBranch
+      : `${cleanBranch} Branch`;
 
   const rows = parts.map((p) => {
     const stock = Number(p.stock ?? 0);

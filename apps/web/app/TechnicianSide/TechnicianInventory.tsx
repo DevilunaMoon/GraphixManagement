@@ -14,6 +14,7 @@ import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdo
 import { generateSparePartsInventoryPDF } from '../../lib/spare-parts-pdf';
 import { downloadGraphixExcelReport } from '../../lib/graphix-excel';
 import { formatPriceWithCommas, sanitizePriceInput } from '../../lib/price-format';
+import { useBranch } from '../../context/BranchContext';
 
 interface SparePartItem {
   id: string;
@@ -54,7 +55,14 @@ const PART_CATEGORY_OPTIONS: DropdownOption[] = PART_CATEGORIES
   .filter((c) => c !== 'All Categories')
   .map((c) => ({ value: c, label: c }));
 
-export default function TechnicianInventory() {
+interface TechnicianInventoryProps {
+  portalMode?: 'technician' | 'admin';
+}
+
+export default function TechnicianInventory({ portalMode = 'technician' }: TechnicianInventoryProps) {
+  const { selectedBranch, isSuperAdmin, userBranch, userRole, branches } = useBranch();
+  const isAdminPortal = portalMode === 'admin';
+
   const [items, setItems] = useState<SparePartItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -74,6 +82,7 @@ export default function TechnicianInventory() {
   const [addCategory, setAddCategory] = useState<string>(PART_CATEGORIES[1] || 'Screen & Display');
   const [addStock, setAddStock] = useState('10');
   const [addPrice, setAddPrice] = useState('');
+  const [addTargetBranch, setAddTargetBranch] = useState<string>('Tagoloan');
   const [addImageFile, setAddImageFile] = useState<File | null>(null);
   const [addImagePreview, setAddImagePreview] = useState<string | null>(null);
   const [addModalError, setAddModalError] = useState<string | null>(null);
@@ -116,20 +125,51 @@ export default function TechnicianInventory() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const activeBranch = technician?.branch || 'Tagoloan';
+  const effectiveBranch = isAdminPortal
+    ? (isSuperAdmin ? (selectedBranch || 'all') : (userBranch || 'Tagoloan'))
+    : (technician?.branch || 'Tagoloan');
+  const isAllBranchesView = isAdminPortal && isSuperAdmin && effectiveBranch.toLowerCase() === 'all';
+  const branchLabel = isAllBranchesView
+    ? 'All Branches'
+    : effectiveBranch.toLowerCase().includes('branch')
+      ? effectiveBranch
+      : `${effectiveBranch} Branch`;
+  const activeBranch = effectiveBranch;
+
+  const availableBranchOptions: DropdownOption[] = useMemo(() => {
+    const names = branches.length > 0 ? branches.map((b) => b.name) : ['Tagoloan', 'Villanueva', 'Jasaan'];
+    return names.map((name) => ({
+      value: name,
+      label: name.toLowerCase().includes('branch') ? name : `${name} Branch`,
+    }));
+  }, [branches]);
+
+  useEffect(() => {
+    if (!isAllBranchesView) {
+      setAddTargetBranch(effectiveBranch);
+    } else if (
+      availableBranchOptions.length > 0 &&
+      !availableBranchOptions.some((opt) => opt.value.toLowerCase() === addTargetBranch.toLowerCase())
+    ) {
+      setAddTargetBranch(availableBranchOptions[0]!.value);
+    }
+  }, [isAllBranchesView, effectiveBranch, availableBranchOptions, addTargetBranch]);
 
   const fetchInventory = async () => {
+    if (isAdminPortal && !userRole) return;
     setLoading(true);
     try {
-      let currentBranch = 'Tagoloan';
-      const profRes = await fetch('/api/profile');
-      if (profRes.ok) {
-        const prof = await profRes.json();
-        setTechnician(prof);
-        if (prof?.branch) currentBranch = prof.branch;
+      let queryBranch = effectiveBranch;
+      if (!isAdminPortal) {
+        const profRes = await fetch('/api/profile');
+        if (profRes.ok) {
+          const prof = await profRes.json();
+          setTechnician(prof);
+          if (prof?.branch) queryBranch = prof.branch;
+        }
       }
 
-      const res = await fetch(`/api/technician/spare-parts?branch=${encodeURIComponent(currentBranch)}&t=${Date.now()}`);
+      const res = await fetch(`/api/technician/spare-parts?branch=${encodeURIComponent(queryBranch)}&t=${Date.now()}`);
       if (res.ok) {
         const data = await res.json();
         const list = Array.isArray(data) ? data : [];
@@ -143,8 +183,9 @@ export default function TechnicianInventory() {
   };
 
   useEffect(() => {
+    setCurrentPage(1);
     fetchInventory();
-  }, []);
+  }, [isAdminPortal, effectiveBranch, userRole]);
 
   // Search & Filtered items
   const filteredParts = useMemo(() => {
@@ -208,6 +249,7 @@ export default function TechnicianInventory() {
     setAddCategory(PART_CATEGORIES[1] || 'Screen & Display');
     setAddStock('10');
     setAddPrice('');
+    setAddTargetBranch(isAllBranchesView ? (availableBranchOptions[0]?.value || 'Tagoloan') : effectiveBranch);
     setAddImageFile(null);
     setAddImagePreview(null);
     setAddModalError(null);
@@ -248,7 +290,8 @@ export default function TechnicianInventory() {
     formData.append('category', editCategory || 'Other Materials');
     formData.append('stock', editStock || '0');
     formData.append('price', editPrice || '0');
-    formData.append('branch', activeBranch);
+    const submitBranch = isAllBranchesView ? (editingPart.branch || addTargetBranch) : effectiveBranch;
+    formData.append('branch', submitBranch);
 
     if (editImageFile) {
       formData.append('image', editImageFile);
@@ -320,7 +363,8 @@ export default function TechnicianInventory() {
     formData.append('category', addCategory || 'Other Materials');
     formData.append('stock', addStock || '0');
     formData.append('price', addPrice || '0');
-    formData.append('branch', activeBranch);
+    const submitBranch = isAllBranchesView ? addTargetBranch : effectiveBranch;
+    formData.append('branch', submitBranch);
 
     if (addImageFile) {
       formData.append('image', addImageFile);
@@ -385,8 +429,8 @@ export default function TechnicianInventory() {
 
       await generateSparePartsInventoryPDF({
         parts: exportList,
-        branch: activeBranch,
-        userRole: 'Technician',
+        branch: isAllBranchesView ? 'All Branches' : effectiveBranch,
+        userRole: isAdminPortal ? (isSuperAdmin ? 'Super Admin' : 'Branch Admin') : 'Technician',
         categoryFilter: targetCategory || undefined,
         stockFilter,
         searchQuery: search,
@@ -429,15 +473,20 @@ export default function TechnicianInventory() {
       const filterSummary =
         filterParts.length > 0 ? filterParts.join('  •  ') : 'All Spare Parts & Materials';
 
-      const cleanBranch = activeBranch.replace(/\s*Branch$/i, '').trim() || 'Tagoloan';
-      const safeBranch = cleanBranch.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+      const cleanBranch = isAllBranchesView
+        ? 'All Branches'
+        : (activeBranch.replace(/\s*Branch$/i, '').trim() || 'Tagoloan');
+      const safeBranch = isAllBranchesView
+        ? 'All_Branches'
+        : cleanBranch.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+      const scopeLabel = isAllBranchesView ? 'All Branches' : `${cleanBranch} Branch`;
       const dateTag = new Date().toISOString().split('T')[0];
 
       await downloadGraphixExcelReport({
         reportTitle: 'Spare Parts & Materials Inventory',
         sheetName: 'Spare Parts',
         sectionTitle: `${cleanBranch.toUpperCase()} SPARE PARTS & MATERIALS LEDGER`,
-        scopeLabel: `${cleanBranch} Branch`,
+        scopeLabel,
         filterSummary,
         fileName: `Graphix_${safeBranch}_Spare_Parts_Report_${dateTag}.xlsx`,
         kpis: [
@@ -456,7 +505,7 @@ export default function TechnicianInventory() {
           { key: 'sku', header: 'SKU', width: 20, type: 'textId' },
           { key: 'compatibleDevice', header: 'Compatible Device', width: 24, type: 'text' },
           { key: 'category', header: 'Category', width: 22, type: 'text' },
-          { key: 'stock', header: `${cleanBranch} Stock`, width: 16, type: 'stock', sumInFooter: true },
+          { key: 'stock', header: isAllBranchesView ? 'Branch Stock' : `${cleanBranch} Stock`, width: 16, type: 'stock', sumInFooter: true },
           { key: 'price', header: 'Unit Price (PHP)', width: 17, type: 'currency' },
           { key: 'retailValue', header: 'Stock Value (PHP)', width: 20, type: 'currency', sumInFooter: true, highlightTotal: true },
           { key: 'status', header: 'Status', width: 15, type: 'badge' },
@@ -472,7 +521,7 @@ export default function TechnicianInventory() {
   };
 
   return (
-    <div className="flex-1 w-full max-w-[1440px] mx-auto p-3.5 sm:p-5 md:p-6 lg:p-8 flex flex-col gap-5 sm:gap-6 font-['Inter'] overflow-x-hidden">
+    <div className={`flex-1 w-full max-w-[1440px] mx-auto ${isAdminPortal ? 'p-0' : 'p-3.5 sm:p-5 md:p-6 lg:p-8'} flex flex-col gap-5 sm:gap-6 font-['Inter'] overflow-x-hidden`}>
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-[#E9D8FD] pb-5">
         <div className="flex items-center gap-3.5">
@@ -486,11 +535,13 @@ export default function TechnicianInventory() {
               </h1>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-50 text-[#8b00cc] border border-purple-200/80 shrink-0 whitespace-nowrap shadow-xs">
                 <MapPin size={12} className="text-[#8b00cc] shrink-0" />
-                <span>{activeBranch.toLowerCase().includes('branch') ? activeBranch : `${activeBranch} Branch`}</span>
+                <span>{branchLabel}</span>
               </span>
             </div>
             <p className="text-xs sm:text-sm text-gray-500 font-medium m-0 mt-0.5">
-              Live stock tracking, parts availability, and repair components for {activeBranch} branch.
+              {isAllBranchesView
+                ? 'Live stock tracking, parts availability, and repair components across all branches.'
+                : `Live stock tracking, parts availability, and repair components for ${branchLabel}.`}
             </p>
           </div>
         </div>
@@ -670,7 +721,7 @@ export default function TechnicianInventory() {
             <div className="flex flex-col items-center justify-center gap-3">
               <FadeArc className="w-9 h-9 text-[#8b00cc]" />
               <span className="text-gray-500 font-semibold text-xs">
-                Loading {activeBranch} spare parts inventory...
+                Loading {isAllBranchesView ? 'all branches' : branchLabel} spare parts inventory...
               </span>
             </div>
           </div>
@@ -745,9 +796,16 @@ export default function TechnicianInventory() {
                               <span className="font-bold text-gray-900 text-xs sm:text-sm truncate" title={item.name}>
                                 {item.name}
                               </span>
-                              <span className="text-[11px] text-gray-400 font-mono truncate">
-                                SKU: {sku}
-                              </span>
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="text-[11px] text-gray-400 font-mono truncate">
+                                  SKU: {sku}
+                                </span>
+                                {isAllBranchesView && (
+                                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold bg-purple-50 text-[#8b00cc] border border-purple-200/70 whitespace-nowrap shrink-0">
+                                    {item.branch || 'Tagoloan'}
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </div>
                         </td>
@@ -910,9 +968,16 @@ export default function TechnicianInventory() {
                           <h4 className="font-bold text-sm text-gray-900 leading-tight truncate m-0" title={item.name}>
                             {item.name}
                           </h4>
-                          <span className="text-[11px] text-gray-400 font-mono block mt-0.5 truncate">
-                            SKU: {sku}
-                          </span>
+                          <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
+                            <span className="text-[11px] text-gray-400 font-mono truncate">
+                              SKU: {sku}
+                            </span>
+                            {isAllBranchesView && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-purple-50 text-[#8b00cc] border border-purple-200/70 whitespace-nowrap shrink-0">
+                                {item.branch || 'Tagoloan'}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
 
@@ -1008,7 +1073,9 @@ export default function TechnicianInventory() {
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-gray-900 m-0">Add Spare Part / Material</h3>
-                  <p className="text-xs text-gray-500 m-0">Add replacement part to {activeBranch} branch inventory</p>
+                  <p className="text-xs text-gray-500 m-0">
+                    Add replacement part to {isAllBranchesView ? (availableBranchOptions.find((o) => o.value === addTargetBranch)?.label || `${addTargetBranch} Branch`) : branchLabel} inventory
+                  </p>
                 </div>
               </div>
             </div>
@@ -1027,6 +1094,24 @@ export default function TechnicianInventory() {
             )}
 
             <form onSubmit={handleAddPartSubmit} className="flex flex-col gap-4">
+              {isAllBranchesView && (
+                <div>
+                  <label className="text-xs font-bold text-gray-700 block mb-1">
+                    Target Branch <span className="text-red-500">*</span>
+                  </label>
+                  <CustomDropdown
+                    value={addTargetBranch}
+                    onChange={setAddTargetBranch}
+                    options={availableBranchOptions}
+                    placeholder="Select branch"
+                    size="sm"
+                    usePortal
+                    className="w-full"
+                    buttonClassName="w-full !h-[38px] !rounded-xl !border !border-gray-200 hover:!border-purple-300 !bg-white !px-3.5 text-xs font-medium text-gray-900 shadow-none"
+                  />
+                </div>
+              )}
+
               <div>
                 <label className="text-xs font-bold text-gray-700 block mb-1">
                   Part / Material Name <span className="text-red-500">*</span>
@@ -1171,7 +1256,9 @@ export default function TechnicianInventory() {
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-gray-900 m-0">Edit Spare Part / Material</h3>
-                  <p className="text-xs text-gray-500 m-0">Update inventory details and stock for {activeBranch} branch</p>
+                  <p className="text-xs text-gray-500 m-0">
+                    Update inventory details and stock for {isAllBranchesView ? `${editingPart.branch || 'Tagoloan'} Branch` : branchLabel}
+                  </p>
                 </div>
               </div>
             </div>
@@ -1237,7 +1324,7 @@ export default function TechnicianInventory() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-bold text-gray-700 block mb-1">
-                    {activeBranch} Stock (pcs) <span className="text-red-500">*</span>
+                    {isAllBranchesView ? (editingPart.branch || 'Branch') : effectiveBranch} Stock (pcs) <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="number"
