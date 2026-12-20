@@ -1,12 +1,13 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { ChevronLeft, ChevronDown, Upload } from 'lucide-react';
+import { ChevronLeft, Upload } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import MaterialBreakdownEditor, { MaterialItem, PaymentDetails } from '../../components/Repair/MaterialBreakdownEditor';
 
 import { Suspense } from 'react';
 import { FadeArc } from '../../components/ui/FadeArc';
+import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdown';
 
 function CashierEditProgressContent() {
   const router = useRouter();
@@ -100,25 +101,36 @@ function CashierEditProgressContent() {
     switch (prog) {
       case 'completed':
       case '100%': 
-        return 'text-green-600';
+        return '[&_span.truncate]:!text-green-600';
       case 'repairing':
       case '75%': 
       case '50%': 
-        return 'text-yellow-500';
+        return '[&_span.truncate]:!text-yellow-500';
       case 'diagnostic':
       case 'diagnosis':
       case '25%':
       case '0%': 
-        return 'text-blue-500';
+        return '[&_span.truncate]:!text-blue-500';
       case 'accepted':
-        return 'text-purple-600';
+        return '[&_span.truncate]:!text-purple-600';
       case 'cancelled':
       case 'rejected':
-        return 'text-red-500';
+        return '[&_span.truncate]:!text-red-500';
       default: 
-        return 'text-black';
+        return '[&_span.truncate]:!text-black';
     }
   };
+
+  const progressOptions: DropdownOption[] = [
+    { value: 'Accepted', label: 'Accepted', dotColor: 'bg-purple-600', disabled: progressLevels.indexOf('Accepted') < initialProgressIndex },
+    { value: 'Diagnostic', label: 'Diagnostic', dotColor: 'bg-blue-500', disabled: progressLevels.indexOf('Diagnostic') < initialProgressIndex },
+    { value: 'Repairing', label: 'Repairing', dotColor: 'bg-yellow-500', disabled: progressLevels.indexOf('Repairing') < initialProgressIndex },
+    { value: 'Completed', label: 'Completed', dotColor: 'bg-green-600', disabled: progressLevels.indexOf('Completed') < initialProgressIndex },
+    { value: 'Cancelled', label: 'Cancelled', dotColor: 'bg-red-500' },
+  ];
+  if (progress && !progressOptions.some(opt => opt.value === progress)) {
+    progressOptions.push({ value: progress, label: progress });
+  }
 
   const handleSave = async () => {
     if (!id) return;
@@ -220,22 +232,15 @@ function CashierEditProgressContent() {
 
             <div className="flex flex-col gap-2">
               <label className="font-semibold text-lg text-black">Progress</label>
-              <div className="relative">
-                <select 
-                  value={progress}
-                  onChange={(e) => setProgress(e.target.value)}
-                  className={`w-full h-12 border-2 border-gray-300 rounded-xl px-4 outline-none focus:border-[#bd00ff] transition-colors font-semibold appearance-none bg-white cursor-pointer ${getProgressColor()}`}
-                >
-                  <option value="Accepted" disabled={progressLevels.indexOf('Accepted') < initialProgressIndex} className="text-purple-600 font-semibold">Accepted</option>
-                  <option value="Diagnostic" disabled={progressLevels.indexOf('Diagnostic') < initialProgressIndex} className="text-blue-500 font-semibold">Diagnostic</option>
-                  <option value="Repairing" disabled={progressLevels.indexOf('Repairing') < initialProgressIndex} className="text-yellow-500 font-semibold">Repairing</option>
-                  <option value="Completed" disabled={progressLevels.indexOf('Completed') < initialProgressIndex} className="text-green-600 font-semibold">Completed</option>
-                  <option value="Cancelled" className="text-red-500 font-semibold">Cancelled</option>
-                </select>
-                <div className="absolute inset-y-0 right-4 flex items-center pointer-events-none">
-                  <ChevronDown size={20} className="text-gray-500" />
-                </div>
-              </div>
+              <CustomDropdown
+                value={progress}
+                onChange={(val) => setProgress(val)}
+                options={progressOptions}
+                className="w-full"
+                buttonClassName={`!w-full !h-12 !border-2 !border-gray-300 hover:!border-[#bd00ff] !rounded-xl !px-4 !text-base !bg-white shadow-none [&_span.truncate]:!font-semibold ${getProgressColor()}`}
+                menuClassName="w-full !max-w-none"
+                usePortal
+              />
             </div>
 
             <div className="flex flex-col gap-2">

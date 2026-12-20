@@ -23,6 +23,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { FadeArc } from '../../components/ui/FadeArc';
+import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdown';
 
 interface BranchContact {
   id: string;
@@ -264,6 +265,23 @@ export default function CustomerHelpSupport() {
       setIsSendingReply(false);
     }
   };
+
+  const branchOptions: DropdownOption[] = [
+    { value: 'Tagoloan', label: 'Tagoloan Branch' },
+    { value: 'Villanueva', label: 'Villanueva Branch' },
+    { value: 'Jasaan', label: 'Jasaan Branch' },
+  ];
+  if (selectedBranch && !branchOptions.some((o) => o.value === selectedBranch)) {
+    branchOptions.push({ value: selectedBranch, label: selectedBranch });
+  }
+
+  const orderOptions: DropdownOption[] = [
+    { value: '', label: '-- None / General Question --' },
+    ...customerOrders.map((order) => ({
+      value: order.id,
+      label: `Order #${order.referenceId || order.id.slice(-6)} • ${order.device?.name || 'Item'} (${new Date(order.createdAt).toLocaleDateString()})`,
+    })),
+  ];
 
   return (
     <main className="flex-1 p-4 sm:p-6 md:p-8 font-['Inter'] flex justify-center overflow-y-auto w-full">
@@ -568,16 +586,15 @@ export default function CustomerHelpSupport() {
                     <label className="text-xs font-bold text-gray-700 uppercase tracking-wider">
                       Select Branch <span className="text-rose-500">*</span>
                     </label>
-                    <select
+                    <CustomDropdown
                       value={selectedBranch}
-                      onChange={(e) => setSelectedBranch(e.target.value)}
-                      className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 outline-none focus:border-[#bd00ff] focus:ring-2 focus:ring-purple-100 transition-all cursor-pointer"
-                      required
-                    >
-                      <option value="Tagoloan">Tagoloan Branch</option>
-                      <option value="Villanueva">Villanueva Branch</option>
-                      <option value="Jasaan">Jasaan Branch</option>
-                    </select>
+                      onChange={setSelectedBranch}
+                      options={branchOptions}
+                      placeholder="Select Branch"
+                      usePortal
+                      className="!w-full"
+                      buttonClassName="!h-[46px] !px-4 !bg-gray-50 hover:!bg-gray-50 !border !border-gray-200 hover:!border-purple-300 !rounded-xl !text-sm !font-semibold !text-gray-900 shadow-none"
+                    />
                   </div>
 
                   {/* Subject */}
@@ -617,18 +634,15 @@ export default function CustomerHelpSupport() {
                       <span className="text-[11px] text-gray-400 font-normal lowercase">(optional)</span>
                     </label>
                     {customerOrders.length > 0 ? (
-                      <select
+                      <CustomDropdown
                         value={selectedOrderId}
-                        onChange={(e) => setSelectedOrderId(e.target.value)}
-                        className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 outline-none focus:border-[#bd00ff] focus:ring-2 focus:ring-purple-100 transition-all cursor-pointer"
-                      >
-                        <option value="">-- None / General Question --</option>
-                        {customerOrders.map(order => (
-                          <option key={order.id} value={order.id}>
-                            Order #{order.referenceId || order.id.slice(-6)} • {order.device?.name || 'Item'} ({new Date(order.createdAt).toLocaleDateString()})
-                          </option>
-                        ))}
-                      </select>
+                        onChange={setSelectedOrderId}
+                        options={orderOptions}
+                        placeholder="-- None / General Question --"
+                        usePortal
+                        className="!w-full"
+                        buttonClassName="!h-[46px] !px-4 !bg-gray-50 hover:!bg-gray-50 !border !border-gray-200 hover:!border-purple-300 !rounded-xl !text-sm !font-semibold !text-gray-900 shadow-none"
+                      />
                     ) : (
                       <input
                         type="text"

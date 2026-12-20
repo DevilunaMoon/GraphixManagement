@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useBranch } from '../../context/BranchContext';
 import DatePicker from '../../components/ui/DatePicker';
+import CustomDropdown from '../../components/ui/CustomDropdown';
 import { AppPagination } from '../../components/ui/pagination';
 import { FadeArc } from '../../components/ui/FadeArc';
 
@@ -218,20 +219,24 @@ export default function AdminRepairFeedback() {
             {/* Branch filter (Super Admin only) */}
             {isSuperAdmin ? (
               <div className="relative flex-1 sm:flex-none sm:min-w-[170px]">
-                <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#BF00FF] w-4 h-4 pointer-events-none" />
-                <select
+                <CustomDropdown
                   value={selectedBranchFilter}
-                  onChange={(e) => {
-                    setSelectedBranchFilter(e.target.value);
+                  onChange={(val) => {
+                    setSelectedBranchFilter(val);
                     setCurrentPage(1);
                   }}
-                  className="w-full pl-9 pr-8 py-2.5 bg-gray-50/80 border border-gray-200 hover:border-[#BF00FF] focus:border-[#BF00FF] focus:bg-white rounded-xl text-xs sm:text-sm font-semibold text-gray-800 outline-none cursor-pointer transition-all appearance-none shadow-2xs"
-                >
-                  <option value="all">🏢 All Branches</option>
-                  <option value="Tagoloan">📍 Tagoloan Branch</option>
-                  <option value="Villanueva">📍 Villanueva Branch</option>
-                  <option value="Jasaan">📍 Jasaan Branch</option>
-                </select>
+                  options={[
+                    { value: 'all', label: 'All Branches', icon: Building2, iconColor: 'text-[#BF00FF]', badgeBg: 'bg-purple-50' },
+                    { value: 'Tagoloan', label: 'Tagoloan Branch', icon: Building2, iconColor: 'text-[#BF00FF]', badgeBg: 'bg-purple-50' },
+                    { value: 'Villanueva', label: 'Villanueva Branch', icon: Building2, iconColor: 'text-[#BF00FF]', badgeBg: 'bg-purple-50' },
+                    { value: 'Jasaan', label: 'Jasaan Branch', icon: Building2, iconColor: 'text-[#BF00FF]', badgeBg: 'bg-purple-50' },
+                  ]}
+                  usePortal
+                  size="sm"
+                  className="!w-full"
+                  buttonClassName="!h-[42px] !px-3 !bg-gray-50/80 hover:!bg-white !border !border-gray-200 hover:!border-[#BF00FF] !rounded-xl !text-xs sm:!text-sm shadow-none"
+                  menuClassName="!min-w-[180px]"
+                />
               </div>
             ) : (
               <div className="flex items-center gap-1.5 px-3 py-2 bg-purple-50/80 border border-purple-200 rounded-xl text-xs font-bold text-[#BF00FF] shrink-0 whitespace-nowrap shadow-2xs">

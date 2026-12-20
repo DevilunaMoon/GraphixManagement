@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { updateProfile } from '../../actions/user';
 import DatePicker from '../../components/ui/DatePicker';
 import { FadeArc } from '../../components/ui/FadeArc';
+import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdown';
 
 export default function CustomerProfile({ user }: { user?: any }) {
   const router = useRouter();
@@ -68,6 +69,15 @@ export default function CustomerProfile({ user }: { user?: any }) {
       alert(res?.error || "Failed to save profile");
     }
   };
+
+  const genderOptions: DropdownOption[] = [
+    { value: 'Male', label: 'Male' },
+    { value: 'Female', label: 'Female' },
+    { value: 'Prefer not to say', label: 'Prefer not to say' },
+  ];
+  if (gender && !genderOptions.some((o) => o.value === gender)) {
+    genderOptions.push({ value: gender, label: gender });
+  }
 
   return (
     <main className="flex-1 p-4 sm:p-6 md:p-10 font-['Inter'] flex justify-center overflow-y-auto bg-[#fbfaff]">
@@ -227,15 +237,14 @@ export default function CustomerProfile({ user }: { user?: any }) {
                   Gender
                 </label>
                 <div className="flex-1">
-                  <select 
-                    value={gender} 
-                    onChange={e => setGender(e.target.value)}
-                    className="w-full h-11 border border-purple-100 bg-gray-50/60 focus:bg-white rounded-xl px-4 outline-none focus:ring-2 focus:ring-purple-200 focus:border-[#8b00cc] text-gray-900 font-semibold text-xs sm:text-sm transition-all cursor-pointer shadow-xs"
-                  >
-                    <option value="Male">Male</option>
-                    <option value="Female">Female</option>
-                    <option value="Prefer not to say">Prefer not to say</option>
-                  </select>
+                  <CustomDropdown
+                    value={gender}
+                    onChange={setGender}
+                    options={genderOptions}
+                    usePortal
+                    className="!w-full"
+                    buttonClassName="!h-11 !px-4 !border !border-purple-100 hover:!border-purple-300 !bg-gray-50/60 hover:!bg-white !rounded-xl !text-xs sm:!text-sm !font-semibold !text-gray-900 shadow-xs"
+                  />
                 </div>
               </div>
 

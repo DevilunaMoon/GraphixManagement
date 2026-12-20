@@ -91,6 +91,13 @@ export default function AdminAccounts() {
   const [createModal, setCreateModal] = useState(false);
   const [createRole, setCreateRole] = useState('TECHNICIAN');
   const [createBranch, setCreateBranch] = useState('Tagoloan');
+  const [editModalRole, setEditModalRole] = useState('CUSTOMER');
+
+  useEffect(() => {
+    if (editModalAccount) {
+      setEditModalRole(editModalAccount.role || 'CUSTOMER');
+    }
+  }, [editModalAccount]);
 
   useEffect(() => {
     if (createModal) {
@@ -1148,17 +1155,29 @@ export default function AdminAccounts() {
               {isSuperAdmin && (
                 <div className="flex flex-col gap-1">
                   <label className="font-bold text-gray-700 uppercase tracking-wide">Role Permission</label>
-                  <select
-                    name="role"
-                    defaultValue={editModalAccount.role}
-                    className="px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl font-bold text-gray-900 outline-none focus:ring-2 focus:ring-purple-500 focus:bg-white"
-                  >
-                    <option value="CUSTOMER">Customer</option>
-                    <option value="TECHNICIAN">Technician</option>
-                    <option value="CASHIER">Cashier</option>
-                    <option value="ADMIN">Admin</option>
-                    <option value="SUPER_ADMIN">Super Admin</option>
-                  </select>
+                  <CustomDropdown
+                    value={editModalRole}
+                    onChange={setEditModalRole}
+                    options={(() => {
+                      const base: DropdownOption[] = [
+                        { value: 'CUSTOMER', label: 'Customer', icon: User, iconColor: 'text-gray-600', badgeBg: 'bg-gray-100' },
+                        { value: 'TECHNICIAN', label: 'Technician', icon: Wrench, iconColor: 'text-emerald-600', badgeBg: 'bg-emerald-50' },
+                        { value: 'CASHIER', label: 'Cashier', icon: Store, iconColor: 'text-blue-600', badgeBg: 'bg-blue-50' },
+                        { value: 'ADMIN', label: 'Admin', icon: Shield, iconColor: 'text-purple-600', badgeBg: 'bg-purple-50' },
+                        { value: 'SUPER_ADMIN', label: 'Super Admin', icon: Crown, iconColor: 'text-amber-600', badgeBg: 'bg-amber-50' },
+                      ];
+                      if (editModalRole && !base.some((o) => o.value === editModalRole)) {
+                        base.push({ value: editModalRole, label: editModalRole });
+                      }
+                      return base;
+                    })()}
+                    usePortal
+                    size="sm"
+                    className="!w-full"
+                    buttonClassName="!h-[38px] !px-3 !bg-gray-50 hover:!bg-white !border !border-gray-200 hover:!border-purple-300 !rounded-xl shadow-none"
+                    menuClassName="!min-w-full"
+                  />
+                  <input type="hidden" name="role" value={editModalRole} />
                 </div>
               )}
 

@@ -6,6 +6,12 @@ import { useRouter, useSearchParams } from 'next/navigation';
 
 import { Suspense } from 'react';
 import { FadeArc } from '../../components/ui/FadeArc';
+import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdown';
+
+const DEVICE_CONDITION_OPTIONS: DropdownOption[] = [
+  { value: 'new', label: 'New' },
+  { value: 'pre-owned', label: 'Pre-Owned' },
+];
 
 function CashierEditDeviceContent() {
   const router = useRouter();
@@ -159,15 +165,15 @@ function CashierEditDeviceContent() {
               </div>
               <div className="flex flex-col md:flex-row items-start md:items-center gap-1 md:gap-2 w-full">
                 <label htmlFor="deviceCondition" className="w-full md:w-[120px] font-semibold text-lg text-black mb-1 md:mb-0">Condition</label>
-                <select
-                  id="deviceCondition"
+                <CustomDropdown
                   value={isPreOwned ? 'pre-owned' : 'new'}
-                  onChange={e => setIsPreOwned(e.target.value === 'pre-owned')}
-                  className="w-full md:flex-1 h-12 min-h-[48px] border-2 border-[#bd00ff] rounded-xl px-4 text-black outline-none focus:shadow-[0_0_5px_rgba(189,0,255,0.4)] bg-white cursor-pointer font-semibold"
-                >
-                  <option value="new">New</option>
-                  <option value="pre-owned">Pre-Owned</option>
-                </select>
+                  onChange={(val) => setIsPreOwned(val === 'pre-owned')}
+                  options={DEVICE_CONDITION_OPTIONS}
+                  className="w-full md:flex-1"
+                  buttonClassName="!h-12 min-h-[48px] !border-2 !border-[#bd00ff] !rounded-xl !px-4 !text-black !text-base !bg-white hover:!border-[#bd00ff] shadow-none [&_span.truncate]:!font-semibold [&_span.truncate]:!text-black"
+                  menuClassName="w-full !max-w-none"
+                  usePortal
+                />
               </div>
             </div>
           </div>

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { detectTelcoNetwork, normalizePhilippineNumber } from '../../lib/sms-utils';
 import { useBranch } from '../../context/BranchContext';
+import CustomDropdown from '../../components/ui/CustomDropdown';
 import { AppPagination } from '../../components/ui/pagination';
 import { FadeArc } from '../../components/ui/FadeArc';
 
@@ -779,39 +780,49 @@ export default function AdminSmsGateway() {
 
             <div className="flex items-center gap-2 flex-wrap">
               {/* Branch Filter */}
-              <div className="flex items-center gap-1 text-xs">
-                <Filter size={13} className="text-gray-400" />
+              <div className="flex items-center gap-1.5 text-xs">
+                <Filter size={13} className="text-gray-400 shrink-0" />
                 <span className="font-bold text-gray-600">Branch:</span>
-                <select
+                <CustomDropdown
                   value={historyBranch}
-                  onChange={(e) => {
-                    setHistoryBranch(e.target.value);
+                  onChange={(val) => {
+                    setHistoryBranch(val);
                     setHistoryPage(1);
                   }}
-                  className="px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs bg-white focus:outline-none"
-                >
-                  <option value="All">All Branches</option>
-                  <option value="Tagoloan">Tagoloan</option>
-                  <option value="Villanueva">Villanueva</option>
-                  <option value="Jasaan">Jasaan</option>
-                </select>
+                  options={[
+                    { value: 'All', label: 'All Branches' },
+                    { value: 'Tagoloan', label: 'Tagoloan' },
+                    { value: 'Villanueva', label: 'Villanueva' },
+                    { value: 'Jasaan', label: 'Jasaan' },
+                  ]}
+                  usePortal
+                  size="sm"
+                  className="!w-auto min-w-[130px]"
+                  buttonClassName="!h-[32px] !px-2.5 !bg-white hover:!bg-gray-50 !border !border-gray-200 hover:!border-purple-300 !rounded-lg !text-xs shadow-none"
+                  menuClassName="!min-w-[140px]"
+                />
               </div>
 
               {/* Status Filter */}
-              <div className="flex items-center gap-1 text-xs">
+              <div className="flex items-center gap-1.5 text-xs">
                 <span className="font-bold text-gray-600">Status:</span>
-                <select
+                <CustomDropdown
                   value={historyStatus}
-                  onChange={(e) => {
-                    setHistoryStatus(e.target.value);
+                  onChange={(val) => {
+                    setHistoryStatus(val);
                     setHistoryPage(1);
                   }}
-                  className="px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs bg-white focus:outline-none"
-                >
-                  <option value="All">All Statuses</option>
-                  <option value="Submitted">Submitted</option>
-                  <option value="Failed">Failed</option>
-                </select>
+                  options={[
+                    { value: 'All', label: 'All Statuses' },
+                    { value: 'Submitted', label: 'Submitted' },
+                    { value: 'Failed', label: 'Failed' },
+                  ]}
+                  usePortal
+                  size="sm"
+                  className="!w-auto min-w-[125px]"
+                  buttonClassName="!h-[32px] !px-2.5 !bg-white hover:!bg-gray-50 !border !border-gray-200 hover:!border-purple-300 !rounded-lg !text-xs shadow-none"
+                  menuClassName="!min-w-[135px]"
+                />
               </div>
 
               <button

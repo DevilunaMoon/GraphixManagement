@@ -31,6 +31,7 @@ import {
 import { generateSalesBreakdownPDF } from '../../lib/analytics-pdf';
 import { downloadGraphixExcelReport, GraphixExcelColumn } from '../../lib/graphix-excel';
 import { AppPagination } from '../ui/pagination';
+import CustomDropdown from '../ui/CustomDropdown';
 import { FadeArc } from '../ui/FadeArc';
 
 const formatCurrency = (val: number) =>
@@ -821,31 +822,41 @@ export default function SalesBreakdownModal({
                       <div className="flex items-center gap-1 text-xs font-bold text-gray-500">
                         <Filter size={13} />
                       </div>
-                      <select
+                      <CustomDropdown
                         value={sourceFilter}
-                        onChange={(e) => {
-                          setSourceFilter(e.target.value as any);
+                        onChange={(val) => {
+                          setSourceFilter(val as any);
                           setPage(1);
                         }}
-                        className="px-2.5 py-2 text-xs font-bold bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-[#bd00ff] cursor-pointer"
-                      >
-                        <option value="all">All Channels</option>
-                        <option value="in-store">In-Store POS</option>
-                        <option value="online">Online</option>
-                      </select>
+                        options={[
+                          { value: 'all', label: 'All Channels' },
+                          { value: 'in-store', label: 'In-Store POS' },
+                          { value: 'online', label: 'Online' },
+                        ]}
+                        usePortal
+                        size="sm"
+                        className="!w-auto min-w-[130px]"
+                        buttonClassName="!h-[34px] !px-2.5 !bg-gray-50 hover:!bg-white !border !border-gray-200 hover:!border-[#bd00ff] !rounded-xl !text-xs shadow-none"
+                        menuClassName="!min-w-[140px]"
+                      />
 
-                      <select
+                      <CustomDropdown
                         value={paymentMethodFilter}
-                        onChange={(e) => {
-                          setPaymentMethodFilter(e.target.value as any);
+                        onChange={(val) => {
+                          setPaymentMethodFilter(val as any);
                           setPage(1);
                         }}
-                        className="px-2.5 py-2 text-xs font-bold bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-[#bd00ff] cursor-pointer"
-                      >
-                        <option value="all">All Payments</option>
-                        <option value="cash">Cash</option>
-                        <option value="gcash">GCash</option>
-                      </select>
+                        options={[
+                          { value: 'all', label: 'All Payments' },
+                          { value: 'cash', label: 'Cash' },
+                          { value: 'gcash', label: 'GCash' },
+                        ]}
+                        usePortal
+                        size="sm"
+                        className="!w-auto min-w-[125px]"
+                        buttonClassName="!h-[34px] !px-2.5 !bg-gray-50 hover:!bg-white !border !border-gray-200 hover:!border-[#bd00ff] !rounded-xl !text-xs shadow-none"
+                        menuClassName="!min-w-[135px]"
+                      />
 
                       {monthFilter !== 'all' && (
                         <button

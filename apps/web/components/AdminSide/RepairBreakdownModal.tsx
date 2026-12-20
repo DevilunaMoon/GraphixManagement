@@ -29,6 +29,7 @@ import {
 import { generateRepairBreakdownPDF } from '../../lib/analytics-pdf';
 import { downloadGraphixExcelReport, GraphixExcelColumn } from '../../lib/graphix-excel';
 import { AppPagination } from '../ui/pagination';
+import CustomDropdown from '../ui/CustomDropdown';
 import { FadeArc } from '../ui/FadeArc';
 
 const formatCurrency = (val: number) =>
@@ -792,35 +793,45 @@ export default function RepairBreakdownModal({
                         <Filter size={13} />
                       </div>
                       {scope === 'all_requests' && (
-                        <select
+                        <CustomDropdown
                           value={statusFilter}
-                          onChange={(e) => {
-                            setStatusFilter(e.target.value);
+                          onChange={(val) => {
+                            setStatusFilter(val);
                             setPage(1);
                           }}
-                          className="px-2.5 py-2 text-xs font-bold bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-[#bd00ff] cursor-pointer"
-                        >
-                          <option value="all">All Statuses</option>
-                          <option value="completed">Completed</option>
-                          <option value="in progress">In Progress</option>
-                          <option value="accepted">Accepted</option>
-                          <option value="pending">Pending</option>
-                          <option value="cancelled">Cancelled</option>
-                        </select>
+                          options={[
+                            { value: 'all', label: 'All Statuses' },
+                            { value: 'completed', label: 'Completed' },
+                            { value: 'in progress', label: 'In Progress' },
+                            { value: 'accepted', label: 'Accepted' },
+                            { value: 'pending', label: 'Pending' },
+                            { value: 'cancelled', label: 'Cancelled' },
+                          ]}
+                          usePortal
+                          size="sm"
+                          className="!w-auto min-w-[130px]"
+                          buttonClassName="!h-[34px] !px-2.5 !bg-gray-50 hover:!bg-white !border !border-gray-200 hover:!border-[#bd00ff] !rounded-xl !text-xs shadow-none"
+                          menuClassName="!min-w-[145px]"
+                        />
                       )}
 
-                      <select
+                      <CustomDropdown
                         value={paymentMethodFilter}
-                        onChange={(e) => {
-                          setPaymentMethodFilter(e.target.value as any);
+                        onChange={(val) => {
+                          setPaymentMethodFilter(val as any);
                           setPage(1);
                         }}
-                        className="px-2.5 py-2 text-xs font-bold bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-[#bd00ff] cursor-pointer"
-                      >
-                        <option value="all">All Payments</option>
-                        <option value="cash">Cash</option>
-                        <option value="gcash">GCash</option>
-                      </select>
+                        options={[
+                          { value: 'all', label: 'All Payments' },
+                          { value: 'cash', label: 'Cash' },
+                          { value: 'gcash', label: 'GCash' },
+                        ]}
+                        usePortal
+                        size="sm"
+                        className="!w-auto min-w-[125px]"
+                        buttonClassName="!h-[34px] !px-2.5 !bg-gray-50 hover:!bg-white !border !border-gray-200 hover:!border-[#bd00ff] !rounded-xl !text-xs shadow-none"
+                        menuClassName="!min-w-[135px]"
+                      />
 
                       {monthFilter !== 'all' && (
                         <button

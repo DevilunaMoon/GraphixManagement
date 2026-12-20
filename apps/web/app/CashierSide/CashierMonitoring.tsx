@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { 
   Pencil, FileText, Search, AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, 
-  ChevronDown, Upload, Wrench, Receipt, Building2, Eye, Smartphone, HelpCircle, 
+  Upload, Wrench, Receipt, Building2, Eye, Smartphone, HelpCircle, 
   X, Plus, Trash2, Camera, User, Phone, Mail, Check, ShieldAlert, Cpu,
   Circle, Lock, Activity
 } from 'lucide-react';
@@ -16,6 +16,7 @@ import imageCompression from 'browser-image-compression';
 import { useBranch } from '../../context/BranchContext';
 import { AppPagination } from '../../components/ui/pagination';
 import { FadeArc } from '../../components/ui/FadeArc';
+import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdown';
 
 interface DeviceProgress {
   id: string;
@@ -52,6 +53,7 @@ const BRAND_OPTIONS = [
   'Oppo',
   'Realme',
   'Infinix',
+  'Tecno',
   'Huawei',
   'Lenovo',
   'Asus',
@@ -83,6 +85,44 @@ const BRANCH_OPTIONS = [
   'Villanueva',
   'Jasaan'
 ];
+
+const withCurrentOption = (
+  options: DropdownOption[],
+  currentVal: string,
+  customLabel?: string
+): DropdownOption[] => {
+  if (!currentVal || options.some(opt => opt.value === currentVal)) {
+    return options;
+  }
+  return [...options, { value: currentVal, label: customLabel || currentVal }];
+};
+
+const getProgressTextClass = (progress: string) => {
+  const prog = (progress || '').toLowerCase();
+  switch (prog) {
+    case 'completed':
+    case '100%':
+      return '[&_span.truncate]:!text-green-600';
+    case 'repairing':
+    case '75%':
+    case '50%':
+      return '[&_span.truncate]:!text-yellow-500';
+    case 'diagnostic':
+    case 'diagnosis':
+    case '25%':
+    case '0%':
+      return '[&_span.truncate]:!text-blue-500';
+    case 'accepted':
+      return '[&_span.truncate]:!text-purple-600';
+    case 'pending':
+      return '[&_span.truncate]:!text-amber-500';
+    case 'rejected':
+    case 'cancelled':
+      return '[&_span.truncate]:!text-red-500';
+    default:
+      return '[&_span.truncate]:!text-black';
+  }
+};
 
 interface StructuredRepairDetails {
   brand?: string;
@@ -1331,29 +1371,38 @@ export default function CashierMonitoring() {
                       <Building2 size={13} className="text-[#bd00ff]" />
                       Preferred Branch
                     </label>
-                    <select
+                    <CustomDropdown
                       value={editBranch}
+                      onChange={setEditBranch}
                       disabled
-                      className="h-10 border-2 border-gray-200 bg-gray-100 rounded-xl px-3 text-gray-700 text-sm outline-none font-medium cursor-not-allowed"
-                    >
-                      {BRANCH_OPTIONS.map(b => (
-                        <option key={b} value={b}>{b} Branch</option>
-                      ))}
-                    </select>
+                      options={withCurrentOption(
+                        BRANCH_OPTIONS.map(b => ({ value: b, label: `${b} Branch` })),
+                        editBranch,
+                        `${editBranch} Branch`
+                      )}
+                      className="w-full"
+                      buttonClassName="!h-10 !border-2 !border-gray-200 !bg-gray-100 !rounded-xl !px-3 !text-sm shadow-none [&_span.truncate]:!text-gray-700 [&_span.truncate]:!font-medium"
+                      menuClassName="w-full !max-w-none"
+                      usePortal
+                    />
                   </div>
 
                   {/* Brand */}
                   <div className="flex flex-col gap-1.5">
                     <label className="font-semibold text-xs text-gray-700">Brand</label>
-                    <select
+                    <CustomDropdown
                       value={editBrand}
+                      onChange={setEditBrand}
                       disabled
-                      className="h-10 border-2 border-gray-200 bg-gray-100 rounded-xl px-3 text-gray-700 text-sm outline-none font-medium cursor-not-allowed"
-                    >
-                      {BRAND_OPTIONS.map(b => (
-                        <option key={b} value={b}>{b}</option>
-                      ))}
-                    </select>
+                      options={withCurrentOption(
+                        BRAND_OPTIONS.map(b => ({ value: b, label: b })),
+                        editBrand
+                      )}
+                      className="w-full"
+                      buttonClassName="!h-10 !border-2 !border-gray-200 !bg-gray-100 !rounded-xl !px-3 !text-sm shadow-none [&_span.truncate]:!text-gray-700 [&_span.truncate]:!font-medium"
+                      menuClassName="w-full !max-w-none"
+                      usePortal
+                    />
                     {editBrand === 'Other' && (
                       <input 
                         type="text"
@@ -1368,15 +1417,19 @@ export default function CashierMonitoring() {
                   {/* Device Type */}
                   <div className="flex flex-col gap-1.5">
                     <label className="font-semibold text-xs text-gray-700">Device Type</label>
-                    <select
+                    <CustomDropdown
                       value={editDeviceType}
+                      onChange={setEditDeviceType}
                       disabled
-                      className="h-10 border-2 border-gray-200 bg-gray-100 rounded-xl px-3 text-gray-700 text-sm outline-none font-medium cursor-not-allowed"
-                    >
-                      {DEVICE_TYPES.map(t => (
-                        <option key={t} value={t}>{t}</option>
-                      ))}
-                    </select>
+                      options={withCurrentOption(
+                        DEVICE_TYPES.map(t => ({ value: t, label: t })),
+                        editDeviceType
+                      )}
+                      className="w-full"
+                      buttonClassName="!h-10 !border-2 !border-gray-200 !bg-gray-100 !rounded-xl !px-3 !text-sm shadow-none [&_span.truncate]:!text-gray-700 [&_span.truncate]:!font-medium"
+                      menuClassName="w-full !max-w-none"
+                      usePortal
+                    />
                     {editDeviceType === 'Other' && (
                       <input 
                         type="text"
@@ -1417,28 +1470,29 @@ export default function CashierMonitoring() {
                   {/* Progress Status */}
                   <div className="flex flex-col gap-1.5">
                     <label className="font-semibold text-xs text-gray-700">Repair Progress</label>
-                    <div className="relative">
-                      <select 
-                        value={editProgress}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          if (val === 'Cancelled') {
-                            handleCancelDevice();
-                          } else {
-                            setEditProgress(val);
-                          }
-                        }}
-                        className={`w-full h-10 border-2 border-gray-200 rounded-xl px-4 outline-none focus:border-[#bd00ff] transition-colors font-bold text-sm appearance-none bg-white cursor-pointer ${getProgressColor(editProgress)}`}
-                      >
-                        <option value="Diagnostic" disabled={progressLevels.indexOf('Diagnostic') < initialProgressIndex} className="text-blue-500 font-semibold">Diagnostic</option>
-                        <option value="Repairing" disabled={progressLevels.indexOf('Repairing') < initialProgressIndex} className="text-yellow-500 font-semibold">Repairing</option>
-                        <option value="Completed" disabled={progressLevels.indexOf('Completed') < initialProgressIndex} className="text-green-600 font-semibold">Completed</option>
-                        <option value="Cancelled" className="text-red-500 font-semibold">Cancelled</option>
-                      </select>
-                      <div className="absolute inset-y-0 right-4 flex items-center pointer-events-none">
-                        <ChevronDown size={18} className="text-gray-500" />
-                      </div>
-                    </div>
+                    <CustomDropdown
+                      value={editProgress}
+                      onChange={(val) => {
+                        if (val === 'Cancelled') {
+                          handleCancelDevice();
+                        } else {
+                          setEditProgress(val);
+                        }
+                      }}
+                      options={withCurrentOption(
+                        [
+                          { value: 'Diagnostic', label: 'Diagnostic', dotColor: 'bg-blue-500', disabled: progressLevels.indexOf('Diagnostic') < initialProgressIndex },
+                          { value: 'Repairing', label: 'Repairing', dotColor: 'bg-yellow-500', disabled: progressLevels.indexOf('Repairing') < initialProgressIndex },
+                          { value: 'Completed', label: 'Completed', dotColor: 'bg-green-600', disabled: progressLevels.indexOf('Completed') < initialProgressIndex },
+                          { value: 'Cancelled', label: 'Cancelled', dotColor: 'bg-red-500' },
+                        ],
+                        editProgress
+                      )}
+                      className="w-full"
+                      buttonClassName={`!w-full !h-10 !border-2 !border-gray-200 hover:!border-[#bd00ff] !rounded-xl !px-4 !text-sm !bg-white shadow-none [&_span.truncate]:!font-bold ${getProgressTextClass(editProgress)}`}
+                      menuClassName="w-full !max-w-none"
+                      usePortal
+                    />
                   </div>
                 </div>
               </div>
@@ -1453,15 +1507,18 @@ export default function CashierMonitoring() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="flex flex-col gap-1.5">
                     <label className="font-semibold text-xs text-gray-700">Problem / Issue Category</label>
-                    <select
+                    <CustomDropdown
                       value={editProblem}
-                      onChange={(e) => setEditProblem(e.target.value)}
-                      className="h-10 border-2 border-gray-200 focus:border-[#bd00ff] bg-white rounded-xl px-3 text-black text-sm outline-none transition-colors font-medium"
-                    >
-                      {PROBLEM_OPTIONS.map(p => (
-                        <option key={p} value={p}>{p}</option>
-                      ))}
-                    </select>
+                      onChange={setEditProblem}
+                      options={withCurrentOption(
+                        PROBLEM_OPTIONS.map(p => ({ value: p, label: p })),
+                        editProblem
+                      )}
+                      className="w-full"
+                      buttonClassName="!h-10 !border-2 !border-gray-200 hover:!border-[#bd00ff] !bg-white !rounded-xl !px-3 !text-sm shadow-none [&_span.truncate]:!text-black [&_span.truncate]:!font-medium"
+                      menuClassName="w-full !max-w-none"
+                      usePortal
+                    />
                     {editProblem === 'Other' && (
                       <input 
                         type="text"
@@ -1837,29 +1894,36 @@ export default function CashierMonitoring() {
                       <Building2 size={13} className="text-[#bd00ff]" />
                       Preferred Repair Branch
                     </label>
-                    <select
+                    <CustomDropdown
                       value={addBranch}
-                      onChange={(e) => setAddBranch(e.target.value)}
-                      className="h-10 border-2 border-gray-200 focus:border-[#bd00ff] bg-white rounded-xl px-3 text-black text-sm outline-none transition-colors font-medium"
-                    >
-                      {BRANCH_OPTIONS.map(b => (
-                        <option key={b} value={b}>{b} Branch</option>
-                      ))}
-                    </select>
+                      onChange={setAddBranch}
+                      options={withCurrentOption(
+                        BRANCH_OPTIONS.map(b => ({ value: b, label: `${b} Branch` })),
+                        addBranch,
+                        `${addBranch} Branch`
+                      )}
+                      className="w-full"
+                      buttonClassName="!h-10 !border-2 !border-gray-200 hover:!border-[#bd00ff] !bg-white !rounded-xl !px-3 !text-sm shadow-none [&_span.truncate]:!text-black [&_span.truncate]:!font-medium"
+                      menuClassName="w-full !max-w-none"
+                      usePortal
+                    />
                   </div>
 
                   {/* Brand */}
                   <div className="flex flex-col gap-1.5">
                     <label className="font-semibold text-xs text-gray-700">Brand</label>
-                    <select
+                    <CustomDropdown
                       value={addBrand}
-                      onChange={(e) => setAddBrand(e.target.value)}
-                      className="h-10 border-2 border-gray-200 focus:border-[#bd00ff] bg-white rounded-xl px-3 text-black text-sm outline-none transition-colors font-medium"
-                    >
-                      {BRAND_OPTIONS.map(b => (
-                        <option key={b} value={b}>{b}</option>
-                      ))}
-                    </select>
+                      onChange={setAddBrand}
+                      options={withCurrentOption(
+                        BRAND_OPTIONS.map(b => ({ value: b, label: b })),
+                        addBrand
+                      )}
+                      className="w-full"
+                      buttonClassName="!h-10 !border-2 !border-gray-200 hover:!border-[#bd00ff] !bg-white !rounded-xl !px-3 !text-sm shadow-none [&_span.truncate]:!text-black [&_span.truncate]:!font-medium"
+                      menuClassName="w-full !max-w-none"
+                      usePortal
+                    />
                     {addBrand === 'Other' && (
                       <input 
                         type="text"
@@ -1874,15 +1938,18 @@ export default function CashierMonitoring() {
                   {/* Device Type */}
                   <div className="flex flex-col gap-1.5">
                     <label className="font-semibold text-xs text-gray-700">Device Type</label>
-                    <select
+                    <CustomDropdown
                       value={addDeviceType}
-                      onChange={(e) => setAddDeviceType(e.target.value)}
-                      className="h-10 border-2 border-gray-200 focus:border-[#bd00ff] bg-white rounded-xl px-3 text-black text-sm outline-none transition-colors font-medium"
-                    >
-                      {DEVICE_TYPES.map(t => (
-                        <option key={t} value={t}>{t}</option>
-                      ))}
-                    </select>
+                      onChange={setAddDeviceType}
+                      options={withCurrentOption(
+                        DEVICE_TYPES.map(t => ({ value: t, label: t })),
+                        addDeviceType
+                      )}
+                      className="w-full"
+                      buttonClassName="!h-10 !border-2 !border-gray-200 hover:!border-[#bd00ff] !bg-white !rounded-xl !px-3 !text-sm shadow-none [&_span.truncate]:!text-black [&_span.truncate]:!font-medium"
+                      menuClassName="w-full !max-w-none"
+                      usePortal
+                    />
                     {addDeviceType === 'Other' && (
                       <input 
                         type="text"
@@ -1923,40 +1990,39 @@ export default function CashierMonitoring() {
                   {/* Initial Progress */}
                   <div className="flex flex-col gap-1.5">
                     <label className="font-semibold text-xs text-gray-700">Initial Progress</label>
-                    <div className="relative">
-                      <select 
-                        value={addProgress}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          if ((val === 'Repairing' || val === 'Completed') && !isAddDiagnosticReadyForRepair) {
-                            alert("⚠️ Diagnostic Prerequisite Required:\n\nPlease complete:\n• Step 1: Describe the Problem\n• Step 2: Suggested Repair\n• Step 3: Itemized Replacement Parts & Materials\n\nbefore setting status to Repairing or Completed.");
-                            return;
-                          }
-                          setAddProgress(val);
-                        }}
-                        className={`w-full h-10 border-2 border-gray-200 rounded-xl px-4 outline-none focus:border-[#bd00ff] transition-colors font-bold text-sm appearance-none bg-white cursor-pointer ${getProgressColor(addProgress)}`}
-                      >
-                        <option value="Accepted" className="text-purple-600 font-semibold">Accepted</option>
-                        <option value="Diagnostic" className="text-blue-500 font-semibold">Diagnostic</option>
-                        <option 
-                          value="Repairing" 
-                          disabled={!isAddDiagnosticReadyForRepair}
-                          className="text-yellow-600 font-semibold"
-                        >
-                          Repairing {!isAddDiagnosticReadyForRepair ? '🔒 (Complete Steps 1, 2, 3 first)' : ''}
-                        </option>
-                        <option 
-                          value="Completed" 
-                          disabled={!isAddDiagnosticReadyForRepair}
-                          className="text-green-600 font-semibold"
-                        >
-                          Completed {!isAddDiagnosticReadyForRepair ? '🔒 (Locked)' : ''}
-                        </option>
-                      </select>
-                      <div className="absolute inset-y-0 right-4 flex items-center pointer-events-none">
-                        <ChevronDown size={18} className="text-gray-500" />
-                      </div>
-                    </div>
+                    <CustomDropdown
+                      value={addProgress}
+                      onChange={(val) => {
+                        if ((val === 'Repairing' || val === 'Completed') && !isAddDiagnosticReadyForRepair) {
+                          alert("⚠️ Diagnostic Prerequisite Required:\n\nPlease complete:\n• Step 1: Describe the Problem\n• Step 2: Suggested Repair\n• Step 3: Itemized Replacement Parts & Materials\n\nbefore setting status to Repairing or Completed.");
+                          return;
+                        }
+                        setAddProgress(val);
+                      }}
+                      options={withCurrentOption(
+                        [
+                          { value: 'Accepted', label: 'Accepted', dotColor: 'bg-purple-600' },
+                          { value: 'Diagnostic', label: 'Diagnostic', dotColor: 'bg-blue-500' },
+                          {
+                            value: 'Repairing',
+                            label: `Repairing${!isAddDiagnosticReadyForRepair ? ' 🔒 (Complete Steps 1, 2, 3 first)' : ''}`,
+                            dotColor: 'bg-yellow-500',
+                            disabled: !isAddDiagnosticReadyForRepair,
+                          },
+                          {
+                            value: 'Completed',
+                            label: `Completed${!isAddDiagnosticReadyForRepair ? ' 🔒 (Locked)' : ''}`,
+                            dotColor: 'bg-green-600',
+                            disabled: !isAddDiagnosticReadyForRepair,
+                          },
+                        ],
+                        addProgress
+                      )}
+                      className="w-full"
+                      buttonClassName={`!w-full !h-10 !border-2 !border-gray-200 hover:!border-[#bd00ff] !rounded-xl !px-4 !text-sm !bg-white shadow-none [&_span.truncate]:!font-bold ${getProgressTextClass(addProgress)}`}
+                      menuClassName="w-full !max-w-none"
+                      usePortal
+                    />
 
                     {/* Diagnostic Prerequisite Checklist Badge Card */}
                     <div className="mt-2 p-3 rounded-2xl border border-purple-100 bg-gradient-to-br from-purple-50/50 via-gray-50 to-white flex flex-col gap-2">
@@ -2039,15 +2105,18 @@ export default function CashierMonitoring() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="flex flex-col gap-1.5">
                     <label className="font-semibold text-xs text-gray-700">Problem / Issue Category</label>
-                    <select
+                    <CustomDropdown
                       value={addProblem}
-                      onChange={(e) => setAddProblem(e.target.value)}
-                      className="h-10 border-2 border-gray-200 focus:border-[#bd00ff] bg-white rounded-xl px-3 text-black text-sm outline-none transition-colors font-medium"
-                    >
-                      {PROBLEM_OPTIONS.map(p => (
-                        <option key={p} value={p}>{p}</option>
-                      ))}
-                    </select>
+                      onChange={setAddProblem}
+                      options={withCurrentOption(
+                        PROBLEM_OPTIONS.map(p => ({ value: p, label: p })),
+                        addProblem
+                      )}
+                      className="w-full"
+                      buttonClassName="!h-10 !border-2 !border-gray-200 hover:!border-[#bd00ff] !bg-white !rounded-xl !px-3 !text-sm shadow-none [&_span.truncate]:!text-black [&_span.truncate]:!font-medium"
+                      menuClassName="w-full !max-w-none"
+                      usePortal
+                    />
                     {addProblem === 'Other' && (
                       <input 
                         type="text"
