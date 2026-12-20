@@ -731,7 +731,12 @@ export async function PUT(req: Request, props: { params: Promise<{ id: string }>
       return updatedDevice;
     });
 
-    await triggerStockAlert({ deviceId: id });
+    const alertBranch = ((formData.get('branch') as string) || session?.branch || '').trim();
+    await triggerStockAlert({
+      deviceId: id,
+      branch: alertBranch && alertBranch.toLowerCase() !== 'all' ? alertBranch : undefined,
+      ignoreNeverStockedZero: true
+    });
 
     return NextResponse.json(device);
   } catch (error: any) {

@@ -961,7 +961,11 @@ export async function POST(req: Request) {
       console.error('Failed to broadcast new product notification to branch admins:', notifErr);
     }
 
-    await triggerStockAlert({ deviceId: device.id });
+    await triggerStockAlert({
+      deviceId: device.id,
+      branch: isSuperAdmin ? undefined : operatingBranch,
+      ignoreNeverStockedZero: true
+    });
 
     return NextResponse.json(device, { status: 201 });
   } catch (error: any) {

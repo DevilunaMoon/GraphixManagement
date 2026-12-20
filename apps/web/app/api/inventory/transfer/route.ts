@@ -165,7 +165,11 @@ export async function POST(req: Request) {
       userRole: session.role
     });
 
-    await triggerStockAlert({ deviceId });
+    await triggerStockAlert({
+      deviceId,
+      branch: fromBranch,
+      variationId: variationId || null
+    });
 
     return NextResponse.json(result);
   } catch (error: any) {

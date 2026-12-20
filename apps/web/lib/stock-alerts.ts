@@ -2,6 +2,9 @@ import { prisma } from 'database';
 
 interface TriggerStockAlertParams {
   deviceId: string;
+  branch?: string | string[] | null;
+  variationId?: string | null;
+  ignoreNeverStockedZero?: boolean;
   tx?: any;
 }
 
@@ -150,7 +153,13 @@ export async function createRestockNotifications({
   }
 }
 
-export async function triggerStockAlert({ deviceId, tx }: TriggerStockAlertParams) {
+export async function triggerStockAlert({
+  deviceId,
+  branch,
+  variationId,
+  ignoreNeverStockedZero = false,
+  tx
+}: TriggerStockAlertParams) {
   const db = tx || prisma;
   try {
     const device = await db.device.findUnique({
@@ -162,6 +171,17 @@ export async function triggerStockAlert({ deviceId, tx }: TriggerStockAlertParam
     });
 
     if (!device) return;
+
+    const targetBranches = new Set<string>();
+    if (Array.isArray(branch)) {
+      for (const b of branch) {
+        const clean = String(b || '').trim().toLowerCase();
+        if (clean && clean !== 'all') targetBranches.add(clean);
+      }
+    } else if (typeof branch === 'string') {
+      const clean = branch.trim().toLowerCase();
+      if (clean && clean !== 'all') targetBranches.add(clean);
+    }
 
     // Determine alerts to generate per branch
     const alertsToDispatch: Array<{
@@ -176,7 +196,23 @@ export async function triggerStockAlert({ deviceId, tx }: TriggerStockAlertParam
     if (device.branchStocks && device.branchStocks.length > 0) {
       for (const bs of device.branchStocks) {
         const branchName = bs.branch || 'Tagoloan';
+        const branchKey = branchName.trim().toLowerCase();
+
+        // Scope strictly to affected branch(es) when specified
+        if (targetBranches.size > 0 && !targetBranches.has(branchKey)) {
+          continue;
+        }
+        // Scope strictly to affected variation when specified
+        if (variationId && bs.variationId && bs.variationId !== variationId) {
+          continue;
+        }
+
         const currentStock = bs.stock;
+        // Skip untouched 0-stock rows (never stocked & never sold) during product creation/editing
+        if (ignoreNeverStockedZero && currentStock <= 0 && (bs.sold || 0) <= 0) {
+          continue;
+        }
+
         let varName = '';
         if (bs.variationId && device.variations) {
           const v = device.variations.find((item: any) => item.id === bs.variationId);
@@ -206,25 +242,30 @@ export async function triggerStockAlert({ deviceId, tx }: TriggerStockAlertParam
       }
     } else {
       const branchName = device.branch || 'Tagoloan';
-      const currentStock = device.stock;
-      if (currentStock <= 0) {
-        alertsToDispatch.push({
-          branch: branchName,
-          stock: currentStock,
-          productName: device.name,
-          alertType: 'STOCK_OUT',
-          title: `Out of Stock: ${device.name}`,
-          message: `"${device.name}" is now OUT OF STOCK (0 units remaining) at ${branchName} branch. Immediate restock required.`
-        });
-      } else if (currentStock <= 3) {
-        alertsToDispatch.push({
-          branch: branchName,
-          stock: currentStock,
-          productName: device.name,
-          alertType: 'STOCK_LOW',
-          title: `Low Stock Warning: ${device.name}`,
-          message: `"${device.name}" is running low on inventory (Only ${currentStock} unit${currentStock === 1 ? '' : 's'} remaining) at ${branchName} branch.`
-        });
+      const branchKey = branchName.trim().toLowerCase();
+      if (targetBranches.size === 0 || targetBranches.has(branchKey)) {
+        const currentStock = device.stock;
+        if (!(ignoreNeverStockedZero && currentStock <= 0)) {
+          if (currentStock <= 0) {
+            alertsToDispatch.push({
+              branch: branchName,
+              stock: currentStock,
+              productName: device.name,
+              alertType: 'STOCK_OUT',
+              title: `Out of Stock: ${device.name}`,
+              message: `"${device.name}" is now OUT OF STOCK (0 units remaining) at ${branchName} branch. Immediate restock required.`
+            });
+          } else if (currentStock <= 3) {
+            alertsToDispatch.push({
+              branch: branchName,
+              stock: currentStock,
+              productName: device.name,
+              alertType: 'STOCK_LOW',
+              title: `Low Stock Warning: ${device.name}`,
+              message: `"${device.name}" is running low on inventory (Only ${currentStock} unit${currentStock === 1 ? '' : 's'} remaining) at ${branchName} branch.`
+            });
+          }
+        }
       }
     }
 
