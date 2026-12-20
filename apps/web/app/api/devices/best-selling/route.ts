@@ -80,34 +80,7 @@ export async function GET(req: Request) {
         devices = dbDevices.sort((a, b) => (salesMap[b.id] || 0) - (salesMap[a.id] || 0));
       }
 
-      // If fewer than 5, ONLY fill with devices strictly assigned to or stocked in THIS branch
-      if (devices.length < 5) {
-        const remainingCount = 5 - devices.length;
-        const alreadyFetchedIds = devices.map(d => d.id);
-
-        const branchSpecificDevices = await prisma.device.findMany({
-          where: {
-            id: { notIn: alreadyFetchedIds },
-            OR: [
-              { branch: { equals: branchParam, mode: 'insensitive' } },
-              { branchStocks: { some: { branch: { equals: branchParam, mode: 'insensitive' }, stock: { gt: 0 } } } }
-            ]
-          },
-          take: remainingCount,
-          include: { 
-            category: true, 
-            variations: true,
-            branchStocks: {
-              where: { branch: { equals: branchParam, mode: 'insensitive' } }
-            }
-          },
-          orderBy: { createdAt: 'desc' }
-        });
-
-        devices = [...devices, ...branchSpecificDevices];
-      }
-
-      // STRICT ISOLATION: Do NOT fallback to other branches. If this branch has no items/sales, return []
+      // STRICT ISOLATION: Only return devices with recorded sales in this branch; if none, return []
       devices = devices.slice(0, 5);
 
       const enrichedDevices = devices.map((device, index) => {
@@ -187,6 +160,7 @@ export async function GET(req: Request) {
     });
 
     const sortedSales = Object.entries(totalSalesMap)
+      .filter(([_, count]) => count > 0)
       .sort((a, b) => b[1] - a[1]);
 
     const deviceIds = sortedSales.map(([id]) => id);
@@ -211,24 +185,7 @@ export async function GET(req: Request) {
       });
     }
 
-    if (devices.length < 5) {
-      const remainingCount = 5 - devices.length;
-      const alreadyFetchedIds = devices.map(d => d.id);
-      const additionalDevices = await prisma.device.findMany({
-        where: {
-          id: { notIn: alreadyFetchedIds }
-        },
-        take: remainingCount,
-        include: { 
-          category: true, 
-          variations: true,
-          branchStocks: true
-        },
-        orderBy: { createdAt: 'desc' }
-      });
-      devices = [...devices, ...additionalDevices];
-    }
-
+    // Only return devices with recorded sales across branches (up to top 5)
     devices = devices.slice(0, 5);
 
     const enrichedDevices = devices.map((device, index) => {

@@ -224,7 +224,7 @@ export default function HomePage() {
               if (!isAvailable) {
                 tagText = 'Out of Stock';
               } else if (isAll) {
-                tagText = `Top ${rank} · ${branchName}`;
+                tagText = branchName;
               } else {
                 tagText = `${selectedBestSellerBranch} Top Seller`;
               }
@@ -694,7 +694,7 @@ export default function HomePage() {
                       </div>
                     )}
                     {product.tag && (
-                      <div className={`text-[9px] sm:text-[10px] font-black px-2 sm:px-2.5 py-0.5 rounded-full shadow-xs uppercase tracking-wider border shrink-0 max-w-full truncate ${
+                      <div className={`text-[9px] sm:text-[10px] font-black px-2 sm:px-2.5 py-0.5 rounded-full shadow-xs uppercase tracking-wider border min-w-0 truncate ${
                         selectedBestSellerBranch.toLowerCase() === 'all' && product.rank
                           ? 'self-start sm:self-auto sm:ml-auto'
                           : 'self-end sm:self-auto ml-auto'
@@ -756,13 +756,15 @@ export default function HomePage() {
                 <p className="text-xs sm:text-sm text-gray-500 m-0 mt-1 max-w-sm text-center">
                   No recorded top sellers for {selectedBestSellerBranch === 'all' ? 'any branch' : `${selectedBestSellerBranch} Branch`} currently available.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => setSelectedBestSellerBranch('all')}
-                  className="mt-5 px-5 py-2.5 bg-gradient-to-r from-[#8b00cc] to-[#bd00ff] text-white text-xs font-bold rounded-xl shadow-md transition-all cursor-pointer border-none hover:opacity-95"
-                >
-                  View All Branches
-                </button>
+                {selectedBestSellerBranch.toLowerCase() !== 'all' && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedBestSellerBranch('all')}
+                    className="mt-5 px-5 py-2.5 bg-gradient-to-r from-[#8b00cc] to-[#bd00ff] text-white text-xs font-bold rounded-xl shadow-md transition-all cursor-pointer border-none hover:opacity-95"
+                  >
+                    View All Branches
+                  </button>
+                )}
               </div>
             )}
           </div>
