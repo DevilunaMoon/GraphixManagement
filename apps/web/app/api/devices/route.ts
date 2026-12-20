@@ -10,7 +10,12 @@ import { isAccessoryProduct, validateRequiredPhoneUnits } from '../../../lib/ime
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-function formatProductId(modelName: string, variantName?: string, customProductId?: string) {
+function formatProductId(
+  modelName: string,
+  variantName?: string,
+  customProductId?: string,
+  isPreOwned: boolean = false
+) {
   if (customProductId && customProductId.trim()) {
     return customProductId.trim().toUpperCase();
   }
@@ -20,24 +25,79 @@ function formatProductId(modelName: string, variantName?: string, customProductI
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '');
   
+  let result = '';
   if (!variantName || !variantName.trim() || variantName.toLowerCase() === 'standard' || variantName.toLowerCase() === 'std') {
-    return `${cleanModel}-STD`;
-  }
-
-  const trimmedVariant = variantName.trim().toUpperCase();
-  const storageNumMatch = trimmedVariant.match(/^(\d+)\s*(GB|TB)$/i);
-  let cleanVariant = '';
-  if (storageNumMatch && storageNumMatch[1]) {
-    cleanVariant = storageNumMatch[1];
+    result = `${cleanModel}-STD`;
   } else {
-    cleanVariant = trimmedVariant
-      .replace(/[^A-Z0-9]/g, '-')
-      .replace(/-+/g, '-')
-      .replace(/^-|-$/g, '');
+    const trimmedVariant = variantName.trim().toUpperCase();
+    const storageNumMatch = trimmedVariant.match(/^(\d+)\s*(GB|TB)$/i);
+    let cleanVariant = '';
+    if (storageNumMatch && storageNumMatch[1]) {
+      cleanVariant = storageNumMatch[1];
+    } else {
+      cleanVariant = trimmedVariant
+        .replace(/[^A-Z0-9]/g, '-')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '');
+    }
+
+    if (!cleanVariant) cleanVariant = 'STD';
+    result = `${cleanModel}-${cleanVariant}`;
   }
 
-  if (!cleanVariant) cleanVariant = 'STD';
-  return `${cleanModel}-${cleanVariant}`;
+  if (isPreOwned && !result.endsWith('-PO')) {
+    result = `${result}-PO`;
+  }
+  return result;
+}
+
+async function resolveUniqueProductId(
+  tx: any,
+  baseProdId: string,
+  excludeDeviceId: string | undefined,
+  isPreOwned: boolean,
+  usedInBatch: Set<string>
+): Promise<string> {
+  const isTaken = async (candidate: string) => {
+    const upper = candidate.toUpperCase();
+    if (usedInBatch.has(upper)) return true;
+    const dup = await tx.deviceVariation.findFirst({
+      where: {
+        productId: { equals: candidate, mode: 'insensitive' },
+        ...(excludeDeviceId ? { deviceId: { not: excludeDeviceId } } : {})
+      },
+      select: { id: true }
+    });
+    return Boolean(dup);
+  };
+
+  if (!(await isTaken(baseProdId))) {
+    usedInBatch.add(baseProdId.toUpperCase());
+    return baseProdId;
+  }
+
+  const condSuffix = isPreOwned ? '-PO' : '-BN';
+  if (!baseProdId.toUpperCase().endsWith(condSuffix)) {
+    const withCond = `${baseProdId}${condSuffix}`;
+    if (!(await isTaken(withCond))) {
+      usedInBatch.add(withCond.toUpperCase());
+      return withCond;
+    }
+  }
+
+  let counter = 2;
+  while (counter < 1000) {
+    const candidate = `${baseProdId}-${counter}`;
+    if (!(await isTaken(candidate))) {
+      usedInBatch.add(candidate.toUpperCase());
+      return candidate;
+    }
+    counter++;
+  }
+
+  const fallback = `${baseProdId}-${Date.now().toString().slice(-4)}`;
+  usedInBatch.add(fallback.toUpperCase());
+  return fallback;
 }
 
 export async function GET(req: Request) {
@@ -443,19 +503,20 @@ export async function POST(req: Request) {
         }
       });
 
-      // Validate that none of the Product IDs collide with other devices
+      // Resolve unique Product IDs across other devices (never collide Brand New vs Pre-Owned)
+      const usedProdIdsInBatch = new Set<string>();
+      const resolvedProdIds: string[] = [];
       if (variations.length > 0) {
         for (const v of variations) {
-          const prodId = formatProductId(name, v.name, v.productId);
-          const duplicateVar = await tx.deviceVariation.findFirst({
-            where: {
-              productId: { equals: prodId, mode: 'insensitive' },
-              ...(existingDevice ? { deviceId: { not: existingDevice.id } } : {})
-            }
-          });
-          if (duplicateVar) {
-            throw new Error(`Product ID "${prodId}" already exists. Please use a unique Product ID.`);
-          }
+          const baseProdId = formatProductId(name, v.name, v.productId, isPreOwned);
+          const uniqueProdId = await resolveUniqueProductId(
+            tx,
+            baseProdId,
+            existingDevice?.id,
+            isPreOwned,
+            usedProdIdsInBatch
+          );
+          resolvedProdIds.push(uniqueProdId);
         }
       }
 
@@ -464,8 +525,9 @@ export async function POST(req: Request) {
         let addedTotalStock = 0;
 
         if (variations.length > 0) {
-          for (const v of variations) {
-            const prodId = formatProductId(name, v.name, v.productId);
+          for (let vIdx = 0; vIdx < variations.length; vIdx++) {
+            const v = variations[vIdx];
+            const prodId = resolvedProdIds[vIdx] || formatProductId(name, v.name, v.productId, isPreOwned);
             const varStock = parseInt(v.stock || 0, 10);
 
             // Compute branch stock values
@@ -628,7 +690,13 @@ export async function POST(req: Request) {
           }
         } else {
           // Standard item without capacity variations
-          const defaultProdId = formatProductId(name, 'STD');
+          const defaultProdId = await resolveUniqueProductId(
+            tx,
+            formatProductId(name, 'STD', undefined, isPreOwned),
+            existingDevice.id,
+            isPreOwned,
+            usedProdIdsInBatch
+          );
           const totalStock = parseInt(stockStr, 10);
           addedTotalStock += totalStock;
 
@@ -736,8 +804,9 @@ export async function POST(req: Request) {
       });
 
       if (variations.length > 0) {
-        for (const v of variations) {
-          const prodId = formatProductId(name, v.name, v.productId);
+        for (let vIdx = 0; vIdx < variations.length; vIdx++) {
+          const v = variations[vIdx];
+          const prodId = resolvedProdIds[vIdx] || formatProductId(name, v.name, v.productId, isPreOwned);
           const varStock = parseInt(v.stock || 0, 10);
           
           // Branch stock allocation
@@ -867,7 +936,13 @@ export async function POST(req: Request) {
         }
       } else {
         // Standard item without capacity variations
-        const defaultProdId = formatProductId(name, 'STD');
+        const defaultProdId = await resolveUniqueProductId(
+          tx,
+          formatProductId(name, 'STD', undefined, isPreOwned),
+          undefined,
+          isPreOwned,
+          usedProdIdsInBatch
+        );
         const totalStock = parseInt(stockStr, 10);
         const createdVar = await tx.deviceVariation.create({
           data: {
