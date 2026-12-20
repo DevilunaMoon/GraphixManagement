@@ -147,6 +147,7 @@ function CustomerProductInfoContent() {
   const [reqIdFrontPreview, setReqIdFrontPreview] = useState<string | null>(null);
   const [reqIdBackFile, setReqIdBackFile] = useState<File | null>(null);
   const [reqIdBackPreview, setReqIdBackPreview] = useState<string | null>(null);
+  const [expandedReqIdSide, setExpandedReqIdSide] = useState<'front' | 'back' | null>(null);
   const [isSubmittingReq, setIsSubmittingReq] = useState(false);
   const [reqSuccess, setReqSuccess] = useState(false);
   const [reqError, setReqError] = useState<string | null>(null);
@@ -188,6 +189,23 @@ function CustomerProductInfoContent() {
     if (!product) return 'Graphix';
     return product.category?.name || product.name.split(' ')[0] || 'Graphix';
   }, [product]);
+
+  useEffect(() => {
+    if (!expandedReqIdSide) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setExpandedReqIdSide(null);
+      } else if (
+        (e.key === 'ArrowLeft' || e.key === 'ArrowRight') &&
+        reqIdFrontPreview &&
+        reqIdBackPreview
+      ) {
+        setExpandedReqIdSide((prev) => (prev === 'front' ? 'back' : 'front'));
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [expandedReqIdSide, reqIdFrontPreview, reqIdBackPreview]);
 
   useEffect(() => {
     if (showSuccessModal || isRequirementsModalOpen) {
@@ -236,6 +254,13 @@ function CustomerProductInfoContent() {
     }
     return 0;
   };
+
+  useEffect(() => {
+    if (!product || !hasSelectedBranch) return;
+    if (getBranchStockCount(selectedBranch) <= 0) {
+      setHasSelectedBranch(false);
+    }
+  }, [product, hasSelectedBranch, selectedBranch]);
 
   const availableVariations = useMemo(() => {
     if (branchData && branchData.variations && branchData.variations.length > 0) {
@@ -460,6 +485,7 @@ function CustomerProductInfoContent() {
     setReqIncomeSource('');
     setReqAddress('');
     setReqReferenceNo('');
+    setExpandedReqIdSide(null);
     setReqSuccess(false);
     setReqError(null);
     setIsRequirementsModalOpen(false);
@@ -1001,34 +1027,41 @@ function CustomerProductInfoContent() {
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         {branchNames.map((bName) => {
                           const bStock = getBranchStockCount(bName);
-                          const isChosen = hasSelectedBranch && selectedBranch.toLowerCase() === bName.toLowerCase();
+                          const isOutOfStock = bStock <= 0;
+                          const isChosen = !isOutOfStock && hasSelectedBranch && selectedBranch.toLowerCase() === bName.toLowerCase();
                           return (
                             <button
                               key={bName}
                               type="button"
+                              disabled={isOutOfStock}
+                              aria-disabled={isOutOfStock}
+                              title={isOutOfStock ? `${bName} Branch is currently out of stock` : `Select ${bName} Branch`}
                               onClick={() => {
+                                if (isOutOfStock) return;
                                 setSelectedBranch(bName);
                                 setHasSelectedBranch(true);
                                 setSelectedVariations({});
                                 setQty(1);
                               }}
-                              className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col gap-0.5 ${isChosen
-                                  ? 'border-[#8b00cc] bg-gradient-to-r from-[#8b00cc] to-[#9d00e6] text-white shadow-sm shadow-purple-500/20'
-                                  : bStock > 0
-                                    ? 'border-gray-200 bg-white hover:border-purple-400 text-gray-800'
-                                    : 'border-gray-200 bg-gray-50/80 hover:border-gray-300 text-gray-500'
-                                }`}
+                              className={`p-2.5 rounded-xl border text-left transition-all flex flex-col gap-0.5 ${
+                                isOutOfStock
+                                  ? 'border-gray-200 bg-gray-50/80 text-gray-400 opacity-60 cursor-not-allowed'
+                                  : isChosen
+                                    ? 'border-[#8b00cc] bg-gradient-to-r from-[#8b00cc] to-[#9d00e6] text-white shadow-sm shadow-purple-500/20 cursor-pointer'
+                                    : 'border-gray-200 bg-white hover:border-purple-400 text-gray-800 cursor-pointer'
+                              }`}
                             >
                               <div className="flex items-center justify-between gap-1">
                                 <span className="text-xs font-black truncate">{bName}</span>
                                 {isChosen && <CheckCircle size={13} className="text-white shrink-0" />}
                               </div>
-                              <span className={`text-[10px] font-bold ${isChosen
-                                  ? 'text-purple-100'
-                                  : bStock > 0
-                                    ? 'text-emerald-600'
-                                    : 'text-rose-500'
-                                }`}>
+                              <span className={`text-[10px] font-bold ${
+                                isOutOfStock
+                                  ? 'text-rose-500'
+                                  : isChosen
+                                    ? 'text-purple-100'
+                                    : 'text-emerald-600'
+                              }`}>
                                 {bStock > 0 ? `${bStock} in stock` : 'Out of stock'}
                               </span>
                             </button>
@@ -1720,9 +1753,20 @@ function CustomerProductInfoContent() {
                                 Change
                               </button>
                             </div>
-                            <div className="w-full h-28 rounded-xl overflow-hidden bg-white border border-purple-100 flex items-center justify-center">
-                              <img src={reqIdFrontPreview} alt="Valid ID Front Preview" className="w-full h-full object-contain" />
-                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setExpandedReqIdSide('front')}
+                              title="Click to expand Front Side"
+                              aria-label="Expand Front Side Valid ID preview"
+                              className="w-full h-28 rounded-xl overflow-hidden bg-white border border-purple-100 hover:border-[#8b00cc] flex items-center justify-center relative cursor-zoom-in group/preview p-0 transition-all"
+                            >
+                              <img src={reqIdFrontPreview} alt="Valid ID Front Preview" className="w-full h-full object-contain transition-transform duration-200 group-hover/preview:scale-105" />
+                              <span className="absolute inset-0 bg-black/35 opacity-0 group-hover/preview:opacity-100 transition-opacity flex items-center justify-center">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/95 text-gray-900 text-[10px] font-black shadow-md">
+                                  <ZoomIn size={12} className="text-[#8b00cc]" /> Expand
+                                </span>
+                              </span>
+                            </button>
                             <p className="text-[10px] text-gray-500 font-semibold truncate m-0 px-0.5" title={reqIdFrontFile?.name}>
                               {reqIdFrontFile?.name}
                             </p>
@@ -1757,9 +1801,20 @@ function CustomerProductInfoContent() {
                                 Change
                               </button>
                             </div>
-                            <div className="w-full h-28 rounded-xl overflow-hidden bg-white border border-purple-100 flex items-center justify-center">
-                              <img src={reqIdBackPreview} alt="Valid ID Back Preview" className="w-full h-full object-contain" />
-                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setExpandedReqIdSide('back')}
+                              title="Click to expand Back Side"
+                              aria-label="Expand Back Side Valid ID preview"
+                              className="w-full h-28 rounded-xl overflow-hidden bg-white border border-purple-100 hover:border-[#8b00cc] flex items-center justify-center relative cursor-zoom-in group/preview p-0 transition-all"
+                            >
+                              <img src={reqIdBackPreview} alt="Valid ID Back Preview" className="w-full h-full object-contain transition-transform duration-200 group-hover/preview:scale-105" />
+                              <span className="absolute inset-0 bg-black/35 opacity-0 group-hover/preview:opacity-100 transition-opacity flex items-center justify-center">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/95 text-gray-900 text-[10px] font-black shadow-md">
+                                  <ZoomIn size={12} className="text-[#8b00cc]" /> Expand
+                                </span>
+                              </span>
+                            </button>
                             <p className="text-[10px] text-gray-500 font-semibold truncate m-0 px-0.5" title={reqIdBackFile?.name}>
                               {reqIdBackFile?.name}
                             </p>
@@ -2084,6 +2139,120 @@ function CustomerProductInfoContent() {
           </div>
         </div>
       )}
+
+      {/* Valid ID Full-View Lightbox */}
+      {expandedReqIdSide &&
+        ((expandedReqIdSide === 'front' && reqIdFrontPreview) ||
+          (expandedReqIdSide === 'back' && reqIdBackPreview)) && (() => {
+          const isFront = expandedReqIdSide === 'front';
+          const activeUrl = isFront ? reqIdFrontPreview! : reqIdBackPreview!;
+          const activeFileName = isFront ? reqIdFrontFile?.name : reqIdBackFile?.name;
+          const hasBothSides = Boolean(reqIdFrontPreview && reqIdBackPreview);
+
+          return (
+            <div
+              className="fixed inset-0 z-[120] bg-black/85 backdrop-blur-md flex flex-col justify-between p-4 sm:p-6 animate-in fade-in duration-150"
+              onClick={() => setExpandedReqIdSide(null)}
+            >
+              {/* Top Bar */}
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="flex items-center justify-between gap-3 w-full max-w-6xl mx-auto shrink-0"
+              >
+                <div className="flex flex-col min-w-0">
+                  <span className="text-xs sm:text-sm font-black text-white tracking-wide">
+                    Valid ID — {isFront ? 'Front Side' : 'Back Side'}
+                  </span>
+                  {activeFileName && (
+                    <span className="text-[11px] text-white/65 font-medium truncate max-w-[60vw]">
+                      {activeFileName}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {hasBothSides && (
+                    <div className="flex items-center gap-1 bg-white/10 p-1 rounded-full border border-white/15">
+                      <button
+                        type="button"
+                        onClick={() => setExpandedReqIdSide('front')}
+                        className={`px-3 py-1 rounded-full text-[11px] font-black transition-all cursor-pointer border-none ${
+                          isFront ? 'bg-white text-gray-900 shadow-xs' : 'bg-transparent text-white/80 hover:text-white'
+                        }`}
+                      >
+                        Front
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setExpandedReqIdSide('back')}
+                        className={`px-3 py-1 rounded-full text-[11px] font-black transition-all cursor-pointer border-none ${
+                          !isFront ? 'bg-white text-gray-900 shadow-xs' : 'bg-transparent text-white/80 hover:text-white'
+                        }`}
+                      >
+                        Back
+                      </button>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setExpandedReqIdSide(null)}
+                    className="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-all cursor-pointer active:scale-95 border border-white/15"
+                    title="Close (Esc)"
+                    aria-label="Close ID preview"
+                  >
+                    <X size={20} strokeWidth={2.5} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Center Image Stage */}
+              <div className="relative flex-1 flex items-center justify-center w-full max-w-6xl mx-auto my-3 min-h-0">
+                {hasBothSides && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setExpandedReqIdSide(isFront ? 'back' : 'front');
+                    }}
+                    className="absolute left-1 sm:left-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-white/90 hover:bg-white text-gray-900 hover:text-[#8b00cc] shadow-xl flex items-center justify-center transition-all cursor-pointer hover:scale-105 active:scale-95 border border-white/40"
+                    title="Switch ID side (Left Arrow)"
+                    aria-label="Previous ID side"
+                  >
+                    <ChevronLeft size={24} strokeWidth={2.5} />
+                  </button>
+                )}
+
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="flex items-center justify-center max-w-[90vw] sm:max-w-[80vw] max-h-[78vh] rounded-2xl bg-white p-2 sm:p-4 shadow-2xl overflow-hidden"
+                >
+                  <img
+                    src={activeUrl}
+                    alt={`Valid ID ${isFront ? 'Front' : 'Back'} Full View`}
+                    className="max-w-full max-h-[74vh] object-contain select-none"
+                  />
+                </div>
+
+                {hasBothSides && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setExpandedReqIdSide(isFront ? 'back' : 'front');
+                    }}
+                    className="absolute right-1 sm:right-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-white/90 hover:bg-white text-gray-900 hover:text-[#8b00cc] shadow-xl flex items-center justify-center transition-all cursor-pointer hover:scale-105 active:scale-95 border border-white/40"
+                    title="Switch ID side (Right Arrow)"
+                    aria-label="Next ID side"
+                  >
+                    <ChevronRight size={24} strokeWidth={2.5} />
+                  </button>
+                )}
+              </div>
+
+              <div className="shrink-0 h-2" />
+            </div>
+          );
+        })()}
     </div>
   );
 }
