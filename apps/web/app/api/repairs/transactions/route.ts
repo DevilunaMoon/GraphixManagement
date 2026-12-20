@@ -20,11 +20,13 @@ const STORE_PAPER_RECEIPTS: any[] = [];
 export async function GET(req: Request) {
   try {
     const session = await getSession();
-    if (!session || (session.role !== 'SUPER_ADMIN' && session.role !== 'ADMIN' && session.role !== 'CASHIER')) {
+    const role = String(session?.role || '').toUpperCase();
+    const ALLOWED_ROLES = new Set(['SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN', 'CASHIER']);
+    if (!session || !ALLOWED_ROLES.has(role)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const isSuperAdmin = session.role === 'SUPER_ADMIN';
+    const isSuperAdmin = role === 'SUPER_ADMIN';
     const { searchParams } = new URL(req.url);
     const type = searchParams.get('type') || 'full'; // 'full' or 'downpayment'
     const pageStr = searchParams.get('page');
@@ -54,31 +56,18 @@ export async function GET(req: Request) {
     // 2. Progress / Status condition
     if (type === 'downpayment') {
       andConditions.push({
+        status: { notIn: ['Completed', 'completed', 'COMPLETED', 'Cancelled', 'cancelled', 'CANCELLED'] },
+        progress: { notIn: ['Completed', 'completed', 'COMPLETED', '100%', 'Cancelled', 'cancelled', 'CANCELLED'] },
         OR: [
-          { status: null },
-          { status: { not: { equals: 'Completed', mode: 'insensitive' } } }
-        ],
-        AND: [
-          {
-            OR: [
-              { progress: null },
-              { progress: { notIn: ['Completed', '100%'] } }
-            ]
-          },
-          {
-            OR: [
-              { progress: { in: ['25%', '50%', '75%', 'Diagnostic', 'Repairing', 'diagnosis', 'accepted', 'Accepted'] } },
-              { downpayment: { not: null } },
-              { materials: { not: null } }
-            ]
-          }
+          { downpayment: { not: null } },
+          { materials: { not: null } }
         ]
       });
     } else {
       andConditions.push({
         OR: [
           { status: { equals: 'Completed', mode: 'insensitive' } },
-          { progress: { in: ['Completed', '100%'] } }
+          { progress: { in: ['Completed', 'completed', '100%'] } }
         ]
       });
     }
@@ -207,9 +196,7 @@ export async function GET(req: Request) {
 
         let downpaymentAmount = 0;
         if (repair.downpayment) {
-          downpaymentAmount = parseFloat(repair.downpayment.replace(/[^0-9.]/g, '')) || 0;
-        } else {
-          downpaymentAmount = totalCost / 2;
+          downpaymentAmount = parseFloat(String(repair.downpayment).replace(/[^0-9.]/g, '')) || 0;
         }
 
         let matsPaid = 0;
@@ -224,17 +211,28 @@ export async function GET(req: Request) {
                 const b = parseFloat(String(mats.balanceDue).replace(/[^0-9.]/g, ''));
                 if (!isNaN(b)) matsBalanceDue = b;
               }
-              matsPaid = parseFloat(String(mats.cashAmount || mats.totalPaid || mats.downpayment || 0).replace(/[^0-9.]/g, '')) || 0;
+              const parsedTotalPaid = parseFloat(String(mats.totalPaid || 0).replace(/[^0-9.]/g, '')) || 0;
+              const parsedCash = parseFloat(String(mats.cashAmount || 0).replace(/[^0-9.]/g, '')) || 0;
+              const parsedGcash = parseFloat(String(mats.gcashAmount || 0).replace(/[^0-9.]/g, '')) || 0;
+              const parsedDp = parseFloat(String(mats.downpayment || 0).replace(/[^0-9.]/g, '')) || 0;
+              matsPaid = parsedTotalPaid > 0
+                ? parsedTotalPaid
+                : (parsedCash + parsedGcash) > 0
+                  ? (parsedCash + parsedGcash)
+                  : parsedDp;
             }
           } catch (e) {}
         }
 
         const isDownpayment = type === 'downpayment';
-        const effectiveDownpayment = downpaymentAmount > 0 ? downpaymentAmount : matsPaid;
-        const remainingBalance = isDownpayment 
-          ? (isMatsFullyPaid ? 0 : (matsBalanceDue !== null ? matsBalanceDue : Math.max(0, totalCost - effectiveDownpayment))) 
+        const effectiveDownpayment = matsPaid > 0 ? matsPaid : downpaymentAmount;
+        const remainingBalance = isDownpayment
+          ? (isMatsFullyPaid ? 0 : (matsBalanceDue !== null ? matsBalanceDue : Math.max(0, totalCost - effectiveDownpayment)))
           : 0;
-        const amount = isDownpayment ? (effectiveDownpayment > 0 ? effectiveDownpayment : totalCost) : totalCost;
+        const isSettledTx = isDownpayment
+          ? (isMatsFullyPaid || (matsBalanceDue !== null && matsBalanceDue <= 0 && effectiveDownpayment > 0) || (totalCost > 0 && effectiveDownpayment >= totalCost))
+          : true;
+        const amount = isDownpayment ? effectiveDownpayment : totalCost;
         const repairBranch = repair.branch || session.branch || 'Tagoloan';
 
         const customerName = repair.user?.name || parsedHistory?.customerName || (repair.ownerName && repair.ownerName.trim() ? repair.ownerName : 'Walk-In Customer');
@@ -259,9 +257,9 @@ export async function GET(req: Request) {
           source: 'In-Store',
           status: repair.status || (isDownpayment ? 'Active' : 'Completed'),
           isExpired: false,
-          downpaymentAmount,
+          downpaymentAmount: effectiveDownpayment,
           remainingBalance,
-          isSettled: !isDownpayment,
+          isSettled: isSettledTx,
           address: parsedHistory?.address || 'Walk-In / Online Request',
           originalReceiptNo: parsedHistory?.originalReceiptNo || null,
           warranty: parsedHistory?.warranty || null,
@@ -269,7 +267,7 @@ export async function GET(req: Request) {
           cause: repair.cause,
           technician: repair.technician || 'Lead Tech',
           repairCost: repair.repairCost || String(totalCost),
-          downpayment: repair.downpayment || String(downpaymentAmount),
+          downpayment: repair.downpayment || String(effectiveDownpayment),
           materials: repair.materials,
           deviceName: repair.deviceName,
           ownerName: customerName,
@@ -291,10 +289,10 @@ export async function GET(req: Request) {
 
       if (type === 'downpayment') {
         dbTransactions = dbTransactions.filter((tx) => {
-          const isFinished = tx.status?.toLowerCase() === 'completed' || tx.status?.toLowerCase() === 'cancelled';
-          if (isFinished) return false;
+          const stat = (tx.status || '').toLowerCase();
+          if (stat === 'completed' || stat === 'cancelled') return false;
           if (tx.isSettled) return false;
-          if (tx.downpaymentAmount <= 0) return false;
+          if ((tx.downpaymentAmount || 0) <= 0) return false;
           return true;
         });
       }
