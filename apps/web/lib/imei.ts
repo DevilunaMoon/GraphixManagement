@@ -81,7 +81,7 @@ export function isAccessoryProduct(
 ): boolean {
   const combined = `${categoryName || ''} ${deviceType || ''} ${productName || ''}`.toLowerCase();
   if (!combined.trim()) return false;
-  return /\b(accessor|charger|cable|cord|case|cover|tempered|protector|earphone|earbud|headset|headphone|airpod|powerbank|power bank|adapter|adaptor|speaker|strap|band|stand|holder|dock|stylus|pencil|keyboard|mouse|sleeve|pouch|film|glass)\b/i.test(
+  return /\b(accessor|charger|cable|cord|case|cover|tempered|protector|earphone|earbud|headset|headphone|airpod|powerbank|power bank|adapter|adaptor|speaker|soundbar|tv|television|audio|wearable|strap|band|stand|holder|dock|stylus|pencil|keyboard|mouse|sleeve|pouch|film|glass)\b/i.test(
     combined
   );
 }

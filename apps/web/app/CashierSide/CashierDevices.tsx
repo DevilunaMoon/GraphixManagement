@@ -21,9 +21,11 @@ import {
   RAM_PRESET_OPTIONS,
   STORAGE_PRESET_OPTIONS,
   ensureOptionExists,
+  findDuplicateOptionNames,
   findDuplicateRamStorageLabels,
   formatRamStorageLabel,
   getNextUnusedRamStorage,
+  isNonStorageDeviceType,
   parseRamStorageLabel,
 } from '../../lib/ram-storage';
 import { isAccessoryProduct, validateRequiredPhoneUnits } from '../../lib/imei';
@@ -42,6 +44,8 @@ const MODAL_ADD_DEVICE_TYPE_OPTIONS: DropdownOption[] = [
   { value: 'Smartphone', label: 'Smartphone', icon: Smartphone, iconColor: 'text-purple-600', badgeBg: 'bg-purple-50' },
   { value: 'Laptop', label: 'Laptop', icon: Laptop, iconColor: 'text-blue-600', badgeBg: 'bg-blue-50' },
   { value: 'Tablet', label: 'Tablet', icon: Tablet, iconColor: 'text-sky-600', badgeBg: 'bg-sky-50' },
+  { value: 'TV', label: 'TV', icon: Tv, iconColor: 'text-amber-600', badgeBg: 'bg-amber-50' },
+  { value: 'Speaker', label: 'Speaker', icon: Speaker, iconColor: 'text-rose-600', badgeBg: 'bg-rose-50' },
   { value: 'Accessories', label: 'Accessories', icon: Headphones, iconColor: 'text-emerald-600', badgeBg: 'bg-emerald-50' },
 ];
 
@@ -1390,19 +1394,38 @@ export default function CashierDevices() {
     }
 
     const normalizedBranch = (userBranch || 'Tagoloan').trim().toLowerCase();
+    const isAddNonStorageSubmit = isNonStorageDeviceType(newDeviceType);
 
-    // Prevent duplicate (RAM + Storage) rows
-    const addDupLabels = findDuplicateRamStorageLabels(addVariants);
-    if (addDupLabels.length > 0) {
-      setAddUnitValidationError(`Duplicate variant found: "${addDupLabels[0]}". Please choose a different RAM or Storage combination.`);
-      return;
+    // Prevent duplicate option or (RAM + Storage) rows
+    if (isAddNonStorageSubmit) {
+      const dupOptions = findDuplicateOptionNames(addVariants);
+      if (dupOptions.length > 0) {
+        setAddUnitValidationError(`Duplicate option found: "${dupOptions[0]}". Please use a different option/color name.`);
+        return;
+      }
+    } else {
+      const addDupLabels = findDuplicateRamStorageLabels(addVariants);
+      if (addDupLabels.length > 0) {
+        setAddUnitValidationError(`Duplicate variant found: "${addDupLabels[0]}". Please choose a different RAM or Storage combination.`);
+        return;
+      }
     }
 
-    // Prevent duplicate (RAM + Storage) rows
-    const editDupLabels = findDuplicateRamStorageLabels(editVariants);
-    if (editDupLabels.length > 0) {
-      setEditUnitValidationError(`Duplicate variant found: "${editDupLabels[0]}". Please choose a different RAM or Storage combination.`);
-      return;
+    const isEditNonStorageSubmit = isNonStorageDeviceType(editDeviceType);
+
+    // Prevent duplicate option or (RAM + Storage) rows
+    if (isEditNonStorageSubmit) {
+      const dupOptions = findDuplicateOptionNames(editVariants);
+      if (dupOptions.length > 0) {
+        setEditUnitValidationError(`Duplicate option found: "${dupOptions[0]}". Please use a different option/color name.`);
+        return;
+      }
+    } else {
+      const editDupLabels = findDuplicateRamStorageLabels(editVariants);
+      if (editDupLabels.length > 0) {
+        setEditUnitValidationError(`Duplicate variant found: "${editDupLabels[0]}". Please choose a different RAM or Storage combination.`);
+        return;
+      }
     }
 
     // Strict IMEI & Color validation for non-accessory phones/devices
@@ -1454,13 +1477,35 @@ export default function CashierDevices() {
     let totalComputedStock = 0;
     if (addVariants.length > 0) {
       const processedVariants = addVariants.map((v, idx) => {
-        const resolvedName = formatRamStorageLabel(v.ram, v.storage || v.name);
-        const autoProdId = v.productId?.trim() || generateAutoProductId(newDeviceName, resolvedName);
+        const resolvedName = isAddNonStorageSubmit
+          ? (v.name?.trim() || 'Standard')
+          : formatRamStorageLabel(v.ram, v.storage || v.name);
+        const autoProdId = isAddNonStorageSubmit
+          ? generateAutoProductId(newDeviceName, resolvedName)
+          : (v.productId?.trim() || generateAutoProductId(newDeviceName, resolvedName));
         const tagStock = normalizedBranch === 'tagoloan' ? (parseInt(v.tagoloanStock || '0', 10) || 0) : 0;
         const vilStock = normalizedBranch === 'villanueva' ? (parseInt(v.villanuevaStock || '0', 10) || 0) : 0;
         const jasStock = normalizedBranch === 'jasaan' ? (parseInt(v.jasaanStock || '0', 10) || 0) : 0;
         const varTotal = tagStock + vilStock + jasStock;
         totalComputedStock += varTotal;
+
+        if (isAddNonStorageSubmit) {
+          return {
+            type: 'Option',
+            name: resolvedName,
+            color: resolvedName.toLowerCase() === 'standard' ? '' : resolvedName,
+            productId: autoProdId,
+            uniqueIds: [],
+            unitDetails: [],
+            uniqueId: '',
+            price: v.price || newDevicePrice || '0',
+            cost: v.cost || newDeviceCost || '0',
+            stock: varTotal,
+            tagoloanStock: tagStock,
+            villanuevaStock: vilStock,
+            jasaanStock: jasStock
+          };
+        }
 
         const startIdx = getVariantStartUnitIndex(addVariants, idx, addSequenceOffset);
         const resolvedUniqueIds: string[] = [];
@@ -1675,11 +1720,21 @@ export default function CashierDevices() {
       return;
     }
 
-    // Prevent duplicate (RAM + Storage) rows
-    const editDupLabels = findDuplicateRamStorageLabels(editVariants);
-    if (editDupLabels.length > 0) {
-      setEditUnitValidationError(`Duplicate variant found: "${editDupLabels[0]}". Please choose a different RAM or Storage combination.`);
-      return;
+    const isEditNonStorageSubmit = isNonStorageDeviceType(editDeviceType);
+
+    // Prevent duplicate option or (RAM + Storage) rows
+    if (isEditNonStorageSubmit) {
+      const dupOptions = findDuplicateOptionNames(editVariants);
+      if (dupOptions.length > 0) {
+        setEditUnitValidationError(`Duplicate option found: "${dupOptions[0]}". Please use a different option/color name.`);
+        return;
+      }
+    } else {
+      const editDupLabels = findDuplicateRamStorageLabels(editVariants);
+      if (editDupLabels.length > 0) {
+        setEditUnitValidationError(`Duplicate variant found: "${editDupLabels[0]}". Please choose a different RAM or Storage combination.`);
+        return;
+      }
     }
 
     // Strict IMEI & Color validation for non-accessory phones/devices
@@ -1736,13 +1791,34 @@ export default function CashierDevices() {
     if (editVariants.length > 0) {
       const activeBranch = userBranch || 'Tagoloan';
       const processedVariants = editVariants.map((v, idx) => {
-        const resolvedName = formatRamStorageLabel(v.ram, v.storage || v.name);
+        const resolvedName = isEditNonStorageSubmit
+          ? (v.name?.trim() || 'Standard')
+          : formatRamStorageLabel(v.ram, v.storage || v.name);
         const autoProdId = generateAutoProductId(editDeviceName, resolvedName);
         const tagStock = parseInt(v.tagoloanStock || '0', 10) || 0;
         const vilStock = parseInt(v.villanuevaStock || '0', 10) || 0;
         const jasStock = parseInt(v.jasaanStock || '0', 10) || 0;
         const varTotal = tagStock + vilStock + jasStock;
         totalComputedStock += varTotal;
+
+        if (isEditNonStorageSubmit) {
+          return {
+            id: v.id,
+            type: 'Option',
+            name: resolvedName,
+            color: resolvedName.toLowerCase() === 'standard' ? '' : resolvedName,
+            productId: autoProdId,
+            uniqueIds: [],
+            uniqueId: '',
+            unitDetails: [],
+            price: v.price || editDevicePrice,
+            cost: v.cost || editDeviceCost,
+            stock: varTotal,
+            tagoloanStock: tagStock,
+            villanuevaStock: vilStock,
+            jasaanStock: jasStock
+          };
+        }
 
         const branchUnitsCount = getVariantStockCount(v);
         const startIdx = getVariantStartUnitIndex(editVariants, idx, 0);
@@ -3839,7 +3915,35 @@ export default function CashierDevices() {
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide block mb-1">Device Type</label>
                   <CustomDropdown
                     value={newDeviceType}
-                    onChange={setNewDeviceType}
+                    onChange={(nextType) => {
+                      const prevNonStorage = isNonStorageDeviceType(newDeviceType);
+                      const nextNonStorage = isNonStorageDeviceType(nextType);
+                      setNewDeviceType(nextType);
+                      setAddUnitValidationError(null);
+                      setAddInvalidUnitFields([]);
+                      if (nextNonStorage !== prevNonStorage) {
+                        const allZeroStock = addVariants.every(
+                          (v) =>
+                            (parseInt(v.tagoloanStock || '0', 10) || 0) === 0 &&
+                            (parseInt(v.villanuevaStock || '0', 10) || 0) === 0 &&
+                            (parseInt(v.jasaanStock || '0', 10) || 0) === 0
+                        );
+                        if (allZeroStock) {
+                          if (nextNonStorage) {
+                            setAddVariants([
+                              { type: 'Option', name: 'Standard', ram: '', color: '', storage: 'Standard', productId: '', uniqueIds: [], unitDetails: [], price: newDevicePrice || '', cost: newDeviceCost || '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' }
+                            ]);
+                          } else {
+                            setAddVariants([
+                              { type: 'Storage', name: '32 GB', ram: '', color: '', storage: '32 GB', productId: '', uniqueIds: [], unitDetails: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' },
+                              { type: 'Storage', name: '64 GB', ram: '', color: '', storage: '64 GB', productId: '', uniqueIds: [], unitDetails: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' },
+                              { type: 'Storage', name: '128 GB', ram: '', color: '', storage: '128 GB', productId: '', uniqueIds: [], unitDetails: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' },
+                              { type: 'Storage', name: '256 GB', ram: '', color: '', storage: '256 GB', productId: '', uniqueIds: [], unitDetails: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' }
+                            ]);
+                          }
+                        }
+                      }
+                    }}
                     options={MODAL_ADD_DEVICE_TYPE_OPTIONS}
                     align="right"
                     className="w-full"
@@ -3849,29 +3953,39 @@ export default function CashierDevices() {
                 </div>
               </div>
 
-              {/* Storage Variants & Initial Branch Stock */}
+              {/* Variants / Stock & Pricing Table (Device-Type Aware) */}
+              {(() => {
+                const isAddNonStorage = isNonStorageDeviceType(newDeviceType);
+                return (
               <div className="bg-purple-50/50 p-4 rounded-2xl border border-purple-200 flex flex-col gap-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Layers size={18} className="text-[#5c0099]" />
                     <h4 className="font-bold text-sm text-gray-900 uppercase tracking-wider">
-                      Units, Color & Initial Branch Stock
+                      {isAddNonStorage ? 'Stock & Pricing' : 'Units, Color & Initial Branch Stock'}
                     </h4>
                   </div>
                   <button
                     type="button"
                     onClick={() => {
-                      setAddVariants(prev => {
-                        const next = getNextUnusedRamStorage(prev);
-                        return [
+                      if (isAddNonStorage) {
+                        setAddVariants(prev => [
                           ...prev,
-                          { type: 'Storage', name: next.name, ram: next.ram, color: '', storage: next.storage, productId: '', uniqueIds: [], unitDetails: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' }
-                        ];
-                      });
+                          { type: 'Option', name: '', ram: '', color: '', storage: 'Standard', productId: '', uniqueIds: [], unitDetails: [], price: newDevicePrice || '', cost: newDeviceCost || '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' }
+                        ]);
+                      } else {
+                        setAddVariants(prev => {
+                          const next = getNextUnusedRamStorage(prev);
+                          return [
+                            ...prev,
+                            { type: 'Storage', name: next.name, ram: next.ram, color: '', storage: next.storage, productId: '', uniqueIds: [], unitDetails: [], price: '', cost: '', tagoloanStock: '0', villanuevaStock: '0', jasaanStock: '0' }
+                          ];
+                        });
+                      }
                     }}
                     className="text-xs font-bold text-purple-700 hover:text-purple-900 flex items-center gap-1 cursor-pointer"
                   >
-                    <Plus size={14} /> Add Unit
+                    <Plus size={14} /> {isAddNonStorage ? 'Add Option' : 'Add Unit'}
                   </button>
                 </div>
 
@@ -3890,9 +4004,9 @@ export default function CashierDevices() {
                       <div className="flex items-center justify-between pb-2 border-b border-gray-100">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="bg-purple-100 text-[#5c0099] text-xs font-black px-2.5 py-1 rounded-lg">
-                            {formatRamStorageLabel(v.ram, v.storage || v.name)}
+                            {isAddNonStorage ? (v.name?.trim() || 'Standard') : formatRamStorageLabel(v.ram, v.storage || v.name)}
                           </span>
-                          {v.color && (
+                          {!isAddNonStorage && v.color && (
                             <span className="bg-gray-100 text-gray-700 text-[11px] font-semibold px-2 py-0.5 rounded-md">
                               {v.color}
                             </span>
@@ -3902,13 +4016,32 @@ export default function CashierDevices() {
                           type="button"
                           onClick={() => setAddVariants(prev => prev.filter((_, i) => i !== idx))}
                           className="text-rose-500 hover:text-rose-700 p-1.5 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
-                          title="Remove Unit"
+                          title="Remove"
                         >
                           <X size={16} />
                         </button>
                       </div>
 
-                      {/* Row 1: RAM (Optional) & Storage (Locked Preset Dropdowns) */}
+                      {/* Row 1: Color / Option (Non-Storage) OR RAM & Storage */}
+                      {isAddNonStorage ? (
+                        <div>
+                          <label className="text-[10px] font-bold text-gray-600 uppercase tracking-wider block mb-0.5">Color / Option (Optional)</label>
+                          <input
+                            type="text"
+                            value={v.name}
+                            onChange={(e) => {
+                              const updated = [...addVariants];
+                              updated[idx]!.name = e.target.value;
+                              updated[idx]!.type = 'Option';
+                              updated[idx]!.storage = e.target.value || 'Standard';
+                              setAddVariants(updated);
+                              setAddUnitValidationError(null);
+                            }}
+                            placeholder="Standard (e.g. Black, Blue)"
+                            className="w-full bg-white text-gray-900 placeholder-gray-400 border border-gray-300 rounded-lg px-2.5 py-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-purple-500"
+                          />
+                        </div>
+                      ) : (
                       <div className="grid grid-cols-2 gap-2">
                         <div>
                           <label className="text-[10px] font-bold text-gray-600 uppercase tracking-wider block mb-0.5">RAM (Optional)</label>
@@ -3954,6 +4087,7 @@ export default function CashierDevices() {
                           />
                         </div>
                       </div>
+                      )}
 
                       {/* Row 2: Stock */}
                       <div>
@@ -4009,7 +4143,7 @@ export default function CashierDevices() {
                       </div>
 
                       {/* Mobile Per-Unit Unique ID, IMEI & Color */}
-                      {unitsCount > 0 && (
+                      {!isAddNonStorage && unitsCount > 0 && (
                         <div className="pt-2 border-t border-purple-100 flex flex-col gap-2">
                           <span className="text-[10px] font-bold text-purple-900 uppercase tracking-wider flex items-center gap-1">
                             <Smartphone className="w-3 h-3 text-purple-600" />
@@ -4098,8 +4232,14 @@ export default function CashierDevices() {
                   <table className="w-full text-xs text-left bg-white rounded-xl border border-purple-100 overflow-hidden">
                     <thead>
                       <tr className="bg-purple-100/70 text-purple-900 font-bold border-b border-purple-200">
-                        <th className="py-2.5 px-3">RAM (Optional)</th>
-                        <th className="py-2.5 px-3">Storage</th>
+                        {isAddNonStorage ? (
+                          <th className="py-2.5 px-3">Color / Option (Optional)</th>
+                        ) : (
+                          <>
+                            <th className="py-2.5 px-3">RAM (Optional)</th>
+                            <th className="py-2.5 px-3">Storage</th>
+                          </>
+                        )}
                         <th className="py-2.5 px-3 text-center">{userBranch || 'Tagoloan'} Stock</th>
                         <th className="py-2.5 px-3 text-right">Price (₱)</th>
                         <th className="py-2.5 px-2 text-center"></th>
@@ -4114,6 +4254,25 @@ export default function CashierDevices() {
                         return (
                           <Fragment key={idx}>
                             <tr>
+                              {isAddNonStorage ? (
+                                <td className="py-2 px-3">
+                                  <input
+                                    type="text"
+                                    value={v.name}
+                                    onChange={(e) => {
+                                      const updated = [...addVariants];
+                                      updated[idx]!.name = e.target.value;
+                                      updated[idx]!.type = 'Option';
+                                      updated[idx]!.storage = e.target.value || 'Standard';
+                                      setAddVariants(updated);
+                                      setAddUnitValidationError(null);
+                                    }}
+                                    placeholder="Standard (e.g. Black, Blue)"
+                                    className="w-full min-w-[180px] bg-white text-gray-900 placeholder-gray-400 border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-purple-500"
+                                  />
+                                </td>
+                              ) : (
+                              <>
                               <td className="py-2 px-2.5 w-28">
                                 <CustomDropdown
                                   value={v.ram || ''}
@@ -4155,6 +4314,8 @@ export default function CashierDevices() {
                                   buttonClassName="rounded-lg border border-gray-300 bg-white hover:border-purple-400"
                                 />
                               </td>
+                              </>
+                              )}
                               <td className="py-2 px-3 text-center">
                                 <input
                                   type="number"
@@ -4211,7 +4372,7 @@ export default function CashierDevices() {
                             </tr>
 
                             {/* Individual Device Units expansion row (Unique ID + IMEI + Color) */}
-                            {unitsCount > 0 && (
+                            {!isAddNonStorage && unitsCount > 0 && (
                               <tr key={`${idx}-units`} className="bg-purple-50/40 border-b border-purple-200/80">
                                 <td colSpan={5} className="py-2.5 px-4">
                                   <div className="flex flex-col gap-2">
@@ -4324,6 +4485,8 @@ export default function CashierDevices() {
                   </table>
                 </div>
               </div>
+                );
+              })()}
 
               {/* Product Images (1 to 5 Images) */}
               <div
@@ -4673,28 +4836,30 @@ export default function CashierDevices() {
                 </div>
               </div>
 
-              {/* Units, Color & Internal Storage Section (matching Add Product modal) */}
+              {/* Variants / Stock & Pricing Section (Device-Type Aware) */}
+              {(() => {
+                const isEditNonStorage = isNonStorageDeviceType(editDeviceType);
+                return (
               <div className="bg-purple-50/50 p-4 rounded-2xl border border-purple-200 flex flex-col gap-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Layers size={18} className="text-[#5c0099]" />
                     <h4 className="font-bold text-sm text-gray-900 uppercase tracking-wider">
-                      Units, Color & Internal Storage
+                      {isEditNonStorage ? 'Stock & Pricing' : 'Units, Color & Internal Storage'}
                     </h4>
                   </div>
                   <button
                     type="button"
                     onClick={() => {
-                      setEditVariants(prev => {
-                        const next = getNextUnusedRamStorage(prev);
-                        return [
+                      if (isEditNonStorage) {
+                        setEditVariants(prev => [
                           ...prev,
                           {
-                            type: 'Storage',
-                            name: next.name,
-                            ram: next.ram,
+                            type: 'Option',
+                            name: '',
+                            ram: '',
                             color: '',
-                            storage: next.storage,
+                            storage: 'Standard',
                             productId: '',
                             unitDetails: [],
                             price: editDevicePrice || '',
@@ -4703,12 +4868,33 @@ export default function CashierDevices() {
                             villanuevaStock: '0',
                             jasaanStock: '0'
                           }
-                        ];
-                      });
+                        ]);
+                      } else {
+                        setEditVariants(prev => {
+                          const next = getNextUnusedRamStorage(prev);
+                          return [
+                            ...prev,
+                            {
+                              type: 'Storage',
+                              name: next.name,
+                              ram: next.ram,
+                              color: '',
+                              storage: next.storage,
+                              productId: '',
+                              unitDetails: [],
+                              price: editDevicePrice || '',
+                              cost: editDeviceCost || '',
+                              tagoloanStock: '0',
+                              villanuevaStock: '0',
+                              jasaanStock: '0'
+                            }
+                          ];
+                        });
+                      }
                     }}
                     className="text-xs font-bold text-purple-700 hover:text-purple-900 flex items-center gap-1 cursor-pointer"
                   >
-                    <Plus size={14} /> Add Unit
+                    <Plus size={14} /> {isEditNonStorage ? 'Add Option' : 'Add Unit'}
                   </button>
                 </div>
 
@@ -4717,8 +4903,14 @@ export default function CashierDevices() {
                     <table className="w-full text-xs text-left bg-white rounded-xl border border-purple-100 overflow-hidden">
                       <thead>
                         <tr className="bg-purple-100/70 text-purple-900 font-bold border-b border-purple-200">
-                          <th className="py-2.5 px-3">RAM (Optional)</th>
-                          <th className="py-2.5 px-3">Storage</th>
+                          {isEditNonStorage ? (
+                            <th className="py-2.5 px-3">Color / Option (Optional)</th>
+                          ) : (
+                            <>
+                              <th className="py-2.5 px-3">RAM (Optional)</th>
+                              <th className="py-2.5 px-3">Storage</th>
+                            </>
+                          )}
                           <th className="py-2.5 px-3 text-center">{userBranch} Stock</th>
                           <th className="py-2.5 px-3 text-right">Price (₱)</th>
                           <th className="py-2.5 px-2 text-center"></th>
@@ -4732,6 +4924,25 @@ export default function CashierDevices() {
                           return (
                             <Fragment key={v.id || idx}>
                               <tr>
+                                {isEditNonStorage ? (
+                                  <td className="py-2 px-3">
+                                    <input
+                                      type="text"
+                                      value={v.name}
+                                      onChange={(e) => {
+                                        const updated = [...editVariants];
+                                        updated[idx]!.name = e.target.value;
+                                        updated[idx]!.type = 'Option';
+                                        updated[idx]!.storage = e.target.value || 'Standard';
+                                        setEditVariants(updated);
+                                        setEditUnitValidationError(null);
+                                      }}
+                                      placeholder="Standard (e.g. Black, Blue)"
+                                      className="w-full min-w-[180px] bg-white text-gray-900 placeholder-gray-400 border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-purple-500"
+                                    />
+                                  </td>
+                                ) : (
+                                <>
                                 <td className="py-2 px-2.5 w-28">
                                   <CustomDropdown
                                     value={v.ram || ''}
@@ -4773,6 +4984,8 @@ export default function CashierDevices() {
                                     buttonClassName="rounded-lg border border-gray-300 bg-white hover:border-purple-400"
                                   />
                                 </td>
+                                </>
+                                )}
                                 <td className="py-2 px-3 text-center">
                                   <input
                                     type="number"
@@ -4815,7 +5028,7 @@ export default function CashierDevices() {
                               </tr>
 
                               {/* Individual Device Units expansion row (Unique ID + IMEI + Color) */}
-                              {unitsCount > 0 && (
+                              {!isEditNonStorage && unitsCount > 0 && (
                                 <tr key={`${v.id || idx}-units`} className="bg-purple-50/40 border-b border-purple-200/80">
                                   <td colSpan={5} className="py-2.5 px-4">
                                     <div className="flex flex-col gap-2">
@@ -4928,6 +5141,8 @@ export default function CashierDevices() {
                   </div>
                 )}
               </div>
+                );
+              })()}
 
               {/* Photos Edit */}
               <div

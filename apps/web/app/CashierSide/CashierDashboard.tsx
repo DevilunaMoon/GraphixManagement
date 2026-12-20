@@ -109,7 +109,11 @@ const flattenProductsIntoStorageRows = (products: Product[]): FlattenedItem[] =>
   for (const product of products) {
     const rawVars = product.variations || [];
     const storageVars = rawVars.filter(
-      (v: any) => !v.type || String(v.type).toLowerCase() === 'storage' || String(v.type).toLowerCase() === 'unit'
+      (v: any) =>
+        !v.type ||
+        String(v.type).toLowerCase() === 'storage' ||
+        String(v.type).toLowerCase() === 'unit' ||
+        String(v.type).toLowerCase() === 'option'
     );
 
     if (storageVars.length > 0) {

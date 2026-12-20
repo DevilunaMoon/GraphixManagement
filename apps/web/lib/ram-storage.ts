@@ -202,3 +202,46 @@ export function findDuplicateRamStorageLabels(
   return Array.from(duplicates);
 }
 
+/**
+ * Returns true for non-storage retail categories (Speaker, TV, Accessories, etc.)
+ * where RAM, GB Storage, and per-unit IMEI fields should stay hidden.
+ */
+export function isNonStorageDeviceType(deviceType?: string | null): boolean {
+  const clean = String(deviceType || '').trim().toLowerCase();
+  if (!clean) return false;
+  return (
+    clean === 'speaker' ||
+    clean === 'speakers' ||
+    clean === 'tv' ||
+    clean === 'television' ||
+    clean === 'accessories' ||
+    clean === 'accessory' ||
+    clean === 'phone accessories' ||
+    clean === 'audio' ||
+    clean === 'wearables' ||
+    clean === 'audio & wearables'
+  );
+}
+
+/**
+ * Finds duplicate option names (e.g. two "Black" or two "Standard" rows) for non-storage products.
+ */
+export function findDuplicateOptionNames(
+  variants: Array<{ name?: string | null }>
+): string[] {
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+
+  for (const v of variants) {
+    const label = String(v.name || '').trim() || 'Standard';
+    const key = label.toLowerCase();
+    if (seen.has(key)) {
+      duplicates.add(label);
+    } else {
+      seen.add(key);
+    }
+  }
+
+  return Array.from(duplicates);
+}
+
