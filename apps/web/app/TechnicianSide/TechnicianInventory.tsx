@@ -472,9 +472,9 @@ export default function TechnicianInventory() {
   };
 
   return (
-    <main className="flex-1 p-3.5 sm:p-6 md:p-8 flex flex-col gap-6 max-w-7xl w-full mx-auto font-['Inter']">
+    <div className="flex-1 w-full max-w-[1440px] mx-auto p-3.5 sm:p-5 md:p-6 lg:p-8 flex flex-col gap-5 sm:gap-6 font-['Inter'] overflow-x-hidden">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-purple-100 pb-5">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-[#E9D8FD] pb-5">
         <div className="flex items-center gap-3.5">
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#8b00cc] to-[#bd00ff] text-white flex items-center justify-center shadow-lg shadow-purple-500/20">
             <Wrench size={24} />
@@ -601,8 +601,8 @@ export default function TechnicianInventory() {
       {/* Search & Filter Toolbar */}
       <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
         {/* Search Input */}
-        <div className="flex-1 max-w-lg bg-white p-1 rounded-2xl border border-purple-100 shadow-xs">
-          <div className="flex items-center gap-2.5 px-3 py-2 bg-gray-50/70 rounded-xl border border-gray-200/70 focus-within:ring-2 focus-within:ring-purple-500 focus-within:bg-white transition-all">
+        <div className="flex-1 max-w-lg bg-white p-1 rounded-2xl border border-[#E9D8FD] shadow-2xs">
+          <div className="flex items-center gap-2.5 px-3 py-2 bg-[#FAF7FF]/60 rounded-xl border border-[#E9D8FD]/70 focus-within:ring-2 focus-within:ring-purple-500 focus-within:bg-white transition-all">
             <Search size={16} className="text-gray-400 shrink-0" />
             <input
               type="text"
@@ -626,14 +626,14 @@ export default function TechnicianInventory() {
         </div>
 
         {/* Stock Filter Pills */}
-        <div className="flex flex-wrap items-center gap-2 pb-1 lg:pb-0">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => { setStockFilter('all'); setCurrentPage(1); }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border whitespace-nowrap ${
               stockFilter === 'all'
                 ? 'bg-purple-600 text-white border-purple-600 shadow-xs'
-                : 'bg-white text-gray-600 border-gray-200 hover:border-purple-300'
+                : 'bg-white text-gray-600 border-[#E9D8FD] hover:border-purple-300'
             }`}
           >
             All Stock ({stockCounts.all})
@@ -641,10 +641,10 @@ export default function TechnicianInventory() {
           <button
             type="button"
             onClick={() => { setStockFilter('low'); setCurrentPage(1); }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border whitespace-nowrap ${
               stockFilter === 'low'
                 ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
-                : 'bg-white text-gray-600 border-gray-200 hover:border-amber-300'
+                : 'bg-white text-gray-600 border-[#E9D8FD] hover:border-amber-300'
             }`}
           >
             Low Stock ({stockCounts.low})
@@ -652,10 +652,10 @@ export default function TechnicianInventory() {
           <button
             type="button"
             onClick={() => { setStockFilter('out'); setCurrentPage(1); }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border whitespace-nowrap ${
               stockFilter === 'out'
                 ? 'bg-red-600 text-white border-red-600 shadow-xs'
-                : 'bg-white text-gray-600 border-gray-200 hover:border-red-300'
+                : 'bg-white text-gray-600 border-[#E9D8FD] hover:border-red-300'
             }`}
           >
             Out of Stock ({stockCounts.out})
@@ -663,8 +663,8 @@ export default function TechnicianInventory() {
         </div>
       </div>
 
-      {/* Main Spare Parts Table / Mobile Cards */}
-      <div className="bg-white rounded-2xl border border-purple-100 shadow-sm overflow-hidden flex flex-col">
+      {/* Main Spare Parts Table / Responsive Cards */}
+      <div className="bg-white rounded-2xl border border-[#E9D8FD] shadow-[0_4px_24px_rgba(147,51,234,0.04)] overflow-hidden flex flex-col w-full">
         {loading ? (
           <div className="py-16 text-center">
             <div className="flex flex-col items-center justify-center gap-3">
@@ -706,21 +706,21 @@ export default function TechnicianInventory() {
           </div>
         ) : (
           <>
-            {/* --- DESKTOP VIEW: Data Table (Hidden on Mobile) --- */}
-            <div className="hidden md:block w-full overflow-x-auto">
-              <table className="w-full border-collapse text-left min-w-[760px]">
+            {/* --- DESKTOP VIEW: Fixed-Width Data Table (Zero Horizontal Scroll) --- */}
+            <div className="hidden xl:block w-full">
+              <table className="w-full table-fixed border-collapse text-left">
                 <thead>
-                  <tr className="bg-purple-50/70 text-gray-700 text-xs uppercase tracking-wider font-bold border-b border-purple-200/50">
-                    <th className="py-4 px-6">Part / Component Name</th>
-                    <th className="py-4 px-4 text-left">Compatible Device</th>
-                    <th className="py-4 px-4 text-center">Category</th>
-                    <th className="py-4 px-4 text-center">{activeBranch} Stock</th>
-                    <th className="py-4 px-4 text-right">Unit Price</th>
-                    <th className="py-4 px-4 text-center">Status</th>
-                    <th className="py-4 px-6 text-center">Actions</th>
+                  <tr className="bg-[#FAF7FF] text-[#5b4a7a] text-[11px] uppercase tracking-wider font-bold border-b border-[#E9D8FD]">
+                    <th className="w-[27%] py-3.5 pl-5 pr-3">Part / Component Name</th>
+                    <th className="w-[19%] py-3.5 px-3 text-left">Compatible Device</th>
+                    <th className="w-[17%] py-3.5 px-3 text-center">Category</th>
+                    <th className="w-[10%] py-3.5 px-2 text-center whitespace-nowrap">Stock</th>
+                    <th className="w-[10%] py-3.5 px-2 text-right whitespace-nowrap">Unit Price</th>
+                    <th className="w-[11%] py-3.5 px-2 text-center whitespace-nowrap">Status</th>
+                    <th className="w-[6%] py-3.5 pl-2 pr-4 text-center">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 text-sm">
+                <tbody className="divide-y divide-[#F3E8FF] text-sm">
                   {paginatedParts.map((item) => {
                     const stock = item.stock ?? 0;
                     const isOut = stock === 0;
@@ -730,11 +730,11 @@ export default function TechnicianInventory() {
                     const sku = item.sku || `SP-${item.id.slice(-4).toUpperCase()}`;
 
                     return (
-                      <tr key={item.id} className="hover:bg-purple-50/30 transition-colors">
+                      <tr key={item.id} className="hover:bg-[#FAF7FF]/70 transition-colors">
                         {/* Part Name & Thumbnail */}
-                        <td className="py-3.5 px-6">
-                          <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-gray-50 border border-gray-200 overflow-hidden flex items-center justify-center shrink-0">
+                        <td className="py-3.5 pl-5 pr-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-10 h-10 rounded-xl bg-[#FAF7FF] border border-[#E9D8FD] overflow-hidden flex items-center justify-center shrink-0">
                               {item.image ? (
                                 <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
                               ) : (
@@ -742,10 +742,10 @@ export default function TechnicianInventory() {
                               )}
                             </div>
                             <div className="flex flex-col min-w-0">
-                              <span className="font-bold text-gray-900 text-xs sm:text-sm truncate">
+                              <span className="font-bold text-gray-900 text-xs sm:text-sm truncate" title={item.name}>
                                 {item.name}
                               </span>
-                              <span className="text-[11px] text-gray-400 font-mono">
+                              <span className="text-[11px] text-gray-400 font-mono truncate">
                                 SKU: {sku}
                               </span>
                             </div>
@@ -753,23 +753,26 @@ export default function TechnicianInventory() {
                         </td>
 
                         {/* Compatible Device */}
-                        <td className="py-3.5 px-4 text-xs font-semibold text-gray-700">
-                          <div className="flex items-center gap-1.5">
+                        <td className="py-3.5 px-3 text-xs font-semibold text-gray-700">
+                          <div className="flex items-center gap-1.5 min-w-0">
                             <Smartphone size={13} className="text-purple-600 shrink-0" />
-                            <span className="truncate">{compatibleDevice}</span>
+                            <span className="truncate" title={compatibleDevice}>{compatibleDevice}</span>
                           </div>
                         </td>
 
                         {/* Category */}
-                        <td className="py-3.5 px-4 text-center">
-                          <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-purple-700 border border-purple-200/70">
+                        <td className="py-3.5 px-3 text-center">
+                          <span
+                            className="inline-block max-w-full truncate whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-bold bg-purple-50 text-purple-700 border border-purple-200/70 align-middle"
+                            title={categoryName}
+                          >
                             {categoryName}
                           </span>
                         </td>
 
                         {/* Live Branch Stock */}
-                        <td className="py-3.5 px-4 text-center">
-                          <span className={`inline-block px-2.5 py-1 rounded-lg font-mono font-extrabold text-xs ${
+                        <td className="py-3.5 px-2 text-center whitespace-nowrap">
+                          <span className={`inline-block whitespace-nowrap px-2.5 py-1 rounded-lg font-mono font-extrabold text-xs ${
                             isOut ? 'bg-red-50 text-red-600 border border-red-200' :
                             isLow ? 'bg-amber-50 text-amber-700 border border-amber-200' :
                             'bg-emerald-50 text-emerald-700 border border-emerald-200'
@@ -779,15 +782,15 @@ export default function TechnicianInventory() {
                         </td>
 
                         {/* Unit Price */}
-                        <td className="py-3.5 px-4 text-right">
-                          <span className="font-mono font-bold text-gray-900 text-xs sm:text-sm">
+                        <td className="py-3.5 px-2 text-right whitespace-nowrap">
+                          <span className="font-mono font-bold text-gray-900 text-xs sm:text-sm whitespace-nowrap">
                             ₱{(item.price || 0).toLocaleString()}
                           </span>
                         </td>
 
                         {/* Status Badge */}
-                        <td className="py-3.5 px-4 text-center">
-                          <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                        <td className="py-3.5 px-2 text-center whitespace-nowrap">
+                          <span className={`inline-flex items-center justify-center whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
                             isOut ? 'bg-red-100 text-red-700' :
                             isLow ? 'bg-amber-100 text-amber-800' :
                             'bg-emerald-100 text-emerald-800'
@@ -797,7 +800,7 @@ export default function TechnicianInventory() {
                         </td>
 
                         {/* Actions (3 Vertical Dots Dropdown) */}
-                        <td className="py-3.5 px-6 text-center">
+                        <td className="py-3.5 pl-2 pr-4 text-center">
                           <div className="relative inline-block text-center">
                             <button
                               type="button"
@@ -808,9 +811,11 @@ export default function TechnicianInventory() {
                                   setActionMenuPosition(null);
                                 } else {
                                   const rect = e.currentTarget.getBoundingClientRect();
+                                  const menuHeight = 96;
+                                  const openAbove = rect.bottom + menuHeight + 12 > window.innerHeight;
                                   setActionMenuPosition({
-                                    top: rect.bottom + 6,
-                                    left: Math.max(10, rect.right - 145),
+                                    top: openAbove ? Math.max(10, rect.top - menuHeight - 6) : rect.bottom + 6,
+                                    left: Math.max(10, Math.min(rect.right - 145, window.innerWidth - 156)),
                                   });
                                   setActiveActionMenuId(item.id);
                                 }
@@ -876,8 +881,8 @@ export default function TechnicianInventory() {
               </table>
             </div>
 
-            {/* --- MOBILE VIEW: Responsive Cards (Hidden on Desktop) --- */}
-            <div className="block md:hidden p-3.5 space-y-3">
+            {/* --- MOBILE / TABLET / SMALL LAPTOP VIEW: Responsive 1-col / 2-col Card Grid --- */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 p-3.5 sm:p-4 xl:hidden">
               {paginatedParts.map((item) => {
                 const stock = item.stock ?? 0;
                 const isOut = stock === 0;
@@ -889,23 +894,23 @@ export default function TechnicianInventory() {
                 return (
                   <div 
                     key={item.id} 
-                    className="p-4 rounded-2xl border border-purple-100 bg-[#FAF7FF]/50 shadow-xs flex flex-col gap-3 hover:border-purple-300 transition-colors"
+                    className="p-4 rounded-2xl border border-[#E9D8FD] bg-[#FAF7FF]/50 shadow-2xs flex flex-col justify-between gap-3 hover:border-purple-300 transition-colors min-w-0"
                   >
                     {/* Header: Thumbnail, Name, SKU, Stock */}
-                    <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start justify-between gap-3 min-w-0">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-12 h-12 rounded-xl bg-white border border-purple-100 overflow-hidden flex items-center justify-center shrink-0 shadow-2xs">
+                        <div className="w-11 h-11 rounded-xl bg-white border border-[#E9D8FD] overflow-hidden flex items-center justify-center shrink-0 shadow-2xs">
                           {item.image ? (
                             <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
                           ) : (
-                            <Wrench size={20} className="text-[#8b00cc]" />
+                            <Wrench size={18} className="text-[#8b00cc]" />
                           )}
                         </div>
                         <div className="min-w-0">
-                          <h4 className="font-bold text-sm text-gray-900 leading-tight truncate m-0">
+                          <h4 className="font-bold text-sm text-gray-900 leading-tight truncate m-0" title={item.name}>
                             {item.name}
                           </h4>
-                          <span className="text-[11px] text-gray-400 font-mono block mt-0.5">
+                          <span className="text-[11px] text-gray-400 font-mono block mt-0.5 truncate">
                             SKU: {sku}
                           </span>
                         </div>
@@ -913,14 +918,14 @@ export default function TechnicianInventory() {
 
                       {/* Stock Pill & Status */}
                       <div className="flex flex-col items-end gap-1 shrink-0">
-                        <span className={`px-2.5 py-0.5 rounded-lg font-mono font-extrabold text-xs ${
+                        <span className={`px-2.5 py-0.5 rounded-lg font-mono font-extrabold text-xs whitespace-nowrap ${
                           isOut ? 'bg-red-50 text-red-600 border border-red-200' :
                           isLow ? 'bg-amber-50 text-amber-700 border border-amber-200' :
                           'bg-emerald-50 text-emerald-700 border border-emerald-200'
                         }`}>
                           {stock} pcs
                         </span>
-                        <span className={`text-[10px] font-black uppercase tracking-wider ${
+                        <span className={`text-[10px] font-black uppercase tracking-wider whitespace-nowrap ${
                           isOut ? 'text-red-600' : isLow ? 'text-amber-700' : 'text-emerald-700'
                         }`}>
                           {isOut ? 'Out of Stock' : isLow ? 'Low Stock' : 'In Stock'}
@@ -928,40 +933,43 @@ export default function TechnicianInventory() {
                       </div>
                     </div>
 
-                    {/* Metadata: Device & Category & Price */}
-                    <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-purple-100/70 items-center">
+                    {/* Metadata: Device & Price */}
+                    <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-[#E9D8FD]/70 items-center min-w-0">
                       <div className="flex items-center gap-1.5 text-gray-700 min-w-0">
                         <Smartphone size={13} className="text-[#8b00cc] shrink-0" />
                         <span className="truncate font-medium" title={compatibleDevice}>{compatibleDevice}</span>
                       </div>
-                      <div className="text-right">
-                        <span className="font-mono font-bold text-gray-900 text-sm">
+                      <div className="text-right whitespace-nowrap">
+                        <span className="font-mono font-bold text-gray-900 text-sm whitespace-nowrap">
                           ₱{(item.price || 0).toLocaleString()}
                         </span>
                       </div>
                     </div>
 
                     {/* Footer: Category & Direct Actions */}
-                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-purple-100/50">
-                      <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200/70">
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#E9D8FD]/50 min-w-0">
+                      <span
+                        className="inline-block max-w-[55%] truncate whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200/70"
+                        title={categoryName}
+                      >
                         {categoryName}
                       </span>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5 shrink-0">
                         <button
                           type="button"
                           onClick={() => handleOpenEditModal(item)}
-                          className="px-3 py-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-[#8b00cc] font-bold text-xs flex items-center gap-1.5 transition-all border border-purple-200/80 cursor-pointer active:scale-95"
+                          className="px-2.5 py-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-[#8b00cc] font-bold text-xs flex items-center gap-1 transition-all border border-purple-200/80 cursor-pointer active:scale-95 whitespace-nowrap"
                         >
-                          <Pencil size={13} />
+                          <Pencil size={12} />
                           <span>Edit</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeletePart(item.id, item.name)}
-                          className="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs flex items-center gap-1.5 transition-all border border-red-200/80 cursor-pointer active:scale-95"
+                          className="px-2.5 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs flex items-center gap-1 transition-all border border-red-200/80 cursor-pointer active:scale-95 whitespace-nowrap"
                         >
-                          <Trash2 size={13} />
+                          <Trash2 size={12} />
                           <span>Delete</span>
                         </button>
                       </div>
@@ -975,7 +983,7 @@ export default function TechnicianInventory() {
 
         {/* Pagination Footer */}
         {totalCount > 0 && (
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-6 py-4 border-t border-purple-100 bg-gray-50/50">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 sm:px-6 py-4 border-t border-[#E9D8FD] bg-[#FAF7FF]/60">
             <span className="text-xs font-semibold text-gray-500">
               Showing <span className="text-gray-900 font-bold">{(currentPage - 1) * itemsPerPage + 1}</span> to <span className="text-gray-900 font-bold">{Math.min(currentPage * itemsPerPage, totalCount)}</span> of <span className="text-gray-900 font-bold">{totalCount}</span> spare parts
             </span>
@@ -1314,6 +1322,6 @@ export default function TechnicianInventory() {
           </div>
         </div>
       )}
-    </main>
+    </div>
   );
 }
