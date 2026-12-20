@@ -10,8 +10,10 @@ import {
 } from 'lucide-react';
 import { AppPagination } from '../../components/ui/pagination';
 import { FadeArc } from '../../components/ui/FadeArc';
+import CustomDropdown, { DropdownOption } from '../../components/ui/CustomDropdown';
 import { generateSparePartsInventoryPDF } from '../../lib/spare-parts-pdf';
 import { downloadGraphixExcelReport } from '../../lib/graphix-excel';
+import { formatPriceWithCommas, sanitizePriceInput } from '../../lib/price-format';
 
 interface SparePartItem {
   id: string;
@@ -48,6 +50,10 @@ const PART_CATEGORIES = [
   'Other Materials'
 ];
 
+const PART_CATEGORY_OPTIONS: DropdownOption[] = PART_CATEGORIES
+  .filter((c) => c !== 'All Categories')
+  .map((c) => ({ value: c, label: c }));
+
 export default function TechnicianInventory() {
   const [items, setItems] = useState<SparePartItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -67,7 +73,6 @@ export default function TechnicianInventory() {
   const [addCompatibleModel, setAddCompatibleModel] = useState('');
   const [addCategory, setAddCategory] = useState<string>(PART_CATEGORIES[1] || 'Screen & Display');
   const [addStock, setAddStock] = useState('10');
-  const [addCost, setAddCost] = useState('');
   const [addPrice, setAddPrice] = useState('');
   const [addImageFile, setAddImageFile] = useState<File | null>(null);
   const [addImagePreview, setAddImagePreview] = useState<string | null>(null);
@@ -81,7 +86,6 @@ export default function TechnicianInventory() {
   const [editCompatibleModel, setEditCompatibleModel] = useState('');
   const [editCategory, setEditCategory] = useState<string>(PART_CATEGORIES[1] || 'Screen & Display');
   const [editStock, setEditStock] = useState('0');
-  const [editCost, setEditCost] = useState('');
   const [editPrice, setEditPrice] = useState('');
   const [editImageFile, setEditImageFile] = useState<File | null>(null);
   const [editImagePreview, setEditImagePreview] = useState<string | null>(null);
@@ -203,7 +207,6 @@ export default function TechnicianInventory() {
     setAddCompatibleModel('');
     setAddCategory(PART_CATEGORIES[1] || 'Screen & Display');
     setAddStock('10');
-    setAddCost('');
     setAddPrice('');
     setAddImageFile(null);
     setAddImagePreview(null);
@@ -218,7 +221,6 @@ export default function TechnicianInventory() {
     setEditCompatibleModel(item.compatibleDevice || item.specs?.replace(/Compatible:\s*/i, '').split('|')[0]?.trim() || '');
     setEditCategory(item.category || PART_CATEGORIES[1] || 'Screen & Display');
     setEditStock(String(item.stock ?? 0));
-    setEditCost(item.cost !== undefined && item.cost !== null ? String(item.cost) : '');
     setEditPrice(item.price !== undefined && item.price !== null ? String(item.price) : '');
     setEditImageFile(null);
     setEditImagePreview(item.image || null);
@@ -246,7 +248,6 @@ export default function TechnicianInventory() {
     formData.append('category', editCategory || 'Other Materials');
     formData.append('stock', editStock || '0');
     formData.append('price', editPrice || '0');
-    formData.append('cost', editCost || '0');
     formData.append('branch', activeBranch);
 
     if (editImageFile) {
@@ -319,7 +320,6 @@ export default function TechnicianInventory() {
     formData.append('category', addCategory || 'Other Materials');
     formData.append('stock', addStock || '0');
     formData.append('price', addPrice || '0');
-    formData.append('cost', addCost || '0');
     formData.append('branch', activeBranch);
 
     if (addImageFile) {
@@ -406,7 +406,6 @@ export default function TechnicianInventory() {
       const sourceList = filteredParts.length > 0 ? filteredParts : items;
       const rows = sourceList.map((item) => {
         const stock = Number(item.stock ?? 0);
-        const cost = Number(item.cost ?? 0);
         const price = Number(item.price ?? 0);
         const status = stock === 0 ? 'Out of Stock' : stock < 5 ? 'Low Stock' : 'In Stock';
         return {
@@ -415,7 +414,6 @@ export default function TechnicianInventory() {
           compatibleDevice: item.compatibleDevice || item.specs || 'Universal',
           category: item.category || 'General',
           stock,
-          cost,
           price,
           retailValue: stock * price,
           status,
@@ -459,7 +457,6 @@ export default function TechnicianInventory() {
           { key: 'compatibleDevice', header: 'Compatible Device', width: 24, type: 'text' },
           { key: 'category', header: 'Category', width: 22, type: 'text' },
           { key: 'stock', header: `${cleanBranch} Stock`, width: 16, type: 'stock', sumInFooter: true },
-          { key: 'cost', header: 'Unit Cost (PHP)', width: 17, type: 'currency' },
           { key: 'price', header: 'Unit Price (PHP)', width: 17, type: 'currency' },
           { key: 'retailValue', header: 'Stock Value (PHP)', width: 20, type: 'currency', sumInFooter: true, highlightTotal: true },
           { key: 'status', header: 'Status', width: 15, type: 'badge' },
@@ -1046,7 +1043,7 @@ export default function TechnicianInventory() {
                     placeholder="e.g. iPhone 11 Pro Max, Universal"
                     value={addCompatibleModel}
                     onChange={(e) => setAddCompatibleModel(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white text-gray-900 placeholder-gray-400"
+                    className="w-full h-[38px] px-3.5 text-xs rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white text-gray-900 placeholder-gray-400"
                   />
                 </div>
 
@@ -1054,19 +1051,20 @@ export default function TechnicianInventory() {
                   <label className="text-xs font-bold text-gray-700 block mb-1">
                     Category
                   </label>
-                  <select
+                  <CustomDropdown
                     value={addCategory}
-                    onChange={(e) => setAddCategory(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white text-gray-900"
-                  >
-                    {PART_CATEGORIES.filter(c => c !== 'All Categories').map((c) => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>
+                    onChange={setAddCategory}
+                    options={PART_CATEGORY_OPTIONS}
+                    placeholder="Select category"
+                    size="sm"
+                    usePortal
+                    className="w-full"
+                    buttonClassName="w-full !h-[38px] !rounded-xl !border !border-gray-200 hover:!border-purple-300 !bg-white !px-3.5 text-xs font-medium text-gray-900 shadow-none"
+                  />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-bold text-gray-700 block mb-1">
                     Initial Stock (pcs) <span className="text-red-500">*</span>
@@ -1077,21 +1075,7 @@ export default function TechnicianInventory() {
                     required
                     value={addStock}
                     onChange={(e) => setAddStock(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white text-gray-900 placeholder-gray-400"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-bold text-gray-700 block mb-1">
-                    Cost Price (₱)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    placeholder="0"
-                    value={addCost}
-                    onChange={(e) => setAddCost(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white text-gray-900 placeholder-gray-400"
+                    className="w-full h-[38px] px-3.5 text-xs rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white text-gray-900 placeholder-gray-400"
                   />
                 </div>
 
@@ -1100,13 +1084,13 @@ export default function TechnicianInventory() {
                     Selling Price (₱) <span className="text-red-500">*</span>
                   </label>
                   <input
-                    type="number"
-                    min="0"
+                    type="text"
+                    inputMode="decimal"
                     required
                     placeholder="0"
-                    value={addPrice}
-                    onChange={(e) => setAddPrice(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white text-gray-900 placeholder-gray-400"
+                    value={formatPriceWithCommas(addPrice)}
+                    onChange={(e) => setAddPrice(sanitizePriceInput(e.target.value))}
+                    className="w-full h-[38px] px-3.5 text-xs rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white text-gray-900 placeholder-gray-400"
                   />
                 </div>
               </div>
@@ -1222,26 +1206,27 @@ export default function TechnicianInventory() {
                     placeholder="e.g. iPhone 13, Galaxy S21"
                     value={editCompatibleModel}
                     onChange={(e) => setEditCompatibleModel(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white text-gray-900 placeholder-gray-400"
+                    className="w-full h-[38px] px-3.5 text-xs rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white text-gray-900 placeholder-gray-400"
                   />
                 </div>
                 <div>
                   <label className="text-xs font-bold text-gray-700 block mb-1">
                     Category
                   </label>
-                  <select
+                  <CustomDropdown
                     value={editCategory}
-                    onChange={(e) => setEditCategory(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white text-gray-900"
-                  >
-                    {PART_CATEGORIES.filter(c => c !== 'All Categories').map(cat => (
-                      <option key={cat} value={cat}>{cat}</option>
-                    ))}
-                  </select>
+                    onChange={setEditCategory}
+                    options={PART_CATEGORY_OPTIONS}
+                    placeholder="Select category"
+                    size="sm"
+                    usePortal
+                    className="w-full"
+                    buttonClassName="w-full !h-[38px] !rounded-xl !border !border-gray-200 hover:!border-purple-300 !bg-white !px-3.5 text-xs font-medium text-gray-900 shadow-none"
+                  />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-bold text-gray-700 block mb-1">
                     {activeBranch} Stock (pcs) <span className="text-red-500">*</span>
@@ -1252,20 +1237,7 @@ export default function TechnicianInventory() {
                     required
                     value={editStock}
                     onChange={(e) => setEditStock(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 font-bold bg-white text-gray-900 placeholder-gray-400"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-gray-700 block mb-1">
-                    Cost Price (₱)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    placeholder="0"
-                    value={editCost}
-                    onChange={(e) => setEditCost(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white text-gray-900 placeholder-gray-400"
+                    className="w-full h-[38px] px-3.5 text-xs rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 font-bold bg-white text-gray-900 placeholder-gray-400"
                   />
                 </div>
                 <div>
@@ -1273,13 +1245,13 @@ export default function TechnicianInventory() {
                     Selling Price (₱) <span className="text-red-500">*</span>
                   </label>
                   <input
-                    type="number"
-                    min="0"
+                    type="text"
+                    inputMode="decimal"
                     required
                     placeholder="0"
-                    value={editPrice}
-                    onChange={(e) => setEditPrice(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white text-gray-900 placeholder-gray-400"
+                    value={formatPriceWithCommas(editPrice)}
+                    onChange={(e) => setEditPrice(sanitizePriceInput(e.target.value))}
+                    className="w-full h-[38px] px-3.5 text-xs rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white text-gray-900 placeholder-gray-400"
                   />
                 </div>
               </div>
