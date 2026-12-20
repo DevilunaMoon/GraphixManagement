@@ -12,6 +12,7 @@ import {
   Grid,
   User,
   Box,
+  Package,
   BarChart2,
   Settings,
   LogOut,
@@ -209,6 +210,7 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
     { href: '/admin/transactions', label: 'Order History', icon: ReceiptText },
     { href: '/admin/accounts', label: 'User Management', icon: User },
     { href: '/admin/inventory', label: 'Product Inventory', icon: Box },
+    { href: '/admin/spare-parts', label: 'Spare Parts Inventory', icon: Package },
     { 
       label: 'Gadget Repair', 
       icon: Wrench,
@@ -238,6 +240,7 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
     if (path.startsWith('/admin/repairs/transactions')) return 'Completed Repairs';
     if (path.startsWith('/admin/accounts')) return 'User Management';
     if (path.startsWith('/admin/inventory')) return 'Product Inventory';
+    if (path.startsWith('/admin/spare-parts')) return 'Spare Parts Inventory';
     if (path.startsWith('/admin/branches')) return 'Branch Management';
     if (path.startsWith('/admin/banners')) return 'Banners';
     if (path.startsWith('/admin/about-editor')) return 'About Page';
