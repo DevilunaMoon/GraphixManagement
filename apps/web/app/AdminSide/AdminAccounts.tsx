@@ -1175,7 +1175,6 @@ export default function AdminAccounts() {
                     size="sm"
                     className="!w-full"
                     buttonClassName="!h-[38px] !px-3 !bg-gray-50 hover:!bg-white !border !border-gray-200 hover:!border-purple-300 !rounded-xl shadow-none"
-                    menuClassName="!min-w-full"
                   />
                   <input type="hidden" name="role" value={editModalRole} />
                 </div>
@@ -1557,7 +1556,6 @@ export default function AdminAccounts() {
                     size="sm"
                     className="w-full"
                     buttonClassName="!h-[42px] !rounded-xl !border !border-gray-200 hover:!border-purple-300"
-                    menuClassName="!min-w-full"
                   />
                   <input type="hidden" name="role" value={createRole} />
                 </div>
@@ -1577,7 +1575,6 @@ export default function AdminAccounts() {
                         size="sm"
                         className="w-full"
                         buttonClassName="!h-[42px] !rounded-xl !border !border-gray-200 hover:!border-purple-300"
-                        menuClassName="!min-w-full"
                       />
                       <input type="hidden" name="branch" value={createBranch} />
                     </>

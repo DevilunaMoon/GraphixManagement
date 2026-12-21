@@ -182,7 +182,6 @@ export default function TechnicianProfile({ user }: { user?: any }) {
                   ).map(g => ({ value: g, label: g })) as DropdownOption[]}
                   className="w-full"
                   buttonClassName="!h-11 !border-2 !border-gray-200 hover:!border-purple-300 aria-expanded:!border-[#bd00ff] !bg-white !rounded-xl !px-4 !text-gray-900 !text-sm !font-semibold shadow-2xs [&_span]:!font-semibold [&_span]:!text-gray-900"
-                  menuClassName="!min-w-full"
                 />
               </div>
             </div>
