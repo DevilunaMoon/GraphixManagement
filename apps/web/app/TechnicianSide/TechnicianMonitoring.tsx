@@ -1763,7 +1763,6 @@ export default function TechnicianMonitoring() {
                       options={buildDropdownOptions(BRANCH_OPTIONS, editBranch, b => `${b} Branch`)}
                       className="w-full"
                       buttonClassName="!h-10 !border-2 !border-gray-200 !bg-gray-100 !rounded-xl !px-3 !text-gray-700 !text-sm !font-medium shadow-none [&_span]:!font-medium [&_span]:!text-gray-700"
-                      menuClassName="!min-w-full"
                     />
                   </div>
 
@@ -1778,7 +1777,6 @@ export default function TechnicianMonitoring() {
                       options={buildDropdownOptions(BRAND_OPTIONS, editBrand)}
                       className="w-full"
                       buttonClassName="!h-10 !border-2 !border-gray-200 !bg-gray-100 !rounded-xl !px-3 !text-gray-700 !text-sm !font-medium shadow-none [&_span]:!font-medium [&_span]:!text-gray-700"
-                      menuClassName="!min-w-full"
                     />
                     {editBrand === 'Other' && (
                       <input 
@@ -1802,7 +1800,6 @@ export default function TechnicianMonitoring() {
                       options={buildDropdownOptions(DEVICE_TYPES, editDeviceType)}
                       className="w-full"
                       buttonClassName="!h-10 !border-2 !border-gray-200 !bg-gray-100 !rounded-xl !px-3 !text-gray-700 !text-sm !font-medium shadow-none [&_span]:!font-medium [&_span]:!text-gray-700"
-                      menuClassName="!min-w-full"
                     />
                     {editDeviceType === 'Other' && (
                       <input 
@@ -1899,7 +1896,6 @@ export default function TechnicianMonitoring() {
                           options={editProgressOptions}
                           className="w-full"
                           buttonClassName={`!h-10 !border-2 !rounded-xl !px-4 !text-sm !font-bold shadow-none ${getProgressDropdownClass(editProgress)}`}
-                          menuClassName="!min-w-full"
                         />
                       );
                     })()}
@@ -1997,7 +1993,6 @@ export default function TechnicianMonitoring() {
                       options={buildDropdownOptions(PROBLEM_OPTIONS, editProblem)}
                       className="w-full"
                       buttonClassName="!h-10 !border-2 !border-gray-200 hover:!border-purple-300 aria-expanded:!border-[#bd00ff] !bg-white !rounded-xl !px-3 !text-black !text-sm !font-medium shadow-none [&_span]:!font-medium [&_span]:!text-black"
-                      menuClassName="!min-w-full"
                     />
                     {editProblem === 'Other' && (
                       <input 
@@ -2533,7 +2528,6 @@ export default function TechnicianMonitoring() {
                       options={buildDropdownOptions(BRANCH_OPTIONS, addBranch, b => `${b} Branch`)}
                       className="w-full"
                       buttonClassName="!h-10 !border-2 !border-gray-200 hover:!border-purple-300 aria-expanded:!border-[#bd00ff] !bg-white !rounded-xl !px-3 !text-black !text-sm !font-medium shadow-none [&_span]:!font-medium [&_span]:!text-black"
-                      menuClassName="!min-w-full"
                     />
                   </div>
 
@@ -2547,7 +2541,6 @@ export default function TechnicianMonitoring() {
                       options={buildDropdownOptions(BRAND_OPTIONS, addBrand)}
                       className="w-full"
                       buttonClassName="!h-10 !border-2 !border-gray-200 hover:!border-purple-300 aria-expanded:!border-[#bd00ff] !bg-white !rounded-xl !px-3 !text-black !text-sm !font-medium shadow-none [&_span]:!font-medium [&_span]:!text-black"
-                      menuClassName="!min-w-full"
                     />
                     {addBrand === 'Other' && (
                       <input 
@@ -2570,7 +2563,6 @@ export default function TechnicianMonitoring() {
                       options={buildDropdownOptions(DEVICE_TYPES, addDeviceType)}
                       className="w-full"
                       buttonClassName="!h-10 !border-2 !border-gray-200 hover:!border-purple-300 aria-expanded:!border-[#bd00ff] !bg-white !rounded-xl !px-3 !text-black !text-sm !font-medium shadow-none [&_span]:!font-medium [&_span]:!text-black"
-                      menuClassName="!min-w-full"
                     />
                     {addDeviceType === 'Other' && (
                       <input 
@@ -2661,7 +2653,6 @@ export default function TechnicianMonitoring() {
                           options={addProgressOptions}
                           className="w-full"
                           buttonClassName={`!h-10 !border-2 !rounded-xl !px-4 !text-sm !font-bold shadow-none ${getProgressDropdownClass(addProgress)}`}
-                          menuClassName="!min-w-full"
                         />
                       );
                     })()}
@@ -2754,7 +2745,6 @@ export default function TechnicianMonitoring() {
                       options={buildDropdownOptions(PROBLEM_OPTIONS, addProblem)}
                       className="w-full"
                       buttonClassName="!h-10 !border-2 !border-gray-200 hover:!border-purple-300 aria-expanded:!border-[#bd00ff] !bg-white !rounded-xl !px-3 !text-black !text-sm !font-medium shadow-none [&_span]:!font-medium [&_span]:!text-black"
-                      menuClassName="!min-w-full"
                     />
                     {addProblem === 'Other' && (
                       <input 

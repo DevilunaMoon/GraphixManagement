@@ -218,7 +218,6 @@ export default function AdminProfile({ user }: { user?: any }) {
                   usePortal
                   className="!w-full"
                   buttonClassName="!h-11 !px-4 !bg-white !border-2 !border-gray-200 hover:!border-purple-300 !rounded-xl !text-sm shadow-none"
-                  menuClassName="!min-w-full"
                 />
               </div>
             </div>

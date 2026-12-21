@@ -415,7 +415,6 @@ export default function AdminRepairTransactions({ type = "full" }: { type?: "ful
                   usePortal
                   className="!w-full"
                   buttonClassName="!h-[48px] !px-3.5 !bg-gray-50 hover:!bg-white !border-2 !border-gray-100 hover:!border-purple-300 !rounded-2xl !text-xs md:!text-sm shadow-sm"
-                  menuClassName="!min-w-full"
                 />
               </div>
             )}

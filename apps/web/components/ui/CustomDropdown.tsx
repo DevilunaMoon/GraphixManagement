@@ -87,6 +87,7 @@ export default function CustomDropdown({
       position: 'fixed',
       zIndex: 9999,
       width: minWidth,
+      maxWidth: window.innerWidth - 16,
       left,
       ...(openUp
         ? { bottom: window.innerHeight - rect.top + 6 }
@@ -158,6 +159,13 @@ export default function CustomDropdown({
     lg: 'h-[48px] sm:h-[52px] px-4 sm:px-5 text-sm'
   }[size];
 
+  const safeMenuClassName = usePortal
+    ? menuClassName
+        .split(/\s+/)
+        .filter((cls) => cls && !/^!?(min-w-full|w-full)$/.test(cls))
+        .join(' ')
+    : menuClassName;
+
   const menuContent = (
     <div
       ref={menuRef}
@@ -165,13 +173,13 @@ export default function CustomDropdown({
       style={usePortal ? portalStyle : undefined}
       className={`${
         usePortal
-          ? 'bg-white/98 backdrop-blur-md rounded-2xl border border-purple-100 shadow-2xl p-1.5 flex flex-col gap-0.5 animate-in fade-in zoom-in-95 duration-150'
+          ? 'bg-white rounded-2xl border border-purple-100 shadow-2xl p-1.5 flex flex-col gap-0.5 animate-in fade-in zoom-in-95 duration-150'
           : `absolute ${
               direction === 'up' ? 'bottom-full mb-2 origin-bottom' : 'top-full mt-2 origin-top'
             } z-50 min-w-[200px] w-full max-w-xs bg-white/95 backdrop-blur-md rounded-2xl border border-purple-100 shadow-xl p-1.5 flex flex-col gap-0.5 animate-in fade-in zoom-in-95 duration-150 ${
               align === 'right' ? 'right-0' : 'left-0'
             }`
-      } ${menuClassName}`}
+      } ${safeMenuClassName}`}
     >
       <div className="max-h-60 overflow-y-auto pr-0.5 flex flex-col gap-0.5 scrollbar-thin scrollbar-thumb-purple-200">
         {options.map((opt) => {

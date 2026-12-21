@@ -812,7 +812,6 @@ export default function AdminBranches() {
                       usePortal
                       className="!w-full"
                       buttonClassName="!h-[46px] !px-4 !bg-gray-50 hover:!bg-white !border !border-gray-200 hover:!border-[#bd00ff] !rounded-xl !text-sm shadow-none disabled:!opacity-60"
-                      menuClassName="!min-w-full"
                     />
                     {!isSuperAdmin && (
                       <span className="text-[10px] text-gray-400 mt-1 block">Only Super Admins can alter operational branch status.</span>
